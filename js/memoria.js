@@ -10,6 +10,7 @@
 // Quantos dias depois do resumo cada revisão aparece.
 const PASSOS_REVISAO = [1, 3, 7, 21];
 const MAXIMO_REVISOES = 5;   // por dia. Em Ajustes dá para diminuir, nunca aumentar
+const XP_REVISAO_DESDE = '2026-12-16';   // revisões feitas antes deste dia continuam sem XP, como eram
 const CAMINHO_MODULO = { 25: 'Um quarto do módulo já é seu.', 50: 'Você chegou na metade.', 75: 'Falta só um quarto.' };
 
 Object.assign(Progresso, {
@@ -21,12 +22,22 @@ Object.assign(Progresso, {
     return Object.entries(Estado.dados.cursos).flatMap(([id, ficha]) => Object.entries(ficha.videos)
       .map(([v, dados]) => ({ curso: Catalogo.cursos[id], video: Catalogo.cursos[id]?.porId[v], dados })).filter(x => x.video));
   },
-  // O resumo é o que coloca o vídeo nas revisões. Apagar o texto tira.
+  // O resumo coloca o vídeo nas revisões. Apagar o texto tira, a não ser que você tenha usado "Colocar na revisão".
   guardarResumo(video, texto) {
     const d = Estado.video(video), limpo = texto.trim();
     if (!limpo) { delete d.resumo; return; }
     d.resumo = { texto: limpo, em: d.resumo?.em || Date.now() };
     d.rev ??= { passo: 0, proxima: somarDias(chaveDia(), PASSOS_REVISAO[0]), feitas: [] };
+  },
+  // O botão "Colocar na revisão" aparece em vídeo assistido que não está num ciclo e ainda não fez as 4 revisões.
+  podeRevisar(dados) {
+    return Boolean(dados.visto) && !dados.rev?.proxima && !(dados.rev?.passo >= PASSOS_REVISAO.length);
+  },
+  // Começa o ciclo de 1, 3, 7 e 21 dias, mesmo sem resumo. "pedida" guarda que foi você que pediu.
+  // As revisões que você já fez desse vídeo continuam contadas.
+  colocarNaRevisao(video) {
+    const d = Estado.video(video);
+    d.rev = { passo: 0, proxima: somarDias(chaveDia(), PASSOS_REVISAO[0]), feitas: d.rev?.feitas || [], pedida: true };
   },
   revisoesDoDia(dia = chaveDia()) {
     return this.videosSalvos().reduce((t, x) => t + (x.dados.rev?.feitas || []).filter(d => d === dia).length, 0);
@@ -35,8 +46,20 @@ Object.assign(Progresso, {
   revisoesDeHoje() {
     if (!apoio().revisoes) return [];
     const hoje = chaveDia(), limite = limitar(apoio().revisoesPorDia, 1, MAXIMO_REVISOES) - this.revisoesDoDia(hoje);
-    return this.videosSalvos().filter(({ dados }) => dados.visto && dados.resumo?.texto && dados.rev?.proxima && dados.rev.proxima <= hoje)
+    return this.videosSalvos().filter(({ dados }) => dados.visto && (dados.resumo?.texto || dados.rev?.pedida) && dados.rev?.proxima && dados.rev.proxima <= hoje)
       .sort((a, b) => a.dados.rev.proxima.localeCompare(b.dados.rev.proxima)).slice(0, Math.max(0, limite));
+  },
+  // XP das revisões: pouco, e no máximo 5 por dia. Só conta o que foi feito desde que a novidade chegou.
+  xpRevisoes() {
+    if (!apoio().xpRevisao) return 0;
+    const porDia = {};
+    for (const x of this.videosSalvos()) for (const d of x.dados.rev?.feitas || []) if (d >= XP_REVISAO_DESDE) porDia[d] = (porDia[d] || 0) + 1;
+    return Object.values(porDia).reduce((t, n) => t + Math.min(n, MAXIMO_REVISOES), 0) * XP.revisao;
+  },
+  // Quanto XP as revisões ainda podem dar hoje.
+  xpRevisaoHoje() {
+    const hoje = chaveDia();
+    return apoio().xpRevisao && hoje >= XP_REVISAO_DESDE ? Math.min(this.revisoesDoDia(hoje), MAXIMO_REVISOES) * XP.revisao : 0;
   },
   // Lembrou: a próxima fica mais longe. Quis ver de novo: volta amanhã. Os dois valem como revisão feita.
   responderRevisao(video, lembrou) {

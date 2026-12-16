@@ -1,9 +1,16 @@
 /* =====================================================================
-   MODELO DE CURSO NOVO
+   MODELO DE CURSO NOVO (o padrão de todos os cursos)
    ---------------------------------------------------------------------
    Copie este arquivo, dê outro nome e escreva esse nome em cursos/lista.js.
    Este arquivo aqui não é carregado pelo site.
    O exemplo abaixo funciona do jeito que está: é só trocar os dados.
+
+   O essencial é a "lista": uma linha por vídeo, na ordem da playlist.
+       título | id do YouTube | duração | importância | tópicos
+   Para gerar as 3 primeiras partes de uma playlist inteira, rode no terminal:
+       python ferramentas/importar-playlist.py "LINK DA PLAYLIST"
+   e cole o resultado dentro da lista. O resto (capa, link, pesos somando
+   100%, telas, checklist, foguinho, Pomodoro, revisões) o site faz sozinho.
    ===================================================================== */
 registrarCurso({
   id: 'fastapi',             // só letras minúsculas, números e hífen. Não mude depois de usar.
@@ -11,6 +18,7 @@ registrarCurso({
   descricao: 'APIs em Python',
   icone: 'codigo',           // nomes disponíveis: veja ICONES em js/interface.js
   linguagem: 'python',       // cores do código nos exercícios: 'python' ou 'javascript'
+  playlist: '',              // link da playlist. Vídeo sem id abre ela no lugar do vídeo.
 
   // As cores do curso inteiro. Pode apagar "claro" ou qualquer linha: o site usa a cor padrão.
   cores: {
@@ -18,39 +26,51 @@ registrarCurso({
     claro:  { fundo: '#F2F8F6', fundo2: '#E3F0EB', cartao: '#FFFFFF', cartao2: '#E9F4F0', acento: '#4FD6A8', acentoTexto: '#0B6B4D', sobreAcento: '#04241A', apoio: '#1F6F9A' },
   },
 
-  // Cada vídeo: [id, título, importância, duração, código do YouTube, tópicos que ele ensina]
-  //   id          -> começa com "a" para aula e com "e" para exercício
-  //   importância -> 'alto', 'medio' ou 'minimo'. O peso sai daqui e a soma já dá 100%.
-  //   código      -> o que vem depois de watch?v= no link. Pode deixar ''.
-  // Módulos:
-  //   id, icone e descricao -> aparecem no mapa
-  //   peso   -> quanto o módulo vale. Se a soma não der 100, o site faz a proporção.
-  //             Sem nenhum peso, cada módulo vale pela importância dos seus vídeos.
-  //   secoes -> deixe de fora se ainda não há vídeos: quem conta são os itens do roadmap.
-  //   usar   -> { nome: 'JavaScript', usar: 'javascript' } mostra os vídeos de outro curso.
-  //             Assistir em um conta nos dois.
+  // Módulos: um só, se o curso não for dividido. Com vários, cada um pode ter "peso" (a soma vira 100%).
+  //   secoes -> blocos de vídeos. Cada um com "lista" (texto, como abaixo).
+  //   Um módulo sem secoes conta pelos itens do roadmap.
+  //   { nome: 'JavaScript', usar: 'javascript' } mostra os vídeos de outro curso, e assistir em um conta nos dois.
+  // Na lista:
+  //   id          -> o que vem depois de watch?v= no link. PENDENTE = capa com o número da aula.
+  //   duração     -> 10:00 ou 10m00s. PENDENTE = "duração a confirmar".
+  //   importância -> alta, média ou mínima. O peso sai daqui. Com "?" no fim, o peso fica marcado como provisório.
+  //   tópicos     -> separados por vírgula. Eles desbloqueiam os exercícios. Toda aula também ensina "aula-01", "aula-02"...
+  //   O progresso é salvo pela posição: depois de usar, não mude a ordem nem apague linhas. Vídeos novos vão no fim.
   modulos: [
     {
-      id: 'base', nome: 'Começando', icone: 'iniciar', peso: 70, descricao: 'Da instalação à primeira rota',
+      id: 'base', nome: 'Começando', icone: 'iniciar', descricao: 'Da instalação à primeira rota',
       secoes: [
-        { nome: 'Primeira rota', videos: [
-          ['a01', 'Aula #01 - O que é uma API', 'medio', '10:00', '', ['rotas']],
-          ['e001', '#001 Minha primeira rota', 'minimo', '5:00', ''],
-        ]},
+        { nome: 'Primeira rota', lista: `
+          O que é uma API | PENDENTE | 10:00 | média | rotas
+          Minha primeira rota | PENDENTE | PENDENTE | mínima?
+        ` },
       ],
     },
-    { id: 'publicar', nome: 'Publicar', icone: 'bandeira', peso: 30, descricao: 'Ainda sem vídeos: contam os tópicos' },
   ],
 
   /* ----- Daqui para baixo tudo é opcional. Apague o que não for usar. ----- */
 
-  // Nome bonito de cada tópico.
-  nomesTopicos: { rotas: 'rotas' },
+  // Por número da aula: o que aparece na janela do vídeo.
+  detalhes: {
+    1: {
+      antes: [],   // pré-requisitos, pelo número da aula
+      resumo: 'Do que o vídeo trata, em uma ou duas frases.',
+      aprende: ['Explicar o que é uma API'],
+      missao: 'Escreva com as suas palavras o que é uma rota.',
+      deuCerto: 'Você explica a ideia em uma frase.',
+    },
+  },
 
+  // Assuntos que o curso não ensina nos vídeos. Ficam fora dos 100%.
+  // liga: { curso, item } usa a mesma marca de um item do roadmap de outro curso, sem contar duas vezes.
+  // faltaAprender: [{ id: 'f-deploy', nome: 'Publicar a API', porque: 'Para ter um link no portfólio.', onde: 'Documentação', link: 'https://fastapi.tiangolo.com/pt/deployment/' }],
+
+  // Exercícios. "requer" nunca pode ficar vazio: use os tópicos da lista e "aula-01" para pedir a aula.
+  // Bancos grandes ficam melhor num arquivo à parte, como cursos/git-exercicios.js.
   exercicios: [
     {
       id: 'montar-resposta', nivel: 1, tipo: 'criar', titulo: 'Montar a resposta',
-      topicos: ['rotas'], requer: ['rotas'],
+      topicos: ['rotas'], requer: ['aula-01', 'rotas'],
       enunciado: 'Escreva a função `saude()`, que devolve o dicionário `{\'ok\': True}`.',
       dica: 'Uma rota é só uma função que devolve um dicionário.',
       solucao: "def saude():\n    return {'ok': True}",
@@ -60,22 +80,5 @@ registrarCurso({
 
   // desafios: [ mesmo formato dos exercícios, aparece um por semana ],
 
-  // Sem roadmap, o curso abre em "Hoje". Com roadmap, abre no mapa.
-  roadmap: () => ({
-    descricao: 'O caminho deste curso, na ordem de estudo.',
-    // rota: [{ modulo: 'base' }, { modulo: 'publicar' }],   // só se a ordem de estudo não for a dos módulos
-    etapas: [
-      {
-        nome: 'Base', modulo: 'base', quando: 'Junto com os vídeos', meta: 'Uma rota sua funcionando.',
-        itens: [{ id: 'doc', nome: 'Tutorial oficial', porque: 'É a referência do FastAPI.', onde: 'Documentação', link: 'https://fastapi.tiangolo.com/pt/tutorial/' }],
-      },
-      {
-        nome: 'No ar', modulo: 'publicar', quando: 'Depois dos vídeos', meta: 'Uma API publicada.',
-        itens: [
-          // peso compara com os outros itens do módulo. opcional: true deixa fora de todas as porcentagens.
-          { id: 'publicar-api', nome: 'Publicar a API', porque: 'Vira um link para o portfólio.', onde: 'Documentação', link: 'https://fastapi.tiangolo.com/pt/deployment/', peso: 3 },
-        ],
-      },
-    ],
-  }),
+  // Sem roadmap, o curso abre em "Hoje". Com roadmap, abre no mapa. Veja cursos/ia/roadmap.js.
 });

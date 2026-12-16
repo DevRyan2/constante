@@ -5,7 +5,8 @@
    ===================================================================== */
 
 // Quanto cada coisa vale em XP. O principal são os minutos de foco.
-const XP = { minuto: 2, video: { alto: 20, medio: 10, minimo: 5 }, topico: 10, dia: 20, volta: 50 };
+// revisao -> pouco de propósito, e só as 5 primeiras de cada dia contam (veja xpRevisoes em memoria.js).
+const XP = { minuto: 2, video: { alto: 20, medio: 10, minimo: 5 }, topico: 10, dia: 20, volta: 50, revisao: 3 };
 // O que foi marcado antes da versão 4 continua valendo isto, para o seu nível nunca cair.
 const XP_ANTIGO = { video: { alto: 60, medio: 30, minimo: 10 }, topico: 30 };
 
@@ -67,7 +68,13 @@ const Progresso = {
   // O link que você colou vale mais que o da lista.
   linkVideo(curso, video) {
     const seu = Estado.verVideo(video).link;
-    return /^https?:\/\//.test(seu || '') ? seu : video.youtube ? `https://www.youtube.com/watch?v=${video.youtube}` : '';
+    if (/^https?:\/\//.test(seu || '')) return seu;
+    // Sem o id do vídeo, leva para a playlist do curso (campo "playlist" no arquivo do curso).
+    return video.youtube ? `https://www.youtube.com/watch?v=${video.youtube}` : Catalogo.cursos[video.dono]?.playlist || '';
+  },
+  // Para mostrar na tela: sem duração conhecida, avisa em vez de ficar em branco.
+  duracaoTexto(curso, video) {
+    return this.duracaoVideo(curso, video) || 'duração a confirmar';
   },
   tempoDeVideo(curso, videos) {
     return videos.reduce((t, v) => t + segundosDe(this.duracaoVideo(curso, v)), 0);
@@ -86,6 +93,16 @@ const Progresso = {
     if (marcas.every(Boolean)) return Math.max(...marcas);
     const outro = Catalogo.cursos[item.curso];
     return outro && this.percentual(outro) === 100 ? Math.max(1, ...outro.videos.map(v => Estado.verVideo(v).visto || 0)) : 0;
+  },
+  // "Falta aprender" de um curso sem roadmap (campo faltaAprender). Fica fora dos 100%.
+  // Com "liga", a marca é guardada uma vez só, no item do mapa do outro curso, e aparece nos dois.
+  itemLigado(t) {
+    const outro = t.liga && Catalogo.cursos[t.liga.curso];
+    return outro ? { curso: outro, item: this.itensRoadmap(outro).find(i => i.id === t.liga.item) } : null;
+  },
+  faltaFeito(curso, t) {
+    const ligado = this.itemLigado(t);
+    return ligado?.item ? Boolean(this.itemFeitoEm(ligado.curso, ligado.item)) : Boolean(Estado.curso(curso.id).temas[t.id]);
   },
   // Barra "Progresso no Roadmap": todos os tópicos que você marca, menos os opcionais.
   percentualRoadmap(curso) {
@@ -263,8 +280,8 @@ const Progresso = {
 
   tarefas(curso, dia = chaveDia()) {
     const registro = Estado.verLista(curso.id, dia);
-    // Um curso sem exercícios não pode cobrar "Abrir o exercício do dia".
-    return Estado.curso(curso.id).tarefas.filter(t => t.tipo !== 'exercicio' || Recomendador.tem(curso)).map(t => {
+    // Sem nenhum exercício liberado ainda, não dá para cobrar "Abrir o exercício do dia".
+    return Estado.curso(curso.id).tarefas.filter(t => t.tipo !== 'exercicio' || Recomendador.temLiberado(curso)).map(t => {
       const meta = Math.max(1, t.meta || 1);
       const automatica = {
         videos: [`Assistir ${plural(meta, 'vídeo', 'vídeos')}`, () => this.videosDoDia(dia, curso.id)],
@@ -332,7 +349,7 @@ const Progresso = {
       for (const [video, v] of Object.entries(ficha.videos)) if (v.visto) total += tabela(v.visto).video[Catalogo.cursos[id]?.porId[video]?.nivel || 'minimo'];
       for (const quando of Object.values(ficha.temas)) if (quando) total += tabela(quando).topico;
     }
-    return total + Object.values(Estado.dados.dias).filter(d => d.fechado).length * XP.dia + this.voltasPremiadas().length * XP.volta;
+    return total + Object.values(Estado.dados.dias).filter(d => d.fechado).length * XP.dia + this.voltasPremiadas().length * XP.volta + this.xpRevisoes();
   },
   // Cada nível pede 100 XP a mais que o anterior: 100, 200, 300...
   nivel(xp = this.xp()) {

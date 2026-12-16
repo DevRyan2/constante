@@ -2,7 +2,7 @@
 
 Sua plataforma de cursos. Não tem login nem servidor: é só HTML, CSS e JavaScript.
 
-- A **tela inicial** mostra todos os cursos e o **Próximo passo**: uma ação só, com um botão grande que abre o vídeo e liga o Pomodoro.
+- A **tela inicial** mostra todos os cursos e o **Próximo passo**: uma ação só, com um botão grande que abre o vídeo e liga o Pomodoro. Ele mostra sempre a miniatura, o título, o módulo, a duração e o peso do próximo vídeo, mesmo com o Pomodoro rodando ou pausado (aí aparece uma linha com o tempo e o botão *Continuar o foco*). Antes do primeiro vídeo assistido, no lugar dele aparece *Escolha um curso para começar*.
 - Um curso **com roadmap**, como Engenharia de IA, abre em um mapa com os módulos. Um curso **sem roadmap** abre na tela de hoje e na lista de vídeos.
 - Cada curso tem vídeos, pesos, barra, checklist, exercícios e cores só dele.
 - O **foguinho, o Pomodoro, o nível, as estatísticas e as conquistas** valem para todos. Nas estatísticas e conquistas dá para filtrar por curso.
@@ -36,7 +36,7 @@ Abra **pelo mesmo endereço de sempre**. Na primeira vez, o site guarda uma cóp
 
 ## Para não desistir
 
-- **Hoje foi difícil:** o dia fica pequeno. 10 minutos de foco ou 1 vídeo já fecham. Também dá para descansar.
+- **Hoje foi difícil:** o dia fica pequeno. 10 minutos de foco ou 1 vídeo já fecham. Também dá para descansar. Se o dia já estiver fechado, o botão só lembra que está tudo certo.
 - **Só 5 minutos:** uma sessão curta. No fim, o site pergunta se você quer continuar. Continuando, as duas partes valem um Pomodoro completo.
 - **Voltou depois de 3 dias ou mais?** 10 minutos fecham o dia. Também dão +50 XP, no máximo 1 vez a cada 7 dias.
 - **Descanso:** 1 dia por semana sem estudar, guardando a sequência. Se você estudar nesse dia, o descanso continua livre.
@@ -48,7 +48,7 @@ Abra **pelo mesmo endereço de sempre**. Na primeira vez, o site guarda uma cóp
 ### Memória e semana
 
 - **O que ficou na memória?** Depois de marcar um vídeo, o site pede uma ou duas frases. É opcional: o vídeo já está marcado, e o botão *Pular* não muda nada.
-- **Revisões:** só entram vídeos com resumo escrito. Eles voltam em 1, 3, 7 e 21 dias, no máximo 5 por dia. O que passar disso espera, sem aparecer como atraso. Em um dia difícil, 1 revisão já fecha o dia.
+- **Revisões:** entram os vídeos com resumo escrito e os que você colocar pelo botão *Colocar na revisão*, na janela de qualquer vídeo já assistido. Eles voltam em 1, 3, 7 e 21 dias, no máximo 5 por dia. O que passar disso espera, sem aparecer como atraso. Sem resumo, a revisão pede uma linha do que você lembra, e ela fica guardada como o resumo. Em um dia difícil, 1 revisão já fecha o dia.
 - **Vitórias de hoje:** aparecem sozinhas. A linha *O que eu aprendi hoje?* é opcional.
 - **Meta da semana:** 4 dias de estudo, e dá para mudar. No domingo ou na segunda, o site convida a olhar a semana.
 - **Marcos:** um aviso curto em 25%, 50% e 75% de cada módulo e ao completar uma seção.
@@ -121,7 +121,7 @@ Depois ligue as notificações em *Ajustes > Pomodoro*.
 - Para mudar qualquer peso: *Aulas > Editar pesos*. O botão *Ajustar as somas* faz tudo voltar a somar 100%.
 - **Progresso no Roadmap** é outra barra: mede só os tópicos que você marca.
 
-**Nível e XP** somam todos os cursos: 2 XP por minuto de foco, 5, 10 ou 20 por vídeo conforme a importância, 10 por tópico, 20 por dia fechado e 50 por voltar depois de uma parada (no máximo 1 vez a cada 7 dias). Resumos e revisões não dão XP. O que você marcou antes desta versão mantém o valor antigo.
+**Nível e XP** somam todos os cursos: 2 XP por minuto de foco, 5, 10 ou 20 por vídeo conforme a importância, 10 por tópico, 20 por dia fechado e 50 por voltar depois de uma parada (no máximo 1 vez a cada 7 dias). Cada revisão dá 3 XP, contando no máximo 5 por dia (revisões feitas antes de 16/12/2026 continuam sem XP). Dá para desligar em *Ajustes > Memória e diário*. Resumos não dão XP. O que você marcou antes desta versão mantém o valor antigo.
 
 ## Os arquivos
 
@@ -139,7 +139,10 @@ Depois ligue as notificações em *Ajustes > Pomodoro*.
 | `cursos/ia/simulados.js` | LLMs, RAG e agentes, quase tudo com respostas simuladas |
 | `cursos/ia/matematica-dados.js` | Matemática, NumPy e Pandas |
 | `cursos/ia/projetos.js` | Mini-projetos que fecham as fases |
-| `cursos/javascript.js`, `cursos/git.js` | Cursos prontos, esperando a lista de vídeos |
+| `cursos/git.js` | Git e GitHub: os 13 vídeos em lista de texto, o que cada um ensina, missões e "Falta aprender" |
+| `cursos/git-exercicios.js` | Exercícios e desafios de Git, sem terminal (o terminal é opcional) |
+| `cursos/javascript.js` | Curso pronto, esperando a lista de vídeos |
+| `ferramentas/importar-playlist.py` | Transforma o link de uma playlist do YouTube nas linhas da lista |
 | `js/catalogo.js` | Recebe os cursos, confere e calcula os pesos |
 | `js/migracao.js` | Traz o progresso da versão anterior |
 | `js/util.js` | Funções pequenas de data, texto e sorteio |
@@ -163,21 +166,53 @@ Depois ligue as notificações em *Ajustes > Pomodoro*.
 
 Para entender o código, comece por `cursos/MODELO.js`, depois `js/util.js` e `js/progresso.js`.
 
-## Preencher JavaScript e Git
+## Git e GitHub
 
-Os dois já aparecem na tela inicial, sem nenhum vídeo. Abra `cursos/javascript.js` ou `cursos/git.js` e preencha `modulos` como no `MODELO.js`. Não mude o `id` deles.
+O curso está em `cursos/git.js`, com os 13 vídeos da playlist do Curso em Vídeo. Ele não tem roadmap: abre em *Hoje*, com progresso, checklist, foguinho, Pomodoro, resumo e revisões, como os outros.
+
+- **Os 13 vídeos têm link, capa e duração** (cerca de 8h08min no total). As aulas 3, 4, 6, 8, 11 e 12 ainda têm peso provisório, escolhido pelo título (o `?` depois da importância), e tópicos `PENDENTE`. Para confirmar, mude a linha do vídeo e tire o `?`. Em qualquer curso, uma linha com `PENDENTE` no id ou na duração mostra "duração a confirmar", uma capa com o número da aula e o selo *a confirmar*, e o botão *Assistir* abre a playlist.
+- **Na janela de cada vídeo:** os pré-requisitos, *O que você vai aprender* e a *Missão prática*, com *Como saber que deu certo*. Isso fica em `detalhes`, pelo número da aula.
+- **Exercícios:** cada missão vira um exercício, e há práticas extras (3 commits, branch e merge, conflito, fork e pull request, .gitignore, desfazer commit). Todos dizem o que você deve ver no GitHub ao terminar e trazem uma versão opcional com terminal. Os que geram um repositório lembram de guardar o link para a Vitrine de projetos.
+- **Falta aprender:** terminal e fluxo de pull request, que o curso não ensina. Ficam fora dos 100%. O *Terminal básico* é a mesma marca do item do mapa de Engenharia de IA: marcar em um marca no outro, e conta uma vez só. E o item *Git e GitHub* do mapa de IA fica completo quando este curso chega a 100%.
+
+## Preencher JavaScript
+
+Ele já aparece na tela inicial, sem nenhum vídeo. Abra `cursos/javascript.js` e preencha `modulos` como no `MODELO.js`. Não mude o `id`.
 
 **O mesmo conteúdo em dois cursos:** um módulo com `usar: 'javascript'` mostra os vídeos do curso de JavaScript. Marcar em um conta nos dois.
 
 ## Adicionar um curso
 
+Todo curso segue o mesmo padrão: capa, nome, duração e peso de cada vídeo, pesos somando 100%, módulos quando houver, exercícios que desbloqueiam pelos vídeos e as mesmas telas e recursos. Para criar um, basta a lista de vídeos.
+
 1. Na pasta `cursos`, copie `MODELO.js` e dê um nome, por exemplo `fastapi.js`.
-2. Dentro dele, troque `id`, nome, cores, ícone e vídeos. Roadmap e exercícios são opcionais: apague o que não for usar.
-3. Em `cursos/lista.js`, escreva `'javascript.js',` na lista `ARQUIVOS`.
+2. Pegue a lista de vídeos da playlist. No terminal, dentro desta pasta:
 
-Os pesos saem da importância de cada vídeo e já somam 100%. Se houver erro de digitação, o site avisa o arquivo e a linha, e os outros cursos continuam abrindo.
+   ```powershell
+   python ferramentas/importar-playlist.py "https://www.youtube.com/playlist?list=..."
+   ```
 
-**Não mude o `id` de um vídeo que você já marcou.** É por ele que o site lembra do progresso.
+   Aparece uma linha por vídeo, `título | id | duração`, e no Windows ela já vai para a área de transferência. Não precisa instalar nada. Se a ferramenta falhar porque o YouTube mudou a página, instale o yt-dlp (`pip install yt-dlp`) e rode de novo, ou monte as linhas à mão.
+3. Cole as linhas no campo `lista` do arquivo novo, entre as duas crases. Em cada linha dá para acrescentar a importância e os tópicos:
+
+   ```
+   título | id | duração | importância | tópicos
+   O que é Git? | xEKo29OWILE | 30:26 | alta | versionamento, commit, push
+   A Evolução do Git e GitHub | PENDENTE | PENDENTE | mínima?
+   ```
+
+   - **duração:** `30:26` ou `30m26s`. `PENDENTE` mostra "duração a confirmar".
+   - **id:** o que vem depois de `watch?v=`. Dele saem o link e a capa. `PENDENTE` mostra uma capa com o número da aula.
+   - **importância:** `alta`, `média` ou `mínima`, como no curso de IA. Com `?` no fim, o peso aparece como provisório. Sem nada, vale `média?`.
+   - **tópicos:** separados por vírgula. São as etiquetas que desbloqueiam os exercícios. Toda aula também ensina a etiqueta do número dela (`aula-05`), para um exercício poder pedir aquela aula.
+   - Linhas começando com `//` são comentários.
+4. Troque `id`, nome, cores e ícone. `detalhes`, `faltaAprender`, roadmap e exercícios são opcionais: apague o que não for usar.
+5. Em `cursos/lista.js`, escreva `'fastapi.js',` na lista `ARQUIVOS`.
+6. Em `index.html`, troque todos os `?v=` pelo número seguinte, e em `sw.js` mude `CAIXA` também. Assim o navegador e o modo sem internet buscam os arquivos novos.
+
+Os pesos saem da importância de cada vídeo e já somam 100%. Para mudar: *Aulas > Editar pesos*. Se houver erro de digitação, o site avisa o arquivo e a linha, e os outros cursos continuam abrindo.
+
+**Depois de usar, não mude a ordem das linhas nem apague nenhuma.** Na lista de texto o progresso é salvo pela posição (Aula 1 é `a01`). Vídeo novo entra no fim. Nos cursos com linhas `[id, ...]`, como o de IA, não mude o `id` de um vídeo que você já marcou.
 
 ## Mapa do Roadmap
 
@@ -193,10 +228,13 @@ Em `cursos/ia/curso.js`, copie uma linha da mesma seção e mude os campos. Dê 
 
 ## Adicionar exercícios
 
-Copie um bloco de `cursos/ia/exercicios.js`, cole no fim da lista e mude os campos. Dê um `id` novo. Em `requer`, coloque os assuntos que a pessoa precisa ter visto: é isso que libera o exercício.
+Copie um bloco de `cursos/ia/exercicios.js` (ou de `cursos/git-exercicios.js`, para práticas sem código), cole no fim da lista e mude os campos. Dê um `id` novo. Em `requer`, coloque os assuntos que a pessoa precisa ter visto: é isso que libera o exercício. Ele nunca pode ficar vazio. Nos cursos em lista de texto, use os tópicos das linhas e `aula-05` para pedir uma aula específica.
+
+**Quando um exercício aparece:** só depois que você marca como assistido o vídeo que **ensina** cada assunto do `requer` e do `topicos` (é o último campo da linha do vídeo em `curso.js`), ou marca no mapa o item que libera o assunto. Um vídeo de exercício não libera o assunto da aula de antes. Enquanto isso, o exercício fica com cadeado e a frase *Desbloqueia depois da Aula X*, e não abre. Se um assunto não tiver nenhum vídeo nem item do mapa ligado, o exercício continua trancado e avisa *Ainda sem vídeo ligado a este assunto*.
 
 ## Se algo der errado
 
 - **O progresso sumiu:** confira se está no mesmo navegador e endereço. Depois veja *Ajustes > Backup*: o site guarda cópias automáticas dos últimos dias em que foi usado.
+- **Lembrete de backup:** quando a última cópia exportada passa de 7 dias, aparece uma linha discreta na tela inicial e em *Hoje*. A data da última cópia fica em *Ajustes > Backup*, onde também dá para mudar os dias ou usar 0 para desligar.
 - **Limpou os dados do navegador:** as cópias automáticas vão junto. Só o arquivo exportado salva.
 - **O alarme não tocou:** com o navegador fechado, nenhum site consegue tocar. Ao voltar, o Pomodoro terminado é contado.

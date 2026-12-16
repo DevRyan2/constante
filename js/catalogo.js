@@ -48,21 +48,27 @@ function registrarCurso(curso) {
   curso.modulos ||= [];   // curso novo, ainda esperando os vídeos
   const pesos = curso.pesos || PESOS_PADRAO;
 
+  curso.nomesTopicos ||= {};
+  let numero = 0;   // nas listas de texto, as aulas são numeradas na ordem do curso inteiro
   curso.modulos.forEach((modulo, m) => {
     modulo.id ||= `m${m + 1}`;
     modulo.secoes ||= [];
     for (const secao of modulo.secoes) {
       let aulaAtual = null;
-      secao.videos = secao.videos.map(([id, titulo, nivel, duracao, youtube, topicos]) => {
+      // Dois jeitos de listar: o texto simples (secao.lista, uma linha por vídeo) ou as linhas [id, título, ...].
+      const linhas = typeof secao.lista === 'string' ? lerLista(curso, secao.lista, () => ++numero) : secao.videos || [];
+      secao.videos = linhas.map(([id, titulo, nivel, duracao, youtube, topicos, extra = {}]) => {
         const tipo = id.startsWith('e') ? 'exercicio' : 'aula';
         // Vídeo de exercício herda os tópicos da aula que veio antes dele.
         const herdados = tipo === 'exercicio' && aulaAtual ? aulaAtual.topicos : [];
         const video = {
           id, titulo, nivel, tipo, duracao, youtube,
           topicos: [...new Set([...herdados, ...(topicos || [])])],
+          ensina: [...new Set(topicos || [])],   // só os do próprio vídeo: são eles que desbloqueiam exercícios
           proporcao: pesos[tipo][nivel],
           aulaId: tipo === 'exercicio' && aulaAtual ? aulaAtual.id : null,
           dono: curso.id, idDono: id,   // onde o progresso dele fica salvo
+          ...extra,   // só nas listas de texto: numero, rotulo, falta (o que ainda está a confirmar) e detalhe
         };
         if (tipo === 'aula' && video.topicos.length) aulaAtual = video;   // instalação e avisos não contam
         return video;
@@ -94,6 +100,66 @@ function juntarVideos(curso) {
     for (const v of modulo.videos) { v.ordem = curso.videos.length; curso.videos.push(v); }
   });
   curso.porId = Object.fromEntries(curso.videos.map(v => [v.id, v]));
+}
+
+/* ---------- lista de vídeos em texto simples (o padrão para cursos novos) ----------
+   Uma linha por vídeo, na ordem da playlist:
+       título | id do YouTube | duração | importância | tópicos
+   Só as 3 primeiras partes são obrigatórias. Exemplos:
+       O que é Git? | xEKo29OWILE | 30:26 | alta | versionamento, commit, push
+       A Evolução do Git e GitHub | PENDENTE | PENDENTE | mínima?
+   - duração: 30:26, 30m26s ou 1h02m03s. PENDENTE (ou vazio) mostra "duração a confirmar".
+   - id: o que vem depois de watch?v= no link. PENDENTE usa a capa com o número da aula e o link da playlist.
+   - importância: alta, média ou mínima. Com "?" no fim (ou vazia), o peso é provisório.
+   - tópicos: separados por vírgula. Viram as etiquetas que desbloqueiam os exercícios.
+     Toda aula também ensina a etiqueta "aula-05" (o número dela), para um exercício poder pedir aquela aula.
+   - linhas começando com // são comentários.
+   O progresso é salvo pela posição (a01, a02...): depois de usar, não mude a ordem nem apague linhas.
+   Vídeos novos entram no fim. */
+
+const IMPORTANCIAS = { alta: 'alto', alto: 'alto', media: 'medio', medio: 'medio', minima: 'minimo', minimo: 'minimo' };
+const semAcento = t => String(t).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const etiquetaDe = t => semAcento(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const pendente = t => !t || /^pendente$/i.test(t);
+
+// '30m26s' -> '30:26'. '1h02m03s' -> '1:02:03'. O que não der para entender fica '' (a confirmar).
+function duracaoDoTexto(t) {
+  if (pendente(t)) return '';
+  if (/^\d+(:\d{1,2}){1,2}$/.test(t)) return t;
+  const m = semAcento(t).replace(/\s/g, '').match(/^(?:(\d+)h)?(?:(\d+)m(?:in)?)?(?:(\d+)s)?$/);
+  if (!m || !(m[1] || m[2] || m[3])) return '';
+  const dois = n => String(Number(n || 0)).padStart(2, '0');
+  return m[1] ? `${Number(m[1])}:${dois(m[2])}:${dois(m[3])}` : `${Number(m[2] || 0)}:${dois(m[3])}`;
+}
+
+// Transforma o texto nas mesmas linhas [id, título, importância, duração, youtube, tópicos] do resto do site.
+function lerLista(curso, texto, proximo) {
+  return texto.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('//')).map(linha => {
+    const [titulo, id = '', dur = '', imp = '', tops = ''] = linha.split('|').map(p => p.trim());
+    const n = proximo(), dois = String(n).padStart(2, '0'), falta = [];
+    const youtube = /^[A-Za-z0-9_-]{11}$/.test(id) ? id : '';
+    if (!youtube) falta.push('link e capa');
+    const duracao = duracaoDoTexto(dur);
+    if (!duracao) falta.push('duração');
+    const provisoria = !imp || imp.endsWith('?'), nivel = IMPORTANCIAS[semAcento(imp.replace(/\?$/, ''))] || 'medio';
+    if (provisoria) falta.push('peso');
+    const aula = `aula-${dois}`;
+    curso.nomesTopicos[aula] ??= `Aula ${n}`;
+    const topicos = pendente(tops) ? [] : tops.split(',').map(t => t.trim()).filter(Boolean).map(t => {
+      const e = etiquetaDe(t);
+      curso.nomesTopicos[e] ??= t;
+      return e;
+    });
+    return [`a${dois}`, pendente(titulo) ? `Aula ${n}` : titulo, nivel, duracao, youtube, [aula, ...topicos], { numero: n, rotulo: `Aula ${n}`, falta, detalhe: curso.detalhes?.[n] || null }];
+  });
+}
+
+// Nome curto de um vídeo: 'Aula #04 - Primeiros comandos' -> 'Aula #04'. '#003 Somando' -> 'Exercício #003'.
+function rotuloDoVideo(v) {
+  if (v.rotulo) return v.rotulo;
+  const m = v.titulo.match(/^(?:(Aula|Desafio)\s*)?(#?\s*\d+)/i);
+  if (m) return m[1] ? `${m[1]} ${m[2].replace(/\s/g, '')}` : `${v.tipo === 'exercicio' ? 'Exercício' : 'Aula'} ${m[2].replace(/\s/g, '')}`;
+  return v.titulo.length > 40 ? `${v.titulo.slice(0, 38)}…` : v.titulo;
 }
 
 // Ids de todos os vídeos que vão de um até o outro, na ordem do curso.

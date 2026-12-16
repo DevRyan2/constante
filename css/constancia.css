@@ -10,8 +10,21 @@
 .passo-corpo .mini.grande { width: min(100%, 190px); }
 .passo-texto { flex: 1 1 220px; min-width: 0; display: grid; gap: 6px; }
 .passo-texto h3 { font-size: 1.36rem; line-height: 1.2; overflow-wrap: anywhere; }
-.passo-botao { flex: 0 1 auto; display: grid; }
-.passo-botao .botao { min-height: 60px; padding-inline: 34px; font-size: 1.16rem; }
+.passo-botao { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 10px; }
+.passo-botao .botao { flex: 1 1 auto; min-height: 60px; padding-inline: 34px; font-size: 1.16rem; }
+.passo.com-foco .passo-botao .botao { padding-inline: 24px; }
+/* Linha do Pomodoro dentro do cartão: o vídeo continua lá em cima. */
+.passo-foco { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: var(--raio-p); background: color-mix(in oklab, var(--acento) 10%, var(--cartao2)); font-size: .95rem; }
+.passo-foco .icone { flex: none; width: 18px; height: 18px; color: var(--acento-texto); }
+.passo-foco time { font-family: var(--mono); font-weight: 600; }
+.passo.chamada { align-content: start; }
+/* Lembrete de backup: uma linha, sem cartão. */
+.lembrete-backup { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--suave); font-size: .92rem; }
+.lembrete-backup > .icone { flex: none; width: 17px; height: 17px; }
+.lembrete-acoes { display: inline-flex; gap: 14px; }
+.data-backup { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; }
+.data-backup .icone { flex: none; width: 18px; height: 18px; color: var(--acento-texto); }
+.icone.ic-linha { width: 15px; height: 15px; vertical-align: -3px; margin-right: 6px; }
 .passo .estado { display: flex; align-items: center; gap: 8px; }
 .passo .estado .icone { flex: none; width: 17px; height: 17px; color: var(--acento-texto); }
 .passo.no-inicio .passo-corpo .mini.grande { width: min(100%, 170px); }

@@ -1,0 +1,15 @@
+# O repositório é público. Nada de dados pessoais aqui.
+# Seu progresso fica no navegador; estes são os arquivos que o site baixa para você.
+# Se algum vier parar nesta pasta, o Git ignora e ele não vai para o GitHub.
+constante-backup-*.json
+constante-versao-anterior-*.json
+constante-plano.ics
+*.ics
+backup*/
+backups/
+*.bak
+
+# Arquivos do sistema
+Thumbs.db
+desktop.ini
+.DS_Store

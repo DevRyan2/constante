@@ -22,9 +22,10 @@ const ARQUIVOS = [
   'ia/matematica-dados.js',
   'ia/projetos.js',
 
-  // Estes dois esperam a sua lista de vídeos.
+  // JavaScript ainda espera a lista de vídeos. Git e GitHub já tem.
   'javascript.js',
   'git.js',
+  'git-exercicios.js',   // exercícios e desafios de Git, depois do curso
 
   // Escreva os próximos aqui, um por linha.
 ];

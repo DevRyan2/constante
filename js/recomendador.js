@@ -2,7 +2,11 @@
    RECOMENDADOR DE EXERCÍCIOS (por regras, sem IA)
    ---------------------------------------------------------------------
    1. Junta os tópicos liberados pelos vídeos assistidos e pelo Mapa do Roadmap.
-   2. Descarta exercícios que pedem algo que você ainda não viu.
+      Só libera o vídeo que ENSINA o tópico (o último campo da linha em curso.js).
+      Um vídeo de exercício não libera o assunto da aula que veio antes dele.
+   2. Descarta exercícios que pedem algo que você ainda não viu
+      (tudo do "requer" e do "topicos" precisa estar liberado).
+      Antes do primeiro vídeo, nenhum exercício aparece.
    3. Dá uma nota para cada um que sobrou:
         + dificuldade perto do seu nível atual
         + assunto novo (2 dias) ou revisão (1 dia), alternando
@@ -16,7 +20,7 @@
    ===================================================================== */
 
 const NOMES_NIVEL = ['', 'Aquecimento', 'Básico', 'Intermediário', 'Desafiador', 'Difícil'];
-const NOMES_TIPO = { criar: 'Escrever código', corrigir: 'Achar o erro', prever: 'Prever a saída', ia: 'Com IA de verdade' };
+const NOMES_TIPO = { criar: 'Escrever código', corrigir: 'Achar o erro', prever: 'Prever a saída', ia: 'Com IA de verdade', git: 'Prática no GitHub' };
 
 // Ponto de partida da dificuldade, de 1 a 5. Você escolhe na tela de exercícios.
 const NIVEIS_INICIAIS = [['zero', 'Começando do zero', 1], ['basico', 'Básico', 1.4], ['medio', 'Intermediário', 2.4], ['avancado', 'Avançado', 3.2]];
@@ -29,12 +33,44 @@ const Recomendador = {
   liberados(curso) {
     const mapa = {};
     const liberar = (topicos, quando) => topicos.forEach(t => { mapa[t] = Math.max(mapa[t] || 0, quando); });
-    for (const v of curso.videos) { const { visto } = Estado.verVideo(v); if (visto) liberar(v.topicos, visto); }
+    for (const v of curso.videos) { const { visto } = Estado.verVideo(v); if (visto) liberar(v.ensina, visto); }
     for (const i of Progresso.itensRoadmap(curso)) { const quando = Progresso.itemFeitoEm(curso, i); if (quando) liberar(i.libera, quando); }
-    // Antes do primeiro vídeo, vale o assunto da aula em andamento.
-    if (!Object.keys(mapa).length) liberar(curso.videos.find(v => v.topicos.length)?.topicos || [], 1);
     return mapa;
   },
+
+  /* ---------- o que falta para desbloquear ---------- */
+
+  // Tudo que o exercício pede: o "requer" e os assuntos dele.
+  precisa: ex => [...new Set([...(ex.requer || []), ...(ex.topicos || [])])],
+  livre(ex, liberados) { return this.precisa(ex).every(t => t in liberados); },
+  // Quem ensina cada tópico: o primeiro vídeo do curso que ensina, ou o item do mapa que libera.
+  fontes(curso) {
+    if (curso.fontesDeTopicos) return curso.fontesDeTopicos;
+    const mapa = {};
+    for (const v of curso.videos) for (const t of v.ensina) mapa[t] ??= { video: v };
+    for (const i of Progresso.itensRoadmap(curso)) for (const t of i.libera) mapa[t] ??= { item: i };
+    return (curso.fontesDeTopicos = mapa);
+  },
+  // null quando está liberado. Senão: { texto, ordem, semFonte }. ordem serve para achar o próximo a abrir.
+  bloqueio(curso, ex, liberados = this.liberados(curso)) {
+    const falta = this.precisa(ex).filter(t => !(t in liberados));
+    if (!falta.length) return null;
+    const fontes = this.fontes(curso), videos = [], itens = [], semFonte = [];
+    for (const t of falta) { const f = fontes[t]; if (f?.video) videos.push(f.video); else if (f?.item) itens.push(f.item); else semFonte.push(t); }
+    const video = videos.sort((a, b) => b.ordem - a.ordem)[0], item = itens[0], rotulo = video && rotuloDoVideo(video);
+    const doVideo = !video ? '' : /^Aula/.test(rotulo) ? `da ${rotulo}` : /^(Desafio|Exercício)/.test(rotulo) ? `do ${rotulo}` : `do vídeo "${rotulo}"`;
+    const partes = [video && `depois ${doVideo}`, item && `${video ? 'e ' : 'depois '}de marcar "${item.nome}" no mapa`].filter(Boolean);
+    return {
+      texto: semFonte.length ? 'Ainda sem vídeo ligado a este assunto' : `Desbloqueia ${partes.join(' ')}`,
+      ordem: semFonte.length ? Infinity : item ? 1e6 + (video?.ordem || 0) : video.ordem, semFonte,
+    };
+  },
+  // O exercício que vai abrir primeiro, para a tela dizer o que falta: { texto } ou null.
+  proximoDesbloqueio(curso) {
+    const liberados = this.liberados(curso);
+    return [...this.fixos(curso), ...this.modelos(curso)].map(ex => this.bloqueio(curso, ex, liberados)).filter(Boolean).sort((a, b) => a.ordem - b.ordem)[0] || null;
+  },
+  temLiberado(curso) { return this.candidatos(curso, this.liberados(curso)).length > 0; },
   // Vai de 1 a 5: começa no nível que você escolheu (Básico, até responder) e sobe com os vídeos vistos.
   nivelAlvo(curso) {
     const p = Progresso.percentualVideos(curso) / 100, ficha = Estado.curso(curso.id);
@@ -56,7 +92,7 @@ const Recomendador = {
   modelos: curso => Catalogo.modelos[curso.id] || [],
 
   candidatos(curso, liberados) {
-    const pode = ex => ex.requer.every(t => t in liberados);
+    const pode = ex => this.livre(ex, liberados);
     return [
       ...this.fixos(curso).filter(pode).map(e => ({ base: `f:${e.id}`, grupo: `f:${e.id}`, nivel: e.nivel, topicos: e.topicos })),
       ...this.modelos(curso).filter(pode).flatMap(m => m.cenarios.map((_, i) => ({ base: `m:${m.id}:${i}`, grupo: `m:${m.id}`, nivel: m.nivel, topicos: m.topicos }))),
@@ -77,7 +113,7 @@ const Recomendador = {
     const [tipo, id, cenario, s] = chave.split(':');
     if (tipo === 'f') { const e = this.fixos(curso).find(x => x.id === id); return e ? { ...e, chave } : null; }
     const m = this.modelos(curso).find(x => x.id === id), c = m?.cenarios[Number(cenario)];
-    return c ? { tipo: 'criar', nivel: m.nivel, topicos: m.topicos, ...m.gerar(c, sorteador(Number(s))), chave } : null;
+    return c ? { tipo: 'criar', nivel: m.nivel, topicos: m.topicos, requer: m.requer, ...m.gerar(c, sorteador(Number(s))), chave } : null;
   },
 
   /* ---------- escolha ---------- */
@@ -116,7 +152,8 @@ const Recomendador = {
   // Devolve o exercício de hoje. Só sorteia um novo quando o dia muda ou você pede outro.
   doDia(curso, { trocar = false } = {}) {
     const dia = chaveDia(), reg = Estado.dados.exercicios[curso.id] ??= { historico: [] };
-    const valido = reg.atual?.dia === dia && this.obter(curso, reg.atual.chave);
+    // O de hoje só continua se ainda estiver liberado (por exemplo, se você desmarcou o vídeo).
+    const guardado = reg.atual?.dia === dia && this.obter(curso, reg.atual.chave), valido = guardado && this.livre(guardado, this.liberados(curso));
     if (!valido || trocar) {
       reg.trocas = reg.atual?.dia === dia ? (reg.trocas || 0) + 1 : 0;
       const novo = this.escolher(curso, dia, reg.historico, reg.trocas);
@@ -143,10 +180,10 @@ const Recomendador = {
   daSemana(curso, { trocar = false } = {}) {
     const semana = inicioDaSemana(chaveDia()), reg = Estado.dados.desafios[curso.id] ??= { historico: [] };
     const todos = Catalogo.desafios[curso.id] || [];
-    const atual = todos.find(d => d.id === reg.id);
-    if (reg.semana === semana && atual && !trocar) return atual;
-    const liberados = this.liberados(curso), alvo = this.nivelAlvo(curso) + 1;
-    const podem = todos.filter(d => d.requer.every(t => t in liberados));
+    const atual = todos.find(d => d.id === reg.id), liberados = this.liberados(curso);
+    if (reg.semana === semana && atual && this.livre(atual, liberados) && !trocar) return atual;
+    const alvo = this.nivelAlvo(curso) + 1;
+    const podem = todos.filter(d => this.livre(d, liberados));
     if (!podem.length) return null;
     // Primeiro os que você viu há mais tempo (ou nunca). Depois, os mais perto do nível.
     const ordem = d => reg.historico.lastIndexOf(d.id);

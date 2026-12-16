@@ -5,37 +5,65 @@
 
 /* ---------- próximo passo: uma ação clara, com um botão grande ---------- */
 
-// O que o botão grande faz agora: { titulo, detalhe, miniatura, botao }
+// O que estudar agora: { prox, titulo, detalhe, miniatura, botao }.
+// Mostra sempre o próximo vídeo, com o Pomodoro parado, rodando ou pausado. O Pomodoro aparece à parte, em focoDeAgora().
 function passoDeAgora(curso) {
-  const p = Pomodoro.p, prox = Progresso.proximo(curso);
-  if (p.status !== 'parado' && p.fase === 'foco') {
-    const rodando = p.status === 'rodando';
-    return { titulo: Progresso.nomeDoEstudo(Catalogo.cursos[p.curso], p.video), detalhe: rodando ? 'Seu foco está rodando. Uma coisa de cada vez.' : 'Seu foco está pausado. É só continuar.', botao: `<button class="botao principal grande" data-acao="pomoAlternar" data-id="passo">${icone(rodando ? 'pausar' : 'iniciar')}${rodando ? 'Pausar' : 'Continuar o foco'}</button>` };
-  }
-  if (p.status !== 'parado') return { titulo: 'Aproveite a pausa', detalhe: 'Levante, beba água e descanse os olhos.', botao: `<button class="botao principal grande" data-acao="pomoComecar">${icone('iniciar')}Voltar ao foco</button>` };
+  const prox = Progresso.proximo(curso);
   if (!prox) {
     const vazio = !curso.videos.length;
     return { titulo: vazio ? 'Aguardando seus vídeos' : 'Você passou por tudo neste curso', detalhe: vazio ? `Quando a lista de ${curso.nome} chegar, o próximo vídeo aparece aqui. O Pomodoro já funciona.` : 'Agora é a vez de praticar o que você aprendeu.', botao: `<button class="botao principal grande" data-acao="pomoComecar">${icone('iniciar')}Começar um foco</button>` };
   }
   const { modulo, video, item } = prox, link = video ? Progresso.linkVideo(curso, video) : item.link;
-  const detalhe = video ? [modulo.nome, Progresso.duracaoVideo(curso, video), `vale ${decimal(Progresso.vale(curso, video), 2)}%`].filter(Boolean).join(', ') : `${modulo.nome}, fase ${item.etapa.fase}`;
+  const detalhe = video ? [modulo.nome, Progresso.duracaoTexto(curso, video), `vale ${decimal(Progresso.vale(curso, video), 2)}%${video.falta?.includes('peso') ? ' (peso provisório)' : ''}`].join(', ') : `${modulo.nome}, fase ${item.etapa.fase}`;
   const miolo = `${icone('iniciar')}Começar`;
   return { prox, titulo: video ? video.titulo : item.nome, detalhe, miniatura: video ? miniatura(curso, video, 'grande') : '',
     botao: link ? `<a class="botao principal grande" href="${esc(link)}" target="_blank" rel="noopener" data-acao="comecar" data-dica="Abre ${video ? 'o vídeo' : 'o material'} e liga o Pomodoro" ${video ? `data-abriu="${video.id}"` : ''}>${miolo}</a>` : `<button class="botao principal grande" data-acao="comecar">${miolo}</button>` };
 }
 
-const botaoCinco = () => apoio().cinco && Pomodoro.p.status === 'parado' ? `<button class="botao" data-acao="soCinco">${icone('relogio')}Só ${apoio().cincoMinutos} minutos</button>` : '';
-const botaoDificil = () => apoio().minimo && !Progresso.sequencia().fechouHoje && !Progresso.diaPequeno() ? `<button class="botao" data-acao="diaDificil">${icone('lua')}Hoje foi difícil</button>` : '';
+// Com o Pomodoro ligado: uma linha de status e um botão, ao lado do "Começar". { linha, botao } ou null.
+function focoDeAgora() {
+  const p = Pomodoro.p;
+  if (p.status === 'parado') return null;
+  const tempo = `<time class="pomo-tempo">${relogio(Pomodoro.restante())}</time>`, rodando = p.status === 'rodando';
+  if (p.fase === 'foco') {
+    const assunto = p.video ? `, em ${esc(Progresso.nomeDoEstudo(Catalogo.cursos[p.curso], p.video))}` : '';
+    return {
+      linha: `${icone('relogio')}<span>${rodando ? `Foco rodando: faltam ${tempo}` : `Foco pausado, com ${tempo} pela frente`}${assunto}.</span>`,
+      botao: `<button class="botao grande" data-acao="pomoAlternar" data-id="passo">${icone(rodando ? 'pausar' : 'iniciar')}${rodando ? 'Pausar o foco' : 'Continuar o foco'}</button>`,
+    };
+  }
+  return {
+    linha: `${icone('lua')}<span>${NOMES_FASE[p.fase]}${rodando ? `: faltam ${tempo}` : `, pausada com ${tempo}`}. Levante, beba água e descanse os olhos.</span>`,
+    botao: `<button class="botao grande" data-acao="pomoComecar">${icone('iniciar')}Voltar ao foco</button>`,
+  };
+}
+
+// Aparecem com o Pomodoro parado, rodando ou pausado. Cada um pode ser desligado em Ajustes.
+const botaoCinco = () => apoio().cinco ? `<button class="botao" data-acao="soCinco">${icone('relogio')}Só ${apoio().cincoMinutos} minutos</button>` : '';
+// Com o dia já fechado, o clique só tranquiliza (veja Acoes.diaDificil).
+const botaoDificil = () => apoio().minimo ? `<button class="botao" data-acao="diaDificil">${icone('lua')}Hoje foi difícil</button>` : '';
+
+// O cartão só aparece na tela inicial depois do primeiro vídeo assistido, em qualquer curso.
+const jaAssistiu = () => Progresso.datasDeVideos().length > 0;
+const mostrarPasso = () => !apoio().passoDepois || jaAssistiu();
+
+// No lugar do "Próximo passo", antes do primeiro vídeo.
+const chamadaInicial = () => `<section class="cartao passo no-inicio chamada">
+    <div class="passo-topo"><h2>Escolha um curso para começar</h2></div>
+    <p class="suave">Abra um dos cursos abaixo e assista ao primeiro vídeo. Depois disso, o seu próximo passo aparece aqui.</p>
+    <div class="acoes"><button class="botao principal" data-acao="verCursos">${icone('seta')}Ver os cursos</button></div>
+  </section>`;
 
 function cartaoPasso(curso, { inicio = false } = {}) {
-  const passo = passoDeAgora(curso), fechou = Progresso.sequencia().fechouHoje, { prox } = passo;
+  const passo = passoDeAgora(curso), fechou = Progresso.sequencia().fechouHoje, { prox } = passo, foco = focoDeAgora();
   const detalhes = !prox ? '' : prox.video
     ? `<button class="botao" data-acao="video" data-id="${prox.video.id}">${icone('certo')}Já assisti</button><button class="botao" data-acao="abrirVideo" data-id="${prox.video.id}">${icone('nota')}Anotações</button>`
     : `<button class="botao" data-acao="itemRoadmap" data-id="${prox.item.id}">${icone('certo')}Já estudei</button><button class="botao" data-acao="abrirModulo" data-id="${prox.modulo.id}">${icone('mapa')}Ver no mapa</button>`;
   const seguinte = !inicio && prox?.item && Progresso.proximoVideo(curso);
-  return `<section class="cartao passo ${inicio ? 'no-inicio' : ''}">
+  return `<section class="cartao passo ${inicio ? 'no-inicio' : ''} ${foco ? 'com-foco' : ''}">
     <div class="passo-topo"><h2>Próximo passo</h2>${inicio ? `<span class="continuar-curso">${icone(curso.icone)}${esc(curso.nome)}</span>` : ''}</div>
-    <div class="passo-corpo">${passo.miniatura || ''}<div class="passo-texto"><h3>${esc(passo.titulo)}</h3><p class="suave">${esc(passo.detalhe)}</p></div><div class="passo-botao">${passo.botao}</div></div>
+    <div class="passo-corpo">${passo.miniatura || ''}<div class="passo-texto"><h3>${esc(passo.titulo)}</h3><p class="suave">${esc(passo.detalhe)}</p></div><div class="passo-botao">${passo.botao}${foco ? foco.botao : ''}</div></div>
+    ${foco ? `<p class="passo-foco" role="status">${foco.linha}</p>` : ''}
     <div class="acoes">${botaoCinco()}${botaoDificil()}${inicio ? '' : detalhes}</div>
     <p class="miudo estado">${fechou ? `${icone('certo')}<span>O dia de hoje está garantido. O que vier agora é extra.</span>` : Progresso.descansoHoje() ? `${icone('lua')}<span>Hoje é seu descanso. Estudar é opcional.</span>` : `${icone('fogo')}<span>Para fechar o dia: ${regraEmTexto()}.</span>`}</p>
     ${seguinte ? `<p class="miudo">Prefere seguir nos vídeos? O próximo é <button class="link" data-acao="abrirVideo" data-id="${seguinte.id}">${esc(seguinte.titulo)}</button></p>` : ''}
@@ -81,8 +109,9 @@ function avisoDoTopo(curso) {
   if (carta) return faixaGentil('enviar', 'Chegou uma carta sua', `Você escreveu em ${dataCurta(carta.criada)} para ler agora.`, `<button class="botao principal" data-acao="lerCarta" data-id="${esc(carta.id)}">Abrir a carta</button>`);
   if (semana) return faixaGentil('agenda', 'Vamos olhar a semana?', 'Um minuto para ver o que você fez e escolher a próxima meta.', '<button class="botao" data-acao="pularSemana">Pular</button><button class="botao principal" data-acao="olharSemana">Olhar</button>');
   if (a.plano && !plano.criadoEm && !adiado('plano')) return faixaGentil('agenda', 'Monte seu plano em um minuto', 'Decidir antes a hora e o lugar ajuda muito a começar. Funciona assim: "Se eu terminar o jantar, então eu estudo 25 minutos no quarto".', `<button class="botao" data-acao="adiar" data-id="plano">Depois</button><button class="botao principal" data-acao="editarPlano">Montar meu plano</button>`);
-  const escala = avisoEscala(curso), backup = faixaBackup();
-  if (escala || backup) return escala || backup;
+  // O lembrete de backup não entra nesta fila: é uma linha discreta à parte (lembreteBackup, em telas-plataforma.js).
+  const escala = avisoEscala(curso);
+  if (escala) return escala;
   if (a.porque && !porque.texto.trim() && !adiado('porque')) return faixaGentil('coracao', 'Por que você está estudando?', 'Uma frase já serve. Ela aparece na tela inicial e nos dias difíceis.', `<button class="botao" data-acao="adiar" data-id="porque">Depois</button><a class="botao principal" href="#/diario">Escrever</a>`);
   return '';
 }
@@ -229,7 +258,8 @@ function ajustesConstancia() {
         ${chaveLiga('Aviso gentil depois de uma falta', 'apoio.gentil', a.gentil)}
         ${chaveLiga('Recepção na volta', 'apoio.retorno', a.retorno, `Uma sessão leve e +${XP.volta} XP, no máximo 1 vez por semana`)}${a.retorno ? numero('Dias sem estudar até a recepção', 'apoio.retornoDias', a.retornoDias, 2, 30, 'dias') + numero('Tamanho da sessão leve', 'apoio.retornoMinutos', a.retornoMinutos, 5, 60, 'min') : ''}
         ${chaveLiga('Mostrar consistência', 'apoio.consistencia', a.consistencia, '"Estudei X dos últimos 30 dias"')}
-        ${chaveLiga('Perguntar se assisti ao vídeo', 'apoio.perguntarVideo', a.perguntarVideo, 'Só quando você marca antes da metade da duração')}</section>
+        ${chaveLiga('Perguntar se assisti ao vídeo', 'apoio.perguntarVideo', a.perguntarVideo, 'Só quando você marca antes da metade da duração')}
+        ${chaveLiga('"Próximo passo" só depois do primeiro vídeo', 'apoio.passoDepois', a.passoDepois, 'Antes disso, a tela inicial mostra só os cursos')}</section>
 
       <section class="cartao"><h2>Plano, porquê e descanso</h2>
         ${chaveLiga('Plano se-então', 'apoio.plano', a.plano)}${a.plano ? chaveLiga('Lembrar no horário do plano', 'lembrar', Estado.dados.plano.lembrar, 'No máximo 1 por dia, e só com o site aberto').replace('data-config="lembrar"', `data-mudou="lembrar" ${Estado.dados.plano.criadoEm ? '' : 'disabled'}`) : ''}

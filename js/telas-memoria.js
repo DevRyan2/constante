@@ -17,7 +17,7 @@ function pedirResumo(curso, v) {
     let guardar = true;
     const d = Interface.janela(`<h2>O que ficou na memória?</h2><p class="suave">${esc(v.titulo)}</p>
       <label class="campo"><span>Uma ou duas frases, sem olhar o vídeo</span><textarea id="resumo-novo" rows="3" maxlength="600" placeholder="A ideia principal foi…"></textarea></label>
-      <p class="miudo">É opcional: o vídeo já está marcado.${apoio().revisoes ? ' Se você escrever, ele volta para uma revisão rápida em 1, 3, 7 e 21 dias.' : ''}</p>
+      <p class="miudo">É opcional: o vídeo já está marcado.${apoio().revisoes ? ' Se você escrever, ele volta para uma revisão rápida em 1, 3, 7 e 21 dias. Sem escrever, dá para usar "Colocar na revisão" na janela do vídeo.' : ''}</p>
       <div class="acoes fim"><button class="botao" id="pular-resumo">Pular</button><button class="botao principal" data-acao="fecharJanela">Guardar</button></div>
       <label class="miudo nao-perguntar"><input type="checkbox" id="sem-resumo"> Não perguntar mais hoje</label>`, { classe: 'estreita', aoFechar: () => {
       const texto = guardar ? campo.value.trim() : '';
@@ -36,7 +36,7 @@ function pedirResumo(curso, v) {
 function cartaoRevisoes() {
   const n = Progresso.revisoesDeHoje().length;
   if (!n || Progresso.descansoHoje()) return '';
-  return `<section class="faixa gentil revisoes"><span class="faixa-icone">${icone('ideia')}</span><div><strong>${n === 1 ? 'Uma revisão rápida' : `${n} revisões rápidas`}</strong><span>Tente lembrar de ${n === 1 ? 'um vídeo' : 'uns vídeos'} antes de ver o que você escreveu. Leva ${n === 1 ? '1 minuto' : `uns ${n} minutos`}.</span></div><div class="acoes"><button class="botao" data-acao="revisar">Revisar</button></div></section>`;
+  return `<section class="faixa gentil revisoes"><span class="faixa-icone">${icone('ideia')}</span><div><strong>${n === 1 ? 'Uma revisão rápida' : `${n} revisões rápidas`}</strong><span>Tente lembrar de ${n === 1 ? 'um vídeo' : 'uns vídeos'} com as suas palavras. Leva ${n === 1 ? '1 minuto' : `uns ${n} minutos`}.</span></div><div class="acoes"><button class="botao" data-acao="revisar">Revisar</button></div></section>`;
 }
 
 function abrirRevisao() {
@@ -48,26 +48,43 @@ function abrirRevisao() {
   const mostrar = () => {
     const [x] = Progresso.revisoesDeHoje();
     if (!x) {
-      caixa.innerHTML = `<h2>Pronto por hoje</h2><p class="suave">${plural(feitas, 'revisão feita', 'revisões feitas')}. Lembrar um pouco por dia é o que faz ficar.</p><div class="acoes fim"><button class="botao principal" data-acao="fecharJanela">Fechar</button></div>`;
+      const xp = Progresso.xpRevisaoHoje();
+      caixa.innerHTML = `<h2>Pronto por hoje</h2><p class="suave">${plural(feitas, 'revisão feita', 'revisões feitas')}${xp ? `, +${xp} XP hoje` : ''}. Lembrar um pouco por dia é o que faz ficar.</p><div class="acoes fim"><button class="botao principal" data-acao="fecharJanela">Fechar</button></div>`;
       return $('.principal', caixa).focus();
     }
+    const link = Progresso.linkVideo(x.curso, x.video), resumo = x.dados.resumo?.texto;
+    const rodape = `<p class="miudo">${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">Abrir o vídeo</a> · ` : ''}<button class="link" data-r="tirar">Tirar das revisões</button></p>`;
+    const botoes = (travado = false) => `<div class="acoes"><button class="botao principal" data-r="lembrei" ${travado ? 'disabled' : ''}>${icone('certo')}Lembrei</button><button class="botao" data-r="denovo">Quero ver de novo amanhã</button></div>`;
     caixa.innerHTML = `<p class="suave">${total > 1 ? `${feitas + 1} de ${total}, ` : ''}${esc(x.curso.nome)}</p><h2>${esc(x.video.titulo)}</h2><p>Qual era a ideia principal? Tente dizer com as suas palavras.</p>
-      <div class="acoes"><button class="botao principal" id="mostrar-resumo">Mostrar o que eu escrevi</button></div>`;
-    const botao = $('#mostrar-resumo', caixa);
-    botao.focus();
-    botao.onclick = () => {
-      const link = Progresso.linkVideo(x.curso, x.video);
-      botao.parentElement.outerHTML = `<blockquote class="resumo-escrito">${esc(x.dados.resumo.texto)}</blockquote>
-        <div class="acoes"><button class="botao principal" data-r="lembrei">${icone('certo')}Lembrei</button><button class="botao" data-r="denovo">Quero ver de novo amanhã</button></div>
-        <p class="miudo">${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">Abrir o vídeo</a> · ` : ''}<button class="link" data-r="tirar">Tirar das revisões</button></p>`;
+      ${resumo ? '<div class="acoes"><button class="botao principal" id="mostrar-resumo">Mostrar o que eu escrevi</button></div>'
+        // Sem resumo (entrou pelo botão "Colocar na revisão"): pede uma linha agora. Ela fica guardada como o resumo do vídeo.
+        : `<label class="campo"><span>Escreva uma linha do que você lembra</span><textarea id="linha-memoria" rows="2" maxlength="600" placeholder="A ideia principal foi…"></textarea></label>${botoes(true)}${rodape}`}`;
+    const ligar = () => {
       $$('[data-r]', caixa).forEach(b => {
         b.onclick = () => {
+          const linha = $('#linha-memoria', caixa)?.value.trim();
           if (b.dataset.r === 'tirar') Estado.video(x.video).rev.proxima = '';
-          else { Progresso.responderRevisao(x.video, b.dataset.r === 'lembrei'); feitas++; }
+          else {
+            if (linha) Progresso.guardarResumo(x.video, linha);
+            Progresso.responderRevisao(x.video, b.dataset.r === 'lembrei');
+            feitas++;
+          }
           Estado.salvar();
           mostrar();
         };
       });
+    };
+    if (!resumo) {
+      const campo = $('#linha-memoria', caixa), lembrei = $('[data-r="lembrei"]', caixa);
+      campo.oninput = () => { lembrei.disabled = !campo.value.trim(); };   // "Lembrei" pede a linha escrita
+      ligar();
+      return campo.focus();
+    }
+    const botao = $('#mostrar-resumo', caixa);
+    botao.focus();
+    botao.onclick = () => {
+      botao.parentElement.outerHTML = `<blockquote class="resumo-escrito">${esc(resumo)}</blockquote>${botoes()}${rodape}`;
+      ligar();
       $('[data-r]', caixa).focus();
     };
   };
@@ -170,7 +187,8 @@ function ajustesMemoria() {
   const a = apoio();
   return `<section class="cartao"><h2>Memória e diário</h2><p class="suave">Tudo é opcional. O que você já escreveu fica guardado mesmo com o recurso desligado.</p>
         ${chaveLiga('Pedir um resumo depois do vídeo', 'apoio.resumo', a.resumo, 'Sempre dá para pular')}
-        ${chaveLiga('Revisões', 'apoio.revisoes', a.revisoes, 'Dos vídeos em que você escreveu um resumo')}${a.revisoes ? numero('Revisões por dia, no máximo', 'apoio.revisoesPorDia', a.revisoesPorDia, 1, MAXIMO_REVISOES) : ''}
+        ${chaveLiga('Revisões', 'apoio.revisoes', a.revisoes, 'Dos vídeos com resumo e dos que você colocar na revisão pelo botão do vídeo')}${a.revisoes ? numero('Revisões por dia, no máximo', 'apoio.revisoesPorDia', a.revisoesPorDia, 1, MAXIMO_REVISOES) : ''}
+        ${a.revisoes ? chaveLiga('XP nas revisões', 'apoio.xpRevisao', a.xpRevisao, `+${XP.revisao} XP por revisão, no máximo ${MAXIMO_REVISOES} por dia. Desligar tira esse XP da conta`) : ''}
         ${chaveLiga('Vitórias de hoje', 'apoio.vitorias', a.vitorias, 'E a linha "O que eu aprendi hoje?"')}
         ${chaveLiga('Frases com os seus números', 'apoio.mensagens', a.mensagens, 'Só comparam você com você')}
         ${chaveLiga('Marcos dos módulos', 'apoio.marcos', a.marcos, 'Aviso em 25%, 50%, 75% e ao completar uma seção')}

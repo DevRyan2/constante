@@ -12,7 +12,7 @@ const Paleta = {
     const ir = para => () => { location.hash = para; };
     const rodando = Pomodoro.p.status === 'rodando', curso = cursoAtual(), prox = Progresso.proximoVideo(curso), seguinte = Progresso.proximo(curso);
     const acoes = [
-      seguinte && { nome: 'Continuar de onde parei', icone: 'iniciar', extra: seguinte.video?.titulo || seguinte.item?.nome, fazer: () => Acoes.continuar() },
+      seguinte && mostrarPasso() && { nome: 'Continuar de onde parei', icone: 'iniciar', extra: seguinte.video?.titulo || seguinte.item?.nome, fazer: () => Acoes.continuar() },
       { nome: rodando ? 'Pausar o Pomodoro' : 'Iniciar o Pomodoro', icone: rodando ? 'pausar' : 'relogio', extra: 'P', fazer: () => Acoes.pomoAlternar() },
       prox && { nome: 'Marcar a próxima aula como assistida', icone: 'certo', extra: 'M', fazer: () => Acoes.marcarProxima() },
       { nome: 'Trocar tema claro ou escuro', icone: Estado.dados.config.tema === 'escuro' ? 'sol' : 'lua', extra: 'T', fazer: () => Acoes.tema() },
@@ -28,7 +28,7 @@ const Paleta = {
   // As aulas só entram quando você digita: são muitas.
   aulas() {
     return listaDeCursos().flatMap(c => c.videos.map(v => ({
-      grupo: `Aulas de ${c.nome}`, nome: v.titulo, icone: Progresso.visto(c, v) ? 'certo' : 'play', extra: Progresso.duracaoVideo(c, v),
+      grupo: `Aulas de ${c.nome}`, nome: v.titulo, icone: Progresso.visto(c, v) ? 'certo' : 'play', extra: Progresso.duracaoTexto(c, v),
       fazer: () => { if (rota().curso !== c) location.hash = `#/${c.id}/aulas`; Acoes.abrirVideo(v.id); },
     }))).concat(listaDeCursos().flatMap(c => Progresso.itensRoadmap(c).map(i => ({
       grupo: `Tópicos de ${c.nome}`, nome: i.nome, icone: Progresso.itemFeitoEm(c, i) ? 'certo' : 'mapa', extra: `Fase ${i.etapa.fase}`,

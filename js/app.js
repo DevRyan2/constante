@@ -139,21 +139,36 @@ const Acoes = {
     const curso = cursoAtual(), prox = Progresso.proximo(curso), { modulo, video } = assuntoDe(prox);
     // Espera o clique terminar, para o link abrir antes de a tela ser refeita.
     setTimeout(() => {
-      if (Pomodoro.p.status === 'parado') Pomodoro.escolherAssunto(curso.id, modulo, video);
-      if (Pomodoro.p.status !== 'rodando') this.pomoComecar();
+      const p = Pomodoro.p;
+      // Já existe um foco: ele continua do jeito que estava (pausado volta a rodar).
+      if (p.fase === 'foco' && p.status !== 'parado') { if (p.status === 'pausado') Pomodoro.iniciar(); return; }
+      if (p.status !== 'parado') Pomodoro.pular();   // no meio de uma pausa: sai dela, sem contar como foco
+      Pomodoro.escolherAssunto(curso.id, modulo, video);
+      this.pomoComecar();
     }, 0);
+  },
+  // Na tela inicial, antes do primeiro vídeo: leva até a lista de cursos.
+  verCursos() {
+    const lista = $('.inicio-cursos');
+    lista?.scrollIntoView({ behavior: Efeitos.calmo() ? 'auto' : 'smooth', block: 'start' });
+    $('.curso-cartao.ativo', lista)?.focus({ preventScroll: true });
   },
   // Sessões curtas: a de 5 minutos, a do dia mínimo e a da volta.
   soCinco() { this.sessaoLeve(apoio().cincoMinutos); },
   sessaoLeve(minutos) {
     Interface.fechar();
-    if (Pomodoro.p.status !== 'parado') return Pomodoro.p.status === 'pausado' ? Pomodoro.iniciar() : Interface.aviso('O Pomodoro já está rodando.');
+    const p = Pomodoro.p;
+    if (p.status !== 'parado' && p.fase === 'foco') return p.status === 'pausado' ? Pomodoro.iniciar() : Interface.aviso('Seu foco já está rodando. Ele conta do mesmo jeito.');
+    if (p.status !== 'parado') Pomodoro.pular();   // no meio de uma pausa: sai dela, sem contar como foco
     Pomodoro.escolherFase('foco');
     Pomodoro.iniciar({ minutos: Number(minutos) });
     if (!['hoje', 'inicio'].includes(rota().aba)) this.ir('hoje');
   },
   // Dia difícil
-  diaDificil() { Interface.janela(janelaDificil(), { classe: 'estreita' }); },
+  diaDificil() {
+    if (Progresso.sequencia().fechouHoje) return Interface.janela(`<h2>Seu dia já está garantido</h2><p class="suave">Você já fez o que fecha o dia. Se hoje está pesado, pode parar por aqui sem culpa: a sequência continua.</p>${fraseDoPorque()}<div class="acoes fim"><button class="botao principal" data-acao="fecharJanela">Combinado</button></div>`, { classe: 'estreita' });
+    Interface.janela(janelaDificil(), { classe: 'estreita' });
+  },
   dificilFoco(minutos) { Estado.dia().dificil = true; mudou(); if (!Progresso.sequencia().fechouHoje) this.sessaoLeve(minutos); else Interface.fechar(); },
   dificilDepois() { Estado.dia().dificil = true; Interface.fechar(); mudou(); scrollTo({ top: 0 }); },
   dificilRevisao() { Estado.dia().dificil = true; mudou(); abrirRevisao(); },
@@ -238,6 +253,15 @@ const Acoes = {
     pedirResumo(curso, prox);
   },
   abrirVideo(id) { const curso = cursoAtual(); Interface.janela(janelaVideo(curso, curso.porId[id]), { classe: 'larga', aoFechar: desenhar }); },
+  // Começa o ciclo de revisões de um vídeo assistido, mesmo sem resumo.
+  colocarRevisao(id) {
+    const v = cursoAtual().porId[id];
+    if (!v || !apoio().revisoes || !Progresso.podeRevisar(Estado.verVideo(v))) return;
+    Progresso.colocarNaRevisao(v);
+    Estado.salvar();
+    this.abrirVideo(id);
+    Interface.aviso(`Entrou nas revisões. A primeira é em ${dataCurta(Estado.verVideo(v).rev.proxima)}.`, 'certo');
+  },
   estudarVideo(id) {
     Interface.fechar();
     const curso = cursoAtual();
@@ -252,6 +276,20 @@ const Acoes = {
     mudou();
     const ganho = Progresso.percentual(curso) - antes;
     if (!feito) Efeitos.aula(origem, ganho >= 0.005 ? `+${decimal(ganho, 2)}%` : 'Estudado');
+  },
+  // "Falta aprender" de um curso sem roadmap. Ligado a um item do mapa de outro curso, marca lá (uma vez só, sem duplicar).
+  faltaAprender(id) {
+    const curso = cursoAtual(), t = (curso.faltaAprender || []).find(x => x.id === id);
+    if (!t) return;
+    const ligado = Progresso.itemLigado(t);
+    if (ligado?.item) {
+      const marcas = Estado.curso(ligado.curso.id).temas, feito = ligado.item.partes.every(p => marcas[p.id]);
+      for (const p of ligado.item.partes) { if (feito) delete marcas[p.id]; else marcas[p.id] ??= Date.now(); }
+    } else {
+      const marcas = Estado.curso(curso.id).temas;
+      if (marcas[id]) delete marcas[id]; else marcas[id] = Date.now();
+    }
+    mudou();
   },
   topicoRoadmap(id) { const m = Estado.curso(cursoAtual().id).temas; if (m[id]) delete m[id]; else m[id] = Date.now(); mudou(); },
   // No mapa: trocar o módulo que aparece embaixo, ou chegar nele vindo de outra tela.
@@ -269,7 +307,8 @@ const Acoes = {
     irPara(`#/${curso.id}/roadmap`);
   },
   abrirProjeto(id) {
-    const curso = cursoAtual(), d = Catalogo.desafios[curso.id].find(x => x.id === id);
+    const curso = cursoAtual(), d = Catalogo.desafios[curso.id].find(x => x.id === id), trava = d && Recomendador.bloqueio(curso, d);
+    if (!d || trava) return Interface.aviso(trava ? `${trava.texto}.` : 'Projeto não encontrado.', 'alerta');
     Interface.janela(`<h2>${esc(d.titulo)}</h2>${etiquetasExercicio(curso, d)}<div class="pratica">${corpoExercicio(curso, d, 'projeto')}</div>`, { classe: 'larga' });
   },
   entendiEscala() { Estado.dados.avisos.escalaLida = Date.now(); Estado.salvar(); desenhar(); },
@@ -289,7 +328,8 @@ const Acoes = {
   nivelInicial(id) { Estado.curso(cursoAtual().id).nivel = id; Estado.salvar(); desenhar(); Interface.aviso('Anotado. Vale a partir do próximo exercício.', 'certo'); },
   topico(id) { UI.topico = UI.topico === id ? '' : id; desenhar(); },
   abrirExercicio(chave) {
-    const curso = cursoAtual(), ex = Recomendador.obter(curso, chave);
+    const curso = cursoAtual(), ex = Recomendador.obter(curso, chave), trava = ex && Recomendador.bloqueio(curso, ex);
+    if (!ex || trava) return Interface.aviso(trava ? `${trava.texto}.` : 'Exercício não encontrado.', 'alerta');
     Interface.janela(`<h2>${esc(ex.titulo)}</h2>${etiquetasExercicio(curso, ex)}<div class="pratica">${corpoExercicio(curso, ex, 'banco')}</div>`, { classe: 'larga' });
   },
   async copiar(_, el) {
@@ -502,8 +542,8 @@ document.addEventListener('change', e => {
   else if (el.dataset.mudou) Mudancas[el.dataset.mudou]?.(el.value, el.dataset.id, el);
 });
 document.addEventListener('input', e => { if (e.target.dataset.digitou) Digitacao[e.target.dataset.digitou](e.target.value, e.target.dataset.id); });
-// Miniatura que não carregou (sem internet, por exemplo): esconde o ícone de imagem quebrada.
-document.addEventListener('error', e => { if (e.target.matches?.('.mini img')) e.target.classList.add('falhou'); }, true);
+// Miniatura que não carregou (sem internet, por exemplo): esconde a imagem quebrada e mostra a reserva de mesmo tamanho.
+document.addEventListener('error', e => { if (e.target.matches?.('.mini img')) { e.target.classList.add('falhou'); e.target.closest('.mini').classList.add('sem-imagem'); } }, true);
 document.addEventListener('toggle', e => { if (e.target.dataset?.chave) UI.abertos.set(e.target.dataset.chave, e.target.open); }, true);
 
 document.addEventListener('keydown', e => {
@@ -652,9 +692,12 @@ function iniciarSite() {
   navigator.storage?.persist?.();
 
   // Service worker: permite instalar o site e abrir sem internet (só em https ou localhost).
+  // Os caminhos são relativos, então funciona na raiz e numa subpasta como /constante/.
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(reg => {
-      const arquivos = [location.pathname, ...performance.getEntriesByType('resource').map(r => r.name)];
+      // A página guarda os dois endereços de entrada ("/constante/" e "/constante/index.html") e tudo que ela carregou.
+      const entrada = ['./', 'index.html'].map(c => new URL(c, location.href).href);
+      const arquivos = [...entrada, ...performance.getEntriesByType('resource').map(r => r.name).filter(u => /^https?:/.test(u))];
       reg.active.postMessage({ guardar: arquivos });
     }).catch(erro => console.warn('Service worker não registrado:', erro));
   }

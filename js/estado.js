@@ -40,7 +40,8 @@ function estadoInicial() {
       congelador: { ativo: true, porMes: 2, ganhos: true, guardar: 2 },   // ganhos: 1 a cada 7 dias seguidos
       // Cada ajuda para não desistir pode ser desligada em Ajustes.
       apoio: { minimo: true, minimoMinutos: 10, gentil: true, retorno: true, retornoDias: 3, retornoMinutos: 10, cinco: true, cincoMinutos: 5, perguntarVideo: true, consistencia: true, plano: true, porque: true, descanso: true,
-        resumo: true, revisoes: true, revisoesPorDia: 5, vitorias: true, mensagens: true, marcos: true, semana: true, semanaDias: 4, domingo: true, carta: true },
+        resumo: true, revisoes: true, revisoesPorDia: 5, vitorias: true, mensagens: true, marcos: true, semana: true, semanaDias: 4, domingo: true, carta: true,
+        passoDepois: true, xpRevisao: true },   // passoDepois: o "Próximo passo" da tela inicial só aparece depois do primeiro vídeo
       descanso: { dia: '', desde: '' },   // dia da semana (0 = domingo) e desde quando vale. Vazio = sem descanso
       pomodoro: { foco: 25, curta: 5, longa: 15, ciclos: 4, autoPausa: false, autoFoco: false, som: 'sino', volume: 60, notificar: false },
       lembrarBackupDias: 7,
@@ -216,9 +217,10 @@ const Estado = {
     const base = this.dados.ultimoBackup ?? this.dados.criadoEm;
     return diasEntre(chaveDia(new Date(base)), chaveDia());
   },
+  // O lembrete aparece quando a última cópia exportada passou do limite (7 dias, se você não mudou).
   precisaBackup() {
     const { lembrarBackupDias } = this.dados.config;
     if (!lembrarBackupDias || this.dados.adiarBackup === chaveDia()) return false;
-    return this.diasSemBackup() >= lembrarBackupDias;
+    return this.diasSemBackup() > lembrarBackupDias;
   },
 };

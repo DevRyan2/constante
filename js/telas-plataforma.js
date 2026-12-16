@@ -32,7 +32,7 @@ function filtroDeCurso(curso) {
 
 function cartaoNivel() {
   const { n, xp, falta, pct } = Progresso.nivel();
-  return `<section class="cartao nivel-global" data-dica="${XP.minuto} XP por minuto de foco, ${XP.video.minimo} a ${XP.video.alto} por vídeo, ${XP.topico} por tópico e ${XP.dia} por dia fechado"><span class="selo ganhou">${contar(n, 'inteiro', 'nivel')}</span><div><div class="linha"><h2>Nível ${n}</h2><span class="suave">${decimal(xp, 0)} XP</span></div>${barra(pct, 'Nível')}<p class="miudo">Faltam ${decimal(falta, 0)} XP para o nível ${n + 1}.</p></div></section>`;
+  return `<section class="cartao nivel-global" data-dica="${XP.minuto} XP por minuto de foco, ${XP.video.minimo} a ${XP.video.alto} por vídeo, ${XP.topico} por tópico, ${XP.dia} por dia fechado${apoio().xpRevisao ? ` e ${XP.revisao} por revisão, até ${MAXIMO_REVISOES} por dia` : ''}"><span class="selo ganhou">${contar(n, 'inteiro', 'nivel')}</span><div><div class="linha"><h2>Nível ${n}</h2><span class="suave">${decimal(xp, 0)} XP</span></div>${barra(pct, 'Nível')}<p class="miudo">Faltam ${decimal(falta, 0)} XP para o nível ${n + 1}.</p></div></section>`;
 }
 
 /* ---------- painel da direita (só em telas largas) ---------- */
@@ -44,7 +44,7 @@ function cartaoMeta() {
     <p class="miudo">${falta ? `Faltam ${duracao(falta)} de foco, em qualquer curso.` : 'Meta batida. O que vier agora é lucro.'}</p></section>`;
 }
 // Na tela Hoje o Pomodoro grande já está no centro, então o painel não repete.
-const painel = (aba, curso) => `<aside class="painel" aria-label="Resumo do dia">${['hoje', 'inicio'].includes(aba) ? '' : cartaoPassoCurto(curso || ultimoCurso())}${cartaoFoguinho()}${aba === 'hoje' ? '' : cartaoPomodoro({ local: 'painel' })}${cartaoMeta()}${aba === 'conquistas' ? '' : cartaoNivel()}</aside>`;
+const painel = (aba, curso) => `<aside class="painel" aria-label="Resumo do dia">${['hoje', 'inicio'].includes(aba) || !mostrarPasso() ? '' : cartaoPassoCurto(curso || ultimoCurso())}${cartaoFoguinho()}${aba === 'hoje' ? '' : cartaoPomodoro({ local: 'painel' })}${cartaoMeta()}${aba === 'conquistas' ? '' : cartaoNivel()}</aside>`;
 
 /* ---------- moldura: menu lateral, topo e menu do celular ---------- */
 
@@ -95,9 +95,18 @@ function moldura(curso, aba, conteudo) {
   </div>`;
 }
 
-function faixaBackup() {
+// Uma linha pequena, quando a última cópia exportada passou do limite (Ajustes > Backup; 0 desliga).
+function lembreteBackup() {
   if (!Estado.precisaBackup()) return '';
-  return `<div class="faixa"><span class="faixa-icone">${icone('baixar')}</span><div><strong>Hora de guardar um backup</strong><span>${Estado.dados.ultimoBackup ? `O último foi há ${plural(Estado.diasSemBackup(), 'dia', 'dias')}.` : 'Você ainda não exportou nenhum.'} Seu progresso fica só neste navegador.</span></div><button class="botao" data-acao="adiarBackup">Amanhã</button><button class="botao principal" data-acao="exportar">Exportar</button></div>`;
+  const quando = Estado.dados.ultimoBackup ? `Sua última cópia de segurança foi há ${plural(Estado.diasSemBackup(), 'dia', 'dias')}.` : 'Você ainda não exportou uma cópia de segurança.';
+  return `<p class="lembrete-backup" role="status">${icone('baixar')}<span>${quando} O progresso fica só neste navegador.</span><span class="lembrete-acoes"><button class="link" data-acao="exportar">Exportar agora</button><button class="link" data-acao="adiarBackup">Amanhã</button></span></p>`;
+}
+// '3 de dezembro de 2026 (há 13 dias)'
+function dataDoBackup() {
+  const { ultimoBackup } = Estado.dados;
+  if (!ultimoBackup) return '';
+  const dias = Estado.diasSemBackup();
+  return `${new Date(ultimoBackup).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })} (${dias ? `há ${plural(dias, 'dia', 'dias')}` : 'hoje'})`;
 }
 
 /* ---------- tela inicial ---------- */
@@ -127,9 +136,9 @@ function telaInicio() {
       <div class="inicio-texto"><p class="data">${dataLonga(chaveDia())}</p>
         <h1>${saudacao()}. <br>${seq.fechouHoje ? 'O dia de hoje está garantido.' : descanso ? 'Hoje é dia de descansar.' : seq.atual ? `Vamos para o dia ${seq.atual + 1}?` : 'Vamos acender a chama?'}</h1>
         <p class="suave">${seq.fechouHoje ? (t.hoje ? `Você já estudou ${duracao(t.hoje)} com foco hoje.` : 'Dia fechado. Que tal um Pomodoro para ir além?') : descanso ? 'Sua sequência continua amanhã.' : esc(Progresso.mensagem(ultimoCurso())) || 'Um passo de cada vez. O próximo está pronto para você.'}</p>${fraseDoPorque()}</div>
-      ${cartaoPasso(ultimoCurso(), { inicio: true })}
+      ${mostrarPasso() ? cartaoPasso(ultimoCurso(), { inicio: true }) : chamadaInicial()}
     </section>
-    ${avisoDoTopo(ultimoCurso())}${cartaoRevisoes()}
+    ${avisoDoTopo(ultimoCurso())}${cartaoRevisoes()}${lembreteBackup()}
     <section class="inicio-cursos"><div class="titulo-secao"><h2>Seus cursos</h2></div>
       <div class="cursos">${listaDeCursos().map(cartaoCurso).join('')}${EM_BREVE.map(cartaoEmBreve).join('')}</div></section>
     <div class="grade sem-painel"><div class="c7">${cartaoPomodoro({ local: 'inicio' })}</div><div class="c5">${cartaoFoguinho()}</div></div>
