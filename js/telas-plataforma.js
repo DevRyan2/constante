@@ -1,0 +1,144 @@
+/* =====================================================================
+   TELAS DA PLATAFORMA: tela inicial, moldura (menus) e painel lateral
+   Aqui fica o que é compartilhado por todos os cursos.
+   ===================================================================== */
+
+const listaDeCursos = () => Object.values(Catalogo.cursos);
+
+// Páginas da plataforma e páginas de cada curso: [endereço, nome, ícone]
+const PAGINAS = [['inicio', 'Início', 'hoje'], ['diario', 'Diário', 'nota'], ['estatisticas', 'Estatísticas', 'grafico'], ['conquistas', 'Conquistas', 'trofeu'], ['ajustes', 'Ajustes', 'ajustes']];
+// A primeira é a tela principal: o mapa, se o curso tiver roadmap, ou "Hoje".
+const abasDo = curso => [
+  ...(curso.roadmap ? [['roadmap', 'Mapa', 'mapa']] : []),
+  ['hoje', 'Hoje', 'hoje'], ['aulas', 'Aulas', 'play'],
+  ...(Recomendador.tem(curso) ? [['exercicios', 'Exercícios', 'codigo']] : []),
+  ['estatisticas', 'Estatísticas', 'grafico'], ['conquistas', 'Conquistas', 'trofeu'],
+];
+const endereco = (curso, aba) => curso ? `#/${curso.id}/${aba}` : aba === 'inicio' ? '#/' : `#/${aba}`;
+
+// O curso que você abriu por último. É ele que o botão "Continuar" usa.
+const ultimoCurso = () => Catalogo.cursos[Estado.dados.ultimoCurso] || listaDeCursos().find(c => c.modulos.length) || listaDeCursos()[0];
+
+/* ---------- botões para filtrar por curso (estatísticas e conquistas) ---------- */
+
+// Dentro de um curso, a tela já abre filtrada nele.
+const recorte = curso => UI.recorte === 'todos' ? null : Catalogo.cursos[UI.recorte] || curso;
+function filtroDeCurso(curso) {
+  const atual = recorte(curso);
+  return `<div class="grupo" role="group" aria-label="Filtrar por curso">${[null, ...listaDeCursos()].map(c => `<button data-acao="recorte" data-id="${c ? c.id : 'todos'}" aria-pressed="${atual === c}">${c ? esc(c.nome) : 'Todos os cursos'}</button>`).join('')}</div>`;
+}
+
+/* ---------- nível e XP ---------- */
+
+function cartaoNivel() {
+  const { n, xp, falta, pct } = Progresso.nivel();
+  return `<section class="cartao nivel-global" data-dica="${XP.minuto} XP por minuto de foco, ${XP.video.minimo} a ${XP.video.alto} por vídeo, ${XP.topico} por tópico e ${XP.dia} por dia fechado"><span class="selo ganhou">${contar(n, 'inteiro', 'nivel')}</span><div><div class="linha"><h2>Nível ${n}</h2><span class="suave">${decimal(xp, 0)} XP</span></div>${barra(pct, 'Nível')}<p class="miudo">Faltam ${decimal(falta, 0)} XP para o nível ${n + 1}.</p></div></section>`;
+}
+
+/* ---------- painel da direita (só em telas largas) ---------- */
+
+function cartaoMeta() {
+  const t = Progresso.totais(), meta = Estado.dados.config.metaMinutos, falta = Math.max(0, meta * 60 - t.hoje);
+  return `<section class="cartao meta-dia"><div class="titulo-secao"><h2>Meta do dia</h2><span class="suave">${meta} min</span></div>
+    <p class="numero">${contar(t.hoje, 'duracao', 'meta-hoje')}</p>${barra(Math.min(100, t.hoje / 60 / meta * 100), 'Meta diária')}
+    <p class="miudo">${falta ? `Faltam ${duracao(falta)} de foco, em qualquer curso.` : 'Meta batida. O que vier agora é lucro.'}</p></section>`;
+}
+// Na tela Hoje o Pomodoro grande já está no centro, então o painel não repete.
+const painel = (aba, curso) => `<aside class="painel" aria-label="Resumo do dia">${['hoje', 'inicio'].includes(aba) ? '' : cartaoPassoCurto(curso || ultimoCurso())}${cartaoFoguinho()}${aba === 'hoje' ? '' : cartaoPomodoro({ local: 'painel' })}${cartaoMeta()}${aba === 'conquistas' ? '' : cartaoNivel()}</aside>`;
+
+/* ---------- moldura: menu lateral, topo e menu do celular ---------- */
+
+function menuLateral(curso, link, pct) {
+  const escuro = Estado.dados.config.tema === 'escuro';
+  const cabeca = curso ? `<a class="voltar" href="#/">${icone('voltar')}Todos os cursos</a>
+      <div class="lateral-curso"><span class="curso-icone" style="view-transition-name:icone-${curso.id}">${icone(curso.icone)}</span><div><strong>${esc(curso.nome)}</strong><span>${contar(pct, 'porcento', `lateral-${curso.id}`, true)} concluído</span></div></div>` : '';
+  const atalhosDeCurso = curso ? '' : `<div class="lateral-cursos"><h2>Cursos</h2>${listaDeCursos().map(c => `<a href="#/${c.id}" style="--c1:${c.cores[escuro ? 'escuro' : 'claro'].acentoTexto}"><span class="curso-icone">${icone(c.icone)}</span><span><strong>${esc(c.nome)}</strong><small>${c.modulos.length ? `${porcento(Progresso.percentual(c))}` : 'aguardando vídeos'}</small></span></a>`).join('')}</div>`;
+  return `<aside class="lateral">
+      <a class="marca" href="#/">${chama(true)}<span>Constante</span></a>
+      ${cabeca}
+      <nav aria-label="${curso ? 'Seções do curso' : 'Páginas'}">${(curso ? abasDo(curso) : PAGINAS).map(link).join('')}</nav>
+      ${atalhosDeCurso}
+      <div class="lateral-base">
+        ${curso ? link(['ajustes', 'Ajustes', 'ajustes']) : ''}
+        <button data-acao="atalhos">${icone('teclado')}<span>Atalhos</span></button>
+        <button data-acao="tema">${icone(escuro ? 'sol' : 'lua')}<span>Tema ${escuro ? 'claro' : 'escuro'}</span></button>
+      </div>
+    </aside>`;
+}
+
+function topo(curso, pct) {
+  const seq = Progresso.sequencia(), escuro = Estado.dados.config.tema === 'escuro';
+  // Com vários módulos, o módulo atual aparece junto: é nele que se vê mais avanço.
+  const modulo = curso?.modulos.length > 1 && Progresso.modulo(curso, Progresso.passoAtual(curso)?.modulo);
+  const rotulo = modulo ? `<span>Curso: ${contar(pct, 'porcento', `topo-${curso.id}`, true)}</span><b class="topo-modulo">${esc(modulo.nome)}: ${contar(Progresso.percentualModulo(curso, modulo), 'porcento', `topo-${curso.id}-modulo`, true)}</b>` : curso ? `<span>${esc(curso.nome)}</span><b>${contar(pct, 'porcento', `topo-${curso.id}`, true)}</b>` : '';
+  const busca = `<button class="busca-geral" data-acao="paleta" aria-label="Ir para um curso, página ou aula">${icone('lupa')}<span>${curso ? 'Ir para' : 'Ir para um curso, página ou aula'}</span><kbd>Ctrl K</kbd></button>`;
+  return `<header class="topo">
+        ${curso ? `<a class="botao-icone so-celular" href="#/" aria-label="Todos os cursos">${icone('voltar')}</a>
+        <div class="topo-progresso"><div class="linha">${rotulo}</div>${barra(pct, 'Progresso do curso', 'viva')}</div>${busca}`
+        : `<a class="marca so-celular" href="#/">${chama(true)}<span>Constante</span></a>${busca}<span class="espaco"></span>`}
+        <a class="chip-fogo ${seq.fechouHoje ? 'aceso' : ''}" href="${curso ? `#/${curso.id}/hoje` : '#/'}" data-dica="${seq.fechouHoje ? 'Dia fechado' : Progresso.descansoHoje() ? 'Dia de descanso' : 'O dia ainda está aberto'}">${chama(seq.fechouHoje)}<b>${seq.atual}</b></a>
+        ${curso ? `<a class="botao-icone so-celular" href="#/${curso.id}/ajustes" aria-label="Ajustes">${icone('ajustes')}</a>` : `<button class="botao-icone so-celular" data-acao="tema" aria-label="Trocar tema">${icone(escuro ? 'sol' : 'lua')}</button>`}
+      </header>`;
+}
+
+function moldura(curso, aba, conteudo) {
+  const p = Pomodoro.p, pct = curso ? Progresso.percentual(curso) : 0, abas = curso ? abasDo(curso) : PAGINAS;
+  const ativa = aba === 'pesos' ? 'aulas' : aba;
+  const link = ([id, nome, ic]) => `<a href="${endereco(curso, id)}" ${ativa === id ? 'aria-current="page"' : ''}>${icone(ic)}<span>${nome}</span></a>`;
+  const mini = ['hoje', 'inicio'].includes(aba) || p.status === 'parado' ? '' : `<div class="mini-pomo fase-${p.fase}"><a href="${curso ? `#/${curso.id}/hoje` : '#/'}"><span>${NOMES_FASE[p.fase]}</span><time class="pomo-tempo">${relogio(Pomodoro.restante())}</time></a><button class="botao-icone" data-acao="pomoAlternar" data-id="mini" aria-label="${p.status === 'rodando' ? 'Pausar' : 'Continuar'}">${icone(p.status === 'rodando' ? 'pausar' : 'iniciar')}</button></div>`;
+  return `<div class="casca aba-${aba}">
+    ${menuLateral(curso, link, pct)}
+    <div class="conteudo">${topo(curso, pct)}<main class="tela">${conteudo}</main></div>
+    ${painel(aba, curso)}
+    <nav class="inferior" style="--abas:${abas.length}" aria-label="${curso ? 'Seções do curso' : 'Páginas'}">${abas.map(link).join('')}</nav>
+    ${mini}
+  </div>`;
+}
+
+function faixaBackup() {
+  if (!Estado.precisaBackup()) return '';
+  return `<div class="faixa"><span class="faixa-icone">${icone('baixar')}</span><div><strong>Hora de guardar um backup</strong><span>${Estado.dados.ultimoBackup ? `O último foi há ${plural(Estado.diasSemBackup(), 'dia', 'dias')}.` : 'Você ainda não exportou nenhum.'} Seu progresso fica só neste navegador.</span></div><button class="botao" data-acao="adiarBackup">Amanhã</button><button class="botao principal" data-acao="exportar">Exportar</button></div>`;
+}
+
+/* ---------- tela inicial ---------- */
+
+const coresDoCartao = c => `--c1:${c.cores.escuro.acento};--c2:${c.cores.escuro.cartao};--c3:${c.cores.escuro.apoio};--c4:${c.cores.escuro.fundo}`;
+
+function cartaoCurso(c) {
+  const pct = Progresso.percentual(c), vistos = c.videos.filter(v => Progresso.visto(c, v)).length, foco = Progresso.totais(c.id).tudo, vazio = !c.modulos.length;
+  const atual = c.modulos.length > 1 && Progresso.modulo(c, Progresso.passoAtual(c)?.modulo);
+  return `<a class="curso-cartao ativo" href="#/${c.id}" style="${coresDoCartao(c)}">
+    <span class="curso-fundo" aria-hidden="true">${icone(c.icone)}</span><span class="brilho" aria-hidden="true"></span>
+    <span class="curso-icone" style="view-transition-name:icone-${c.id}">${icone(c.icone)}</span>
+    <h3>${esc(c.nome)}</h3><p>${esc(c.descricao)}</p>
+    <div class="curso-base">${atual ? `<p class="curso-atual">Agora em <b>${esc(atual.nome)}: ${porcento(Progresso.percentualModulo(c, atual))}</b>${foco ? `, ${duracao(foco)} de foco` : ''}</p>` : ''}
+      <div class="linha"><span>${vazio ? 'Aguardando seus vídeos' : `${vistos} de ${plural(c.videos.length, 'vídeo', 'vídeos')}`}</span><b>${contar(pct, 'porcento', `cartao-${c.id}`)}</b></div>${barra(pct, `Progresso em ${c.nome}`, 'viva')}</div>
+  </a>`;
+}
+const cartaoEmBreve = c => `<div class="curso-cartao breve" style="--c1:${c.cores[0]};--c2:${c.cores[1]}">
+    <span class="brilho" aria-hidden="true"></span><span class="curso-icone">${icone(c.icone)}</span><h3>${esc(c.nome)}</h3><p>${esc(c.descricao)}</p>
+    <div class="curso-base"><div class="linha"><span>Em breve</span><b>0%</b></div>${barra(0, `Progresso em ${c.nome}`)}</div></div>`;
+
+function telaInicio() {
+  const seq = Progresso.sequencia(), t = Progresso.totais(), conquistas = Progresso.listaConquistas(), ganhas = conquistas.filter(c => c.ganhou).length;
+  const perto = Progresso.proximasConquistas(), descanso = Progresso.descansoHoje();
+  const hora = (nome, valor, chave) => `<div><dt>${nome}</dt><dd>${contar(valor, 'duracao', chave)}</dd></div>`;
+  return `<section class="inicio-hero">
+      <div class="inicio-texto"><p class="data">${dataLonga(chaveDia())}</p>
+        <h1>${saudacao()}. <br>${seq.fechouHoje ? 'O dia de hoje está garantido.' : descanso ? 'Hoje é dia de descansar.' : seq.atual ? `Vamos para o dia ${seq.atual + 1}?` : 'Vamos acender a chama?'}</h1>
+        <p class="suave">${seq.fechouHoje ? (t.hoje ? `Você já estudou ${duracao(t.hoje)} com foco hoje.` : 'Dia fechado. Que tal um Pomodoro para ir além?') : descanso ? 'Sua sequência continua amanhã.' : esc(Progresso.mensagem(ultimoCurso())) || 'Um passo de cada vez. O próximo está pronto para você.'}</p>${fraseDoPorque()}</div>
+      ${cartaoPasso(ultimoCurso(), { inicio: true })}
+    </section>
+    ${avisoDoTopo(ultimoCurso())}${cartaoRevisoes()}
+    <section class="inicio-cursos"><div class="titulo-secao"><h2>Seus cursos</h2></div>
+      <div class="cursos">${listaDeCursos().map(cartaoCurso).join('')}${EM_BREVE.map(cartaoEmBreve).join('')}</div></section>
+    <div class="grade sem-painel"><div class="c7">${cartaoPomodoro({ local: 'inicio' })}</div><div class="c5">${cartaoFoguinho()}</div></div>
+    <div class="sem-painel">${cartaoNivel()}</div>
+    <div class="grade">
+      <section class="cartao c6"><div class="titulo-secao"><h2>Horas de foco</h2><a class="link" href="#/estatisticas">Ver estatísticas</a></div>
+        <dl class="quarteto duplo">${hora('Hoje', t.hoje, 'h-hoje')}${hora('Semana', t.semana, 'h-semana')}${hora('Mês', t.mes, 'h-mes')}${hora('Ano', t.ano, 'h-ano')}</dl></section>
+      <section class="cartao c6"><div class="titulo-secao"><h2>Próximas conquistas</h2><a class="link" href="#/conquistas">${ganhas} de ${conquistas.length} ganhas</a></div>
+        <ul class="perto">${perto.map(c => `<li class="rar-${c.raridade}"><span class="selo">${icone(c.icone)}</span><div><div class="linha"><span>${esc(c.nome)}</span><small>${decimal(c.valor)} de ${c.meta}</small></div>${barra(Math.min(100, c.valor / c.meta * 100), c.nome)}</div></li>`).join('') || '<li class="suave">Você ganhou todas.</li>'}</ul></section>
+      <section class="cartao c12"><div class="titulo-secao"><h2>Calendário de constância</h2><span class="suave">Estudo em qualquer curso conta</span></div>${calendario()}</section>
+    </div>`;
+}

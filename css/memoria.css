@@ -1,0 +1,50 @@
+/* =====================================================================
+   MEMÓRIA E DIÁRIO: vitórias, revisões, semana, carta e páginas do diário
+   ===================================================================== */
+
+/* ---------- vitórias de hoje ---------- */
+.vitorias { display: grid; gap: 16px; }
+.vitorias > .campo { margin-top: 0; }
+.fichas { display: flex; flex-wrap: wrap; gap: 8px; }
+.fichas li { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 5px 13px; border-radius: 12px; background: color-mix(in oklab, var(--acento) 13%, var(--cartao)); font-weight: 600; font-size: .95rem; }
+.fichas .icone { flex: none; width: 17px; height: 17px; color: var(--acento-texto); }
+.fichas.pequenas { gap: 6px 14px; }
+.fichas.pequenas li { min-height: 0; padding: 0; background: none; color: var(--suave); font-weight: 500; font-size: .88rem; gap: 5px; }
+.fichas.pequenas .icone { width: 14px; height: 14px; }
+.frase-do-dia { display: flex; align-items: flex-start; gap: 10px; color: var(--suave); max-width: 70ch; }
+.frase-do-dia span { min-width: 0; overflow-wrap: anywhere; }
+.frase-do-dia .icone { flex: none; width: 18px; height: 18px; margin-top: 3px; color: var(--acento-texto); }
+
+/* ---------- revisões ---------- */
+.revisao { display: grid; gap: 14px; }
+.revisao h2 { font-size: 1.3rem; overflow-wrap: anywhere; }
+.resumo-escrito { margin: 0; padding: 14px 18px; border-radius: 16px; background: var(--fundo2); overflow-wrap: anywhere; white-space: pre-line; }
+
+/* ---------- semana ---------- */
+.numero-semana { margin: 10px 0; color: var(--suave); }
+.numero-semana b { color: var(--texto); font: 700 2rem/1 var(--titulo); margin-right: 4px; }
+.diario .campo.em-linha { grid-template-columns: minmax(0, 1fr) 72px auto; }
+.diario .cartao > .acoes { margin-top: 16px; }
+.linhas-semana { display: grid; gap: 8px; max-height: 220px; overflow-y: auto; }
+.linhas-semana li { display: flex; gap: 12px; }
+.linhas-semana small { flex: none; width: 30px; padding-top: 2px; color: var(--suave); }
+.linhas-semana span { min-width: 0; overflow-wrap: anywhere; }
+
+/* ---------- carta e páginas ---------- */
+.cartas { margin-top: 14px; display: grid; justify-items: start; }
+.carta-texto { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.65; max-width: 66ch; }
+.paginas { display: grid; margin: 8px 0 4px; }
+.paginas li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 6px 18px; padding: 14px 0; border-top: 1px solid var(--linha); }
+.paginas > li:first-child { border-top: 0; }
+.paginas time { color: var(--suave); font-size: .92rem; }
+.paginas p { overflow-wrap: anywhere; }
+.paginas .fichas li { display: inline-flex; border: 0; }
+.paginas .fichas { margin-top: 6px; }
+
+/* ---------- marcos na barra do módulo: 25%, 50% e 75% ---------- */
+.barra.marcos { position: relative; }
+.barra.marcos::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent calc(25% - 1px), var(--cartao) 0 calc(25% + 1px), transparent 0 calc(50% - 1px), var(--cartao) 0 calc(50% + 1px), transparent 0 calc(75% - 1px), var(--cartao) 0 calc(75% + 1px), transparent 0); }
+
+@media (max-width: 560px) {
+  .paginas li { grid-template-columns: minmax(0, 1fr); }
+}

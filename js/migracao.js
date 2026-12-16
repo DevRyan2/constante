@@ -1,0 +1,136 @@
+/* =====================================================================
+   MIGRAÇÃO: leva o progresso das versões antigas para a atual
+   ---------------------------------------------------------------------
+   Versão 1: o único curso se chamava 'python' e a checklist era geral.
+   Versão 2: ele virou 'ia', e cada curso ganhou a própria checklist.
+   Versão 3: o curso de IA passou a ter 6 módulos, cada um com o seu peso.
+   Versão 4: o minuto de foco vale mais XP. O que já estava marcado mantém o valor antigo.
+   Versão 5: chegaram resumos, revisões, diário, cartas e semanas. O bônus de volta passa a ter limite.
+
+   Cada passo recebe uma cópia dos dados e devolve na versão seguinte.
+   Depois de cada passo tudo é contado de novo: se algum número não bater,
+   dá erro e nada é gravado. Backups antigos também passam por aqui.
+   ===================================================================== */
+
+removeEventListener('error', errosDeCurso);   // os cursos já carregaram
+
+const Migracao = {
+  ATUAL: 5,
+  DE: 'python', PARA: 'ia',
+
+  passos: {
+    // 1 -> 2
+    1(d) {
+      const { DE, PARA } = Migracao;
+      for (const parte of ['cursos', 'exercicios', 'desafios']) {
+        if (!d[parte]?.[DE]) continue;
+        d[parte][PARA] = d[parte][DE];
+        delete d[parte][DE];
+      }
+      (d.sessoes || []).forEach(s => { if (s.curso === DE) s.curso = PARA; });
+      if (d.pomo?.curso === DE) d.pomo.curso = PARA;
+      d.conquistas = Object.fromEntries(Object.entries(d.conquistas || {}).map(([id, quando]) => [id.startsWith(`${DE}-`) ? PARA + id.slice(DE.length) : id, quando]));
+
+      // A checklist passa a ser do curso: a lista de tarefas e o que foi marcado em cada dia.
+      if (Array.isArray(d.config?.tarefas)) {
+        (d.cursos ??= {})[PARA] ??= {};
+        d.cursos[PARA].tarefas = d.config.tarefas;
+        delete d.config.tarefas;
+      }
+      for (const dia of Object.values(d.dias || {})) {
+        const lista = {};
+        for (const campo of ['tarefas', 'exercicio', 'checklist']) if (campo in dia) { lista[campo] = dia[campo]; delete dia[campo]; }
+        if (Object.keys(lista).length) dia.listas = { ...dia.listas, [PARA]: lista };
+      }
+      if (d.celebrados?.checklist) { d.celebrados[`checklist-${PARA}`] = d.celebrados.checklist; delete d.celebrados.checklist; }
+      return {};
+    },
+
+    // 2 -> 3
+    2(d) {
+      const curso = Catalogo.cursos.ia, ficha = d.cursos?.ia, extras = {};
+      if (!curso) throw new Error('o arquivo do curso Engenharia de IA não abriu. Confira a pasta cursos.');
+      const velho = v => PESOS_PADRAO[v.tipo][v.nivel];   // na versão 2, isto já era a % do curso
+      if (ficha) {
+        // A barra mostrava isto antes. Fica guardado para o aviso explicar a mudança.
+        const peso = v => ficha.pesos?.[v.id] ?? velho(v), visto = v => ficha.videos?.[v.id]?.visto;
+        const total = curso.videos.reduce((t, v) => t + peso(v), 0), feitos = curso.videos.filter(visto);
+        d.avisos = { ...d.avisos, escala: { antes: total ? feitos.reduce((t, v) => t + peso(v), 0) / total * 100 : 0 } };
+
+        // Peso que você editou: continua com a mesma força em relação aos outros vídeos do módulo.
+        for (const [id, valor] of Object.entries(ficha.pesos || {})) {
+          const v = curso.porId[id];
+          if (v) ficha.pesos[id] = valor * v.peso / velho(v);
+        }
+        // "Vetores e similaridade de cosseno" virou dois tópicos. Quem marcou um, marcou os dois.
+        if (ficha.temas?.['t-algebra'] && !ficha.temas['t-cosseno']) {
+          ficha.temas['t-cosseno'] = ficha.temas['t-algebra'];
+          extras['tópicos do roadmap'] = 1;
+        }
+      }
+      // O tempo de foco agora também é separado por módulo.
+      const modulo = (cursoId, video) => { const c = Catalogo.cursos[cursoId]; return c?.modulos[c.porId[video]?.modulo]?.id || null; };
+      (d.sessoes || []).forEach(s => { s.modulo = modulo(s.curso, s.video); });
+      if (d.pomo) d.pomo.modulo = modulo(d.pomo.curso, d.pomo.video);
+      return extras;
+    },
+
+    // 3 -> 4: vídeos e tópicos marcados antes desta hora continuam com o XP de antes.
+    3(d) {
+      d.xpDesde = Date.now();
+      return {};
+    },
+
+    // 4 -> 5: só acrescenta. Os bônus de volta ganhos até hoje continuam valendo.
+    4(d) {
+      d.regrasDesde = chaveDia();
+      return {};
+    },
+  },
+
+  // Conta tudo que existe nos dados, em qualquer versão. Serve para comparar antes e depois.
+  contar(d) {
+    const cursos = Object.values(d.cursos || {}), videos = cursos.flatMap(c => Object.values(c.videos || {})), dias = Object.values(d.dias || {}), sessoes = d.sessoes || [];
+    const tamanho = o => Object.keys(o || {}).length, soma = (lista, f) => lista.reduce((t, x) => t + f(x), 0);
+    const listas = dias.flatMap(x => [x, ...Object.values(x.listas || {})]);
+    return {
+      'vídeos assistidos': videos.filter(v => v.visto).length,
+      'anotações': videos.filter(v => v.nota).length,
+      'letras nas anotações': soma(videos, v => (v.nota || '').length),
+      'links e durações': videos.filter(v => v.link).length + videos.filter(v => v.duracao).length,
+      'pesos editados': soma(cursos, c => tamanho(c.pesos)),
+      'tópicos do roadmap': soma(cursos, c => tamanho(c.temas)),
+      'sessões de foco': sessoes.length,
+      'segundos de foco': Math.round(soma(sessoes, s => Number(s.seg) || 0)),
+      'dias registrados': dias.length,
+      'dias fechados': dias.filter(x => x.fechado).length,
+      'dias congelados': dias.filter(x => x.congelado).length,
+      'tarefas marcadas': soma(listas, x => Object.values(x.tarefas || {}).filter(Boolean).length),
+      'dias com exercício': listas.filter(x => x.exercicio).length,
+      'checklists completas': listas.filter(x => x.checklist).length,
+      'tarefas da checklist': (d.config?.tarefas || []).length + soma(cursos, c => (c.tarefas || []).length),
+      'exercícios no histórico': soma(Object.values(d.exercicios || {}), x => (x.historico || []).length),
+      'desafios no histórico': soma(Object.values(d.desafios || {}), x => (x.historico || []).length),
+      'conquistas': tamanho(d.conquistas),
+      'dias de descanso': dias.filter(x => x.descanso).length,
+      'letras do plano e do porquê': [d.porque?.texto, d.plano?.gatilho, d.plano?.local, d.plano?.obstaculo, d.plano?.saida].join('').length,
+      'resumos': videos.filter(v => v.resumo).length,
+      'revisões feitas': soma(videos, v => (v.rev?.feitas || []).length),
+      'letras dos resumos, do diário e das cartas': soma(videos, v => (v.resumo?.texto || '').length) + soma(dias, x => (x.aprendi || '').length) + soma(d.cartas || [], c => (c.texto || '').length),
+      'cartas': (d.cartas || []).length,
+      'semanas registradas': tamanho(d.semanas),
+    };
+  },
+
+  // Converte passo a passo e confere cada um. Não mexe no original.
+  executar(antigo) {
+    const d = JSON.parse(JSON.stringify(antigo));
+    while (d.versao < this.ATUAL) {
+      const antes = this.contar(d), extras = this.passos[d.versao](d), depois = this.contar(d);
+      const diferente = Object.keys(antes).filter(k => antes[k] + (extras[k] || 0) !== depois[k]);
+      if (diferente.length) throw new Error(`A conferência não bateu em: ${diferente.map(k => `${k} (${antes[k]} antes, ${depois[k]} depois)`).join(', ')}.`);
+      d.versao++;
+    }
+    return d;
+  },
+};

@@ -1,0 +1,224 @@
+/* =====================================================================
+   ESTADO: tudo que é salvo no navegador (localStorage)
+   ---------------------------------------------------------------------
+   Estado.dados  -> objeto com todo o progresso
+   Estado.salvar() -> grava no navegador (chame sempre que mudar algo)
+   ===================================================================== */
+
+const CHAVE = 'constante:plataforma';
+const CHAVE_COPIA = 'constante:plataforma-copia:';   // cópias automáticas dos últimos dias
+
+const CHAVE_ANTES = 'constante:antes-da-v';          // cópia feita antes de cada atualização dos dados. Nunca é apagada
+
+// Gavetas da primeira versão, de quando só existia o curso de Python. Só são lidas, nunca alteradas.
+const CHAVE_ANTIGA = 'constante:dados';
+const CHAVE_COPIA_ANTIGA = 'constante:copia:';
+
+// Checklist de um curso que ainda não tem a própria.
+const TAREFAS_PADRAO = () => [
+  { id: 'tarefa-1', tipo: 'videos', meta: 1 },
+  { id: 'tarefa-2', tipo: 'pomodoros', meta: 1 },
+  { id: 'tarefa-3', tipo: 'exercicio', meta: 1 },
+  { id: 'tarefa-4', tipo: 'manual', texto: 'Escrever uma anotação do que aprendi' },
+];
+// Ficha vazia de um curso.
+// pesos -> de vídeos e tópicos. pesosModulos -> dos módulos. nivel -> null até você responder na tela de exercícios.
+const fichaCurso = () => ({ videos: {}, pesos: {}, pesosModulos: {}, temas: {}, canal: '', ajuste: 0, nivel: null, tarefas: TAREFAS_PADRAO() });
+
+function estadoInicial() {
+  return {
+    versao: 5,
+    criadoEm: Date.now(),
+    xpDesde: Date.now(),   // a partir daqui vale a tabela nova de XP (veja XP em progresso.js)
+    regrasDesde: '',       // dia em que os dados viraram versão 5. Vazio para quem começou nela
+    config: {
+      tema: 'escuro',
+      efeitos: 'auto',   // 'auto' segue o sistema, 'ligados' ou 'desligados'
+      metaMinutos: 45,
+      // O dia "fecha" quando a regra é cumprida. Valor 0 = essa condição não conta.
+      regra: { modo: 'qualquer', pomodoros: 1, videos: 1, minutos: 0 },
+      congelador: { ativo: true, porMes: 2, ganhos: true, guardar: 2 },   // ganhos: 1 a cada 7 dias seguidos
+      // Cada ajuda para não desistir pode ser desligada em Ajustes.
+      apoio: { minimo: true, minimoMinutos: 10, gentil: true, retorno: true, retornoDias: 3, retornoMinutos: 10, cinco: true, cincoMinutos: 5, perguntarVideo: true, consistencia: true, plano: true, porque: true, descanso: true,
+        resumo: true, revisoes: true, revisoesPorDia: 5, vitorias: true, mensagens: true, marcos: true, semana: true, semanaDias: 4, domingo: true, carta: true },
+      descanso: { dia: '', desde: '' },   // dia da semana (0 = domingo) e desde quando vale. Vazio = sem descanso
+      pomodoro: { foco: 25, curta: 5, longa: 15, ciclos: 4, autoPausa: false, autoFoco: false, som: 'sino', volume: 60, notificar: false },
+      lembrarBackupDias: 7,
+    },
+    // por curso: vídeos, pesos, temas e tarefas. Em cada vídeo: visto, nota, resumo { texto, em } e rev { passo, proxima, feitas }
+    cursos: {},
+    sessoes: [],        // cada bloco de foco: { id, dia, seg, curso, modulo, video, completo }
+    dias: {},           // por dia: { fechado, congelado (true ou 'ganho'), descanso, dificil, plano, aprendi, listas: { ia: { tarefas, exercicio, checklist } } }
+    // Plano se-então: Se [gatilho], então eu estudo [minutos] em [local].
+    plano: { gatilho: '', hora: '', minutos: 25, local: '', obstaculo: '', saida: '', lembrar: false, criadoEm: null },
+    porque: { texto: '', em: null },
+    semanas: {},        // por segunda-feira: { meta, bateu, olhada, texto }
+    cartas: [],         // para o futuro: { id, texto, criada, abrir, aberta }
+    exercicios: {},     // por curso: exercício do dia e histórico
+    desafios: {},       // por curso: desafio da semana e histórico
+    conquistas: {},     // id -> quando ganhou
+    celebrados: {},     // para não repetir a mesma comemoração
+    avisos: {},         // explicações que você já leu, e o que elas precisam mostrar
+    pomo: null,         // estado do cronômetro (veja pomodoro.js)
+    ultimoCurso: null,  // para o botão "Continuar de onde parei"
+    ultimoBackup: null,
+    adiarBackup: null,
+  };
+}
+
+// Completa um objeto salvo com os campos que faltarem (útil quando o site ganha novidades).
+function completar(padrao, salvo) {
+  if (Array.isArray(padrao)) return Array.isArray(salvo) ? salvo : padrao;
+  if (padrao && typeof padrao === 'object') {
+    const valido = salvo && typeof salvo === 'object' && !Array.isArray(salvo) ? salvo : {};
+    const saida = { ...valido };
+    for (const k in padrao) saida[k] = completar(padrao[k], valido[k]);
+    return saida;
+  }
+  if (padrao === null) return salvo ?? null;
+  return typeof salvo === typeof padrao ? salvo : padrao;
+}
+
+const Estado = {
+  dados: estadoInicial(),
+  falhou: false,
+  migrou: null,      // contagem do que veio da versão antiga, só na primeira abertura
+  bloqueado: '',     // motivo para não salvar nada: protege os dados se a migração falhar
+
+  carregar() {
+    try {
+      const texto = localStorage.getItem(CHAVE) || localStorage.getItem(CHAVE_ANTIGA);
+      if (!texto) return;
+      const dados = JSON.parse(texto);
+      if (dados.versao < Migracao.ATUAL) this.migrar(dados, texto);
+      else this.dados = this.ajeitar(dados);
+    } catch (erro) {
+      // Se os dados estiverem corrompidos, guarda o texto original antes de recomeçar.
+      console.error('Não consegui ler o progresso salvo:', erro);
+      try { localStorage.setItem('constante:corrompido', localStorage.getItem(CHAVE) || localStorage.getItem(CHAVE_ANTIGA)); } catch { /* sem espaço */ }
+    }
+  },
+
+  // Preenche o que faltar, para dados salvos por uma versão anterior continuarem servindo.
+  ajeitar(dados) {
+    const d = completar(estadoInicial(), dados);
+    for (const id in d.cursos) d.cursos[id] = completar(fichaCurso(), d.cursos[id]);
+    return d;
+  },
+  // Guarda o texto original em uma gaveta só dele, converte e confere. Se algo falhar, nada é trocado.
+  migrar(antigo, texto) {
+    try {
+      const gaveta = `${CHAVE_ANTES}${Migracao.ATUAL}:${chaveDia()}`;
+      if (!localStorage.getItem(gaveta)) localStorage.setItem(gaveta, texto);
+      this.dados = this.ajeitar(Migracao.executar(antigo));
+      this.migrou = Migracao.contar(antigo);
+    } catch (erro) {
+      console.error('A migração falhou:', erro);
+      this.bloqueado = erro.message;
+    }
+  },
+
+  salvar() {
+    if (this.bloqueado) return;
+    try {
+      localStorage.setItem(CHAVE, JSON.stringify(this.dados));
+      this.falhou = false;
+    } catch (erro) {
+      console.error('Não consegui salvar:', erro);
+      if (!this.falhou && typeof Interface !== 'undefined') Interface.aviso('O navegador não deixou salvar. Exporte um backup agora em Ajustes.', 'alerta');
+      this.falhou = true;
+    }
+  },
+
+  // Dados de um curso. Cria a ficha vazia na primeira vez.
+  curso(id) {
+    return this.dados.cursos[id] ??= fichaCurso();
+  },
+  // O que está salvo de um vídeo. Um vídeo emprestado de outro curso fica salvo lá, no curso dono.
+  verVideo(video) {
+    return this.curso(video.dono).videos[video.idDono] || {};
+  },
+  // Igual, mas cria o registro se não existir. Use para gravar.
+  video(video) {
+    return this.curso(video.dono).videos[video.idDono] ??= {};
+  },
+  dia(chave = chaveDia()) {
+    return this.dados.dias[chave] ??= {};
+  },
+  // O que foi marcado na checklist de um curso em um dia. Cria o registro se não existir.
+  lista(cursoId, chave = chaveDia()) {
+    return (this.dia(chave).listas ??= {})[cursoId] ??= {};
+  },
+  verLista(cursoId, chave = chaveDia()) {
+    return this.dados.dias[chave]?.listas?.[cursoId] || {};
+  },
+
+  /* ---------- cópias automáticas ---------- */
+
+  // Uma vez por dia guarda uma cópia do progresso e mantém só as 5 últimas.
+  copiaDoDia() {
+    try {
+      const hoje = CHAVE_COPIA + chaveDia();
+      const atual = localStorage.getItem(CHAVE);
+      if (!atual || localStorage.getItem(hoje)) return;
+      localStorage.setItem(hoje, atual);
+      this.copias().filter(c => !c.antiga).slice(5).forEach(c => localStorage.removeItem(c.chave));
+    } catch { /* sem espaço: segue sem a cópia */ }
+  },
+  // Da mais nova para a mais velha: [{ chave, dia, antiga }]
+  copias() {
+    const achar = (inicio, antiga) => Object.keys(localStorage).filter(k => k.startsWith(inicio)).map(chave => ({ chave, dia: chave.slice(-10), antiga }));
+    return [...achar(CHAVE_COPIA, false), ...achar(CHAVE_ANTES, true), ...achar(CHAVE_COPIA_ANTIGA, true)].sort((a, b) => b.dia.localeCompare(a.dia) || a.antiga - b.antiga);
+  },
+  restaurarCopia(chave) {
+    this.importar(localStorage.getItem(chave));
+  },
+
+  /* ---------- exportar e importar ---------- */
+
+  exportar() {
+    this.dados.ultimoBackup = Date.now();
+    this.dados.adiarBackup = null;
+    this.salvar();
+    baixarTexto(JSON.stringify({ app: 'constante', ...this.dados }, null, 1), `constante-backup-${chaveDia()}.json`);
+  },
+
+  // Recebe o texto do arquivo. Lança um erro claro se não for um backup válido.
+  importar(texto) {
+    let novo;
+    try { novo = JSON.parse(texto); } catch { throw new Error('Este arquivo não é um JSON válido.'); }
+    if (!novo || typeof novo !== 'object' || !(Number.isInteger(novo.versao) && novo.versao >= 1 && novo.versao <= Migracao.ATUAL) || !novo.cursos || typeof novo.cursos !== 'object' || !Array.isArray(novo.sessoes)) {
+      throw new Error('Este arquivo não parece ser um backup do Constante.');
+    }
+    delete novo.app;
+    const limpo = this.ajeitar(Migracao.executar(novo));   // backup de uma versão anterior é convertido aqui
+    // Só aceita o que tem o formato esperado, para um arquivo estranho não quebrar as telas.
+    const diaOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d);
+    limpo.sessoes = limpo.sessoes.filter(s => s && diaOk(s.dia) && Number.isFinite(s.seg) && s.seg > 0);
+    limpo.dias = Object.fromEntries(Object.entries(limpo.dias).filter(([d, v]) => diaOk(d) && v && typeof v === 'object'));
+    if (!/^\d{2}:\d{2}$/.test(limpo.plano.hora)) limpo.plano.hora = '';
+    const ehTexto = t => typeof t === 'string';
+    for (const d of Object.values(limpo.dias)) if ('aprendi' in d && !ehTexto(d.aprendi)) delete d.aprendi;
+    limpo.cartas = limpo.cartas.filter(c => c && ehTexto(c.texto) && diaOk(c.criada) && diaOk(c.abrir));
+    limpo.semanas = Object.fromEntries(Object.entries(limpo.semanas).filter(([d, v]) => diaOk(d) && v && typeof v === 'object'));
+    for (const v of Object.values(limpo.cursos).flatMap(f => Object.values(f.videos))) {
+      if (v.resumo && !ehTexto(v.resumo.texto)) delete v.resumo;
+      if (v.rev && !(Array.isArray(v.rev.feitas) && Number.isInteger(v.rev.passo) && ehTexto(v.rev.proxima))) delete v.rev;
+    }
+    if (!/^[0-6]$/.test(limpo.config.descanso.dia)) limpo.config.descanso = { dia: '', desde: '' };
+    for (const ficha of Object.values(limpo.cursos)) ficha.tarefas = ficha.tarefas.filter(t => t && typeof t.id === 'string' && typeof t.tipo === 'string');
+    this.dados = limpo;
+    this.bloqueado = '';
+    this.salvar();
+  },
+
+  diasSemBackup() {
+    const base = this.dados.ultimoBackup ?? this.dados.criadoEm;
+    return diasEntre(chaveDia(new Date(base)), chaveDia());
+  },
+  precisaBackup() {
+    const { lembrarBackupDias } = this.dados.config;
+    if (!lembrarBackupDias || this.dados.adiarBackup === chaveDia()) return false;
+    return this.diasSemBackup() >= lembrarBackupDias;
+  },
+};

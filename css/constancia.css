@@ -1,0 +1,104 @@
+/* =====================================================================
+   CONSTÂNCIA: próximo passo, avisos gentis, plano, diário e raridades
+   ===================================================================== */
+
+/* ---------- próximo passo ---------- */
+.passo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; border-color: color-mix(in oklab, var(--acento) 45%, transparent); background: linear-gradient(150deg, color-mix(in oklab, var(--acento) 14%, var(--cartao)), var(--cartao) 55%); }
+.passo-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
+.passo-topo h2 { font-size: 1.02rem; color: var(--acento-texto); }
+.passo-corpo { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 20px; }
+.passo-corpo .mini.grande { width: min(100%, 190px); }
+.passo-texto { flex: 1 1 220px; min-width: 0; display: grid; gap: 6px; }
+.passo-texto h3 { font-size: 1.36rem; line-height: 1.2; overflow-wrap: anywhere; }
+.passo-botao { flex: 0 1 auto; display: grid; }
+.passo-botao .botao { min-height: 60px; padding-inline: 34px; font-size: 1.16rem; }
+.passo .estado { display: flex; align-items: center; gap: 8px; }
+.passo .estado .icone { flex: none; width: 17px; height: 17px; color: var(--acento-texto); }
+.passo.no-inicio .passo-corpo .mini.grande { width: min(100%, 170px); }
+.passo.no-inicio .passo-botao { flex: 1 1 100%; }
+.passo.curto { gap: 10px; }
+.passo.curto h2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---------- avisos gentis ---------- */
+.faixa.gentil { padding: 18px 20px; }
+.faixa.gentil > .acoes { flex: 0 1 auto; }
+.faixa.gentil.volta { border-color: color-mix(in oklab, #FFB020 55%, transparent); background: radial-gradient(90% 160% at 0% 0%, rgb(255 176 32 / .17), transparent 70%), var(--cartao); }
+.faixa.gentil.volta .faixa-icone { color: #FFB020; }
+.faixa.gentil.volta .faixa-icone .icone { color: inherit; width: 32px; height: 32px; }
+[data-tema='claro'] .faixa.gentil.volta .faixa-icone { color: #A35C00; }
+.porque { display: flex; align-items: flex-start; gap: 10px; margin: 14px 0 0; color: var(--texto); font: 550 1.06rem/1.4 var(--titulo); max-width: 56ch; }
+.porque .icone, .faixa .porque .icone { flex: none; width: 20px; height: 20px; margin-top: 3px; color: var(--acento-texto); }
+.porque span, .faixa div .porque span { color: var(--texto); overflow-wrap: anywhere; white-space: pre-line; }
+
+/* ---------- consistência e descanso ---------- */
+.consistencia { display: grid; gap: 8px; font-size: .94rem; color: var(--suave); }
+.consistencia .linha { flex-wrap: wrap; gap: 2px 14px; }
+.consistencia b { color: var(--texto); }
+.consistencia .barra { height: 7px; }
+.semana .descanso span { background: color-mix(in oklab, var(--acento) 16%, var(--cartao)); color: var(--acento-texto); }
+.semana .icone { width: 16px; height: 16px; }
+.calendario i.descanso { box-shadow: inset 0 0 0 2px var(--linha-forte); }
+.calendario-legenda i.descanso { margin-left: 14px; }
+.painel .consistencia { font-size: .88rem; }
+.constancia .quarteto { height: auto; }
+.meta-edita .campo.em-linha { grid-template-columns: 72px auto; justify-content: start; gap: 6px 10px; }
+.meta-edita .campo.em-linha > span:first-child { grid-column: 1 / -1; }
+
+/* ---------- dia difícil ---------- */
+.opcoes { display: grid; gap: 10px; margin-top: 18px; }
+.opcao { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 66px; padding: 12px 16px; border-radius: 17px; text-align: left; background: var(--cartao2); border: 1px solid var(--linha); transition: border-color .16s; }
+.opcao:hover { border-color: var(--acento-texto); }
+.opcao > .icone { width: 26px; height: 26px; flex: none; color: var(--acento-texto); }
+.opcao strong { display: block; font: 650 1.06rem var(--titulo); }
+.opcao small { color: var(--suave); font-size: .92rem; }
+.nao-perguntar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 14px; cursor: pointer; }
+
+/* ---------- plano e diário ---------- */
+.plano-frase { font: 550 1.16rem/1.45 var(--titulo); overflow-wrap: anywhere; }
+.plano-frase b, .plano-obstaculo b { color: var(--acento-texto); font-weight: 650; }
+.plano-obstaculo { margin-top: 10px; overflow-wrap: anywhere; }
+.plano .acoes, .c7 > .plano-obstaculo + .acoes, .c7 > .plano-frase + .acoes { margin-top: 18px; }
+.plano .etiqueta, .grade .etiqueta .icone { display: inline-flex; align-items: center; gap: 6px; }
+.etiqueta .icone { width: 15px; height: 15px; }
+.plano-form { display: grid; gap: 16px; margin-top: 18px; }
+.plano-form h3 { margin-top: 8px; }
+.com-sufixo { display: flex; align-items: center; gap: 8px; }
+.passos { list-style: decimal; padding-left: 22px; display: grid; gap: 9px; margin: 12px 0; max-width: 66ch; }
+.meu-porque textarea { font: 500 1.1rem/1.5 var(--corpo); }
+.grade .cartao > .campo { margin-top: 16px; }
+.grade .cartao > .miudo { margin-top: 12px; }
+.passo.cartao > .miudo { margin-top: 0; }
+
+/* ---------- raridade das conquistas ---------- */
+.rar-0 { --rar: #8FA3BD; --rar-texto: #A9BAD0; --rar-sobre: #0A1424; }
+.rar-1 { --rar: #4C9DFF; --rar-texto: #7DB8FF; --rar-sobre: #03152E; }
+.rar-2 { --rar: #B07CFF; --rar-texto: #C9A6FF; --rar-sobre: #1B0838; }
+.rar-3 { --rar: #FFB020; --rar-texto: #FFC75C; --rar-sobre: #2B1A00; }
+[data-tema='claro'] .rar-0 { --rar-texto: #4B5D76; }
+[data-tema='claro'] .rar-1 { --rar-texto: #0F5CB8; }
+[data-tema='claro'] .rar-2 { --rar-texto: #6B30C4; }
+[data-tema='claro'] .rar-3 { --rar-texto: #8A5300; }
+.raridade { font-size: .82rem; font-weight: 650; color: var(--rar-texto); }
+.selo-cartao.ganhou { border-color: color-mix(in oklab, var(--rar) 50%, transparent); }
+[class*='rar-'] .selo.ganhou { background: linear-gradient(160deg, color-mix(in oklab, var(--rar) 62%, white), var(--rar)); color: var(--rar-sobre); }
+[class*='rar-'] .selo:not(.ganhou) { color: var(--rar-texto); }
+[class*='rar-'] .barra span { background: var(--rar); }
+.raridades { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: .94rem; color: var(--suave); }
+.raridades li { display: flex; align-items: center; gap: 8px; }
+.raridades i { width: 12px; height: 12px; border-radius: 4px; background: var(--rar); }
+.proxima-conquista { display: flex; align-items: center; gap: 20px; border-color: color-mix(in oklab, var(--rar) 45%, transparent); }
+.proxima-conquista > div { flex: 1; min-width: 0; display: grid; gap: 5px; }
+.proxima-conquista .selo { flex: none; margin: 0; width: 84px; height: 84px; }
+.proxima-conquista .barra { margin-top: 6px; }
+.proxima-conquista small { color: var(--suave); }
+.festa .raridade { font-size: 1rem; }
+
+@media (max-width: 560px) {
+  .passo-botao { flex: 1 1 100%; }
+  .passo .acoes .botao { flex: 1 1 auto; }
+  .passo-corpo .mini.grande, .passo.no-inicio .passo-corpo .mini.grande { width: 100%; }
+  .faixa.gentil > .acoes { flex: 1 1 100%; }
+  .faixa.gentil > .acoes .botao { flex: 1 1 auto; }
+  .proxima-conquista { gap: 14px; }
+  .proxima-conquista .selo { width: 62px; height: 62px; }
+}

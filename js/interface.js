@@ -1,0 +1,280 @@
+/* =====================================================================
+   INTERFACE: peças visuais usadas em todas as telas
+   Ícones, chama, anel, gráfico de barras, calendário, avisos e confete.
+   ===================================================================== */
+
+/* ---------- ícones (linha de 1.8, área de 24x24) ---------- */
+
+const ICONES = {
+  hoje: '<path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/>',
+  play: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10.5 9.5 4 2.5-4 2.5z" fill="currentColor"/>',
+  mapa: '<circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.8"/>',
+  codigo: '<path d="m8.5 8-4.5 4 4.5 4"/><path d="m15.5 8 4.5 4-4.5 4"/><path d="m13.5 5.5-3 13"/>',
+  grafico: '<path d="M4 20h16"/><path d="M7 16v-4"/><path d="M12 16V6"/><path d="M17 16V9"/>',
+  trofeu: '<path d="M8 4h8v6a4 4 0 0 1-8 0z"/><path d="M8 6H4.5a3.5 3.5 0 0 0 4 4"/><path d="M16 6h3.5a3.5 3.5 0 0 1-4 4"/><path d="M12 14v3"/><path d="M8.5 20h7"/><path d="M10 20a2 2 0 0 1 4 0"/>',
+  ajustes: '<path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2"/>',
+  fogo: '<path d="M12 3c.8 3.6 5.8 5.6 5.8 11a5.8 5.8 0 0 1-11.6 0c0-2.4 1.2-4 2.3-5.2.3 1.3.9 2 1.7 2.3C9.9 8.2 10.2 5.5 12 3z"/>',
+  relogio: '<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>',
+  alvo: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>',
+  lista: '<path d="m4 7 1.5 1.500L8 6"/><path d="m4 16 1.5 1.500L8 15"/><path d="M11.5 7.500H20"/><path d="M11.5 16.500H20"/>',
+  nota: '<path d="M6 4h9l4 4v12H6z"/><path d="M14.5 4v4.500H19"/><path d="M9 13h7"/><path d="M9 16.500h5"/>',
+  bandeira: '<path d="M6 21V4"/><path d="M6 5c4-2.5 8 2 12 0v8c-4 2-8-2.5-12 0"/>',
+  gelo: '<path d="M12 3v18"/><path d="m4.2 7.5 15.6 9"/><path d="m19.8 7.5-15.6 9"/><path d="m9.5 4.5 2.5 2.2 2.5-2.2"/><path d="m9.5 19.5 2.5-2.2 2.5 2.2"/>',
+  sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.5 12h2M19.5 12h2M5.3 5.300l1.4 1.400M17.3 17.300l1.4 1.400M5.3 18.700l1.4-1.400M17.3 6.700l1.4-1.4"/>',
+  coracao: '<path d="M12 19.500C5.500 15 3.800 11.800 3.800 9A4.200 4.200 0 0 1 12 7.600 4.200 4.200 0 0 1 20.200 9c0 2.800-1.700 6-8.200 10.500z"/>',
+  agenda: '<rect x="4" y="6" width="16" height="14" rx="3"/><path d="M8 3.500V8M16 3.500V8M4 11h16"/><path d="m9.500 15.500 1.800 1.700 3.200-3.400"/>',
+  lua: '<path d="M19.5 14A8 8 0 0 1 10 4.500a8 8 0 1 0 9.5 9.500z"/>',
+  certo: '<path d="m5 12.5 4.5 4.500L19 7.5"/>',
+  mais: '<path d="M12 5v14M5 12h14"/>',
+  fechar: '<path d="m6 6 12 12M18 6 6 18"/>',
+  seta: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
+  abrir: '<path d="m9 6 6 6-6 6"/>',
+  voltar: '<path d="M19 12H5"/><path d="m11 6-6 6 6 6"/>',
+  externo: '<path d="M14 4h6v6"/><path d="m20 4-9 9"/><path d="M18 14v6H4V6h6"/>',
+  iniciar: '<path d="M8 5.500v13l10.5-6.500z" fill="currentColor"/>',
+  pausar: '<path d="M8.5 6v12M15.5 6v12" stroke-width="3"/>',
+  parar: '<rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/>',
+  pular: '<path d="M6 6v12l8.5-6z" fill="currentColor"/><path d="M18 6v12"/>',
+  trocar: '<path d="M4 9h13l-3-3.5"/><path d="M20 15H7l3 3.5"/>',
+  copiar: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>',
+  baixar: '<path d="M12 4v11"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M4.5 20h15"/>',
+  enviar: '<path d="M12 15.500V4.5"/><path d="M7.5 9 12 4.5 16.5 9"/><path d="M4.5 20h15"/>',
+  cadeado: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  lixo: '<path d="M5 7h14"/><path d="M9.5 7V4.500h5V7"/><path d="m7 7 .8 12.500h8.400L17 7"/>',
+  teclado: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/>',
+  ideia: '<path d="M9 17h6"/><path d="M10 20h4"/><path d="M9 17c0-2-3-3.5-3-7a6 6 0 0 1 12 0c0 3.5-3 5-3 7"/>',
+  alerta: '<path d="M12 4 3 19.500h18z"/><path d="M12 10v4.500M12 17v.01"/>',
+  ramo: '<circle cx="7" cy="5.5" r="2"/><circle cx="7" cy="18.5" r="2"/><circle cx="17" cy="8.5" r="2"/><path d="M7 7.500v9"/><path d="M17 10.500c0 4-10 2-10 6"/>',
+  sigma: '<path d="M17 7V5H7l6 7-6 7h10v-2"/>',
+  tabela: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M4 14.500h16M10 5v14"/>',
+  rede: '<circle cx="5" cy="7" r="1.8"/><circle cx="5" cy="17" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="7" r="1.8"/><circle cx="19" cy="17" r="1.8"/><path d="m6.5 8 4 3M6.5 16l4-3M13.5 11l4-3M13.5 13l4 3"/>',
+  banco: '<ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.500 3.1 2.8 7 2.800s7-1.3 7-2.8V6"/><path d="M5 12c0 1.500 3.1 2.8 7 2.800s7-1.3 7-2.8"/>',
+  faisca: '<path d="M12 3.5 13.8 10l6.7 2-6.7 2L12 20.5 10.2 14l-6.7-2 6.7-2z"/>',
+  ia: '<rect x="6" y="6" width="12" height="12" rx="3"/><path d="M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3"/><path d="m12 9 .9 2.1 2.1.9-2.1.9L12 15l-.9-2.1L9 12l2.1-.9z" fill="currentColor" stroke-width="1"/>',
+  javascript: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M11 10.5v4.7a1.6 1.6 0 0 1-3.1.5"/><path d="M17 11.9c-.2-.9-.8-1.4-1.7-1.4s-1.700.5-1.7 1.4c0 2 3.5 1.2 3.5 3.3 0 1-.8 1.6-1.8 1.6s-1.700-.5-1.9-1.4"/>',
+  lupa: '<circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 4 4"/>',
+  python: '<path d="M8.5 12H6a2.5 2.5 0 0 1-2.5-2.500v-1A2.5 2.5 0 0 1 6 6h2.500V5.500A2.5 2.5 0 0 1 11 3h2a2.5 2.5 0 0 1 2.5 2.500V9a3 3 0 0 1-3 3h-4z"/><path d="M15.5 12H18a2.5 2.5 0 0 1 2.5 2.500v1A2.5 2.5 0 0 1 18 18h-2.500v.5A2.5 2.5 0 0 1 13 21h-2a2.5 2.5 0 0 1-2.5-2.500V15a3 3 0 0 1 3-3h4z"/><path d="M11.5 6h.01M12.5 18h.01" stroke-width="2.2"/>',
+};
+const icone = (nome, classe = '') => `<svg class="icone ${classe}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[nome] || ICONES.alvo}</svg>`;
+
+// Fagulhas que sobem da chama. Quanto maior a sequência, mais fagulhas e mais rápidas.
+const forcaDaChama = dias => dias >= 30 ? 5 : dias >= 14 ? 4 : dias >= 7 ? 3 : dias >= 3 ? 2 : 1;
+function brasas(dias) {
+  const forca = forcaDaChama(dias), r = sorteador(7);
+  return `<span class="brasas forca-${forca}" aria-hidden="true">${Array.from({ length: 3 + forca * 3 }, () => `<i style="left:${r.int(12, 88)}%;--x:${r.int(-22, 22)}px;--t:${(r.int(17, 30) / 10 - forca * 0.15).toFixed(2)}s;--a:-${(r.prox() * 3).toFixed(2)}s;--e:${(0.5 + r.prox() * 0.7).toFixed(2)}"></i>`).join('')}</span>`;
+}
+
+// A chama do foguinho. Apagada (cinza) até o dia fechar. Com "dias", ganha as fagulhas.
+let contadorChama = 0;
+function chama(acesa, classe = '', dias = 0) {
+  const id = `chama${contadorChama++}`;
+  return `${acesa && dias ? brasas(dias) : ''}<svg class="chama ${acesa ? 'acesa' : ''} ${classe}" viewBox="0 0 64 80" aria-hidden="true">
+    <defs>
+      <linearGradient id="${id}a" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FF3D2E"/><stop offset=".55" stop-color="#FF7A1A"/><stop offset="1" stop-color="#FFC247"/></linearGradient>
+      <linearGradient id="${id}b" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FFB52E"/><stop offset="1" stop-color="#FFF0B8"/></linearGradient>
+    </defs>
+    <path class="chama-fora" ${acesa ? `fill="url(#${id}a)"` : ''} d="M33 2c2 13 23 22 23 45a24 24 0 0 1-48 0c0-10 5-17 10-22 1 6 3 9 7 10C23 24 25 11 33 2z"/>
+    <path class="chama-dentro" ${acesa ? `fill="url(#${id}b)"` : ''} d="M33 38c1 7 11 11 11 21a12 12 0 0 1-24 0c0-6 3-10 6-13 1 3 2 4 4 4 0-5 1-8 3-12z"/>
+  </svg>`;
+}
+
+function anel(pct, { tamanho = 120, traco = 8, classe = '', dentro = '' } = {}) {
+  const raio = (tamanho - traco) / 2, volta = 2 * Math.PI * raio;
+  return `<div class="anel ${classe}" style="--tam:${tamanho}px">
+    <svg viewBox="0 0 ${tamanho} ${tamanho}" aria-hidden="true">
+      <circle class="anel-trilho" cx="${tamanho / 2}" cy="${tamanho / 2}" r="${raio}" stroke-width="${traco}"/>
+      <circle class="anel-valor" cx="${tamanho / 2}" cy="${tamanho / 2}" r="${raio}" stroke-width="${traco}" stroke-dasharray="${volta}" stroke-dashoffset="${volta * (1 - limitar(pct, 0, 100) / 100)}" data-volta="${volta}"/>
+    </svg><div class="anel-dentro">${dentro}</div></div>`;
+}
+
+// classe 'viva' põe o reflexo que passa pela barra (usado nas barras principais).
+const barra = (pct, rotulo = 'Progresso', classe = '') => `<div class="barra ${classe}" role="progressbar" aria-label="${esc(rotulo)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}" data-pct="${pct}"><span style="transform:translateX(${pct - 100}%)"></span></div>`;
+
+// Número que sobe animado até o valor (quem anima é js/efeitos.js). O texto final já vem pronto.
+// chave -> nome único na tela. fixo -> só anima quando o valor muda, não a cada troca de página.
+// Abaixo de 1%, mostra duas casas: o primeiro vídeo já tira a barra do zero.
+const porcento = n => `${decimal(n, n < 1 ? 2 : 1)}%`;
+const FORMATOS = { inteiro: n => String(Math.round(n)), porcento, duracao: n => duracao(n) };
+const contar = (valor, formato, chave, fixo = false) => `<span class="contar" data-valor="${valor}" data-formato="${formato}" data-chave-num="${chave}" ${fixo ? 'data-fixo' : ''}>${FORMATOS[formato](valor)}</span>`;
+
+const RARIDADES = ['Comum', 'Rara', 'Épica', 'Lendária'];
+
+/* ---------- gráfico de barras (minutos) ---------- */
+
+// dados: [{ rotulo, valor, dica, destaque }]
+function graficoBarras(dados, { meta = 0, resumo = '' } = {}) {
+  const maior = Math.max(...dados.map(d => d.valor), meta, 30);
+  const passo = [10, 15, 30, 60, 120, 300, 600, 1200, 3000, 6000].find(p => maior / p <= 4) || 12000;
+  const topo = Math.ceil(maior / passo) * passo;
+  const linhas = Array.from({ length: Math.round(topo / passo) + 1 }, (_, i) => i * passo);
+  const cadaRotulo = Math.ceil(dados.length / 12);
+  return `<div class="grafico" role="img" aria-label="${esc(resumo)}">
+    <div class="grafico-area">
+      ${linhas.map(v => `<div class="grafico-linha" style="bottom:${v / topo * 100}%"><span>${v ? duracao(v * 60) : '0'}</span></div>`).join('')}
+      ${meta ? `<div class="grafico-meta" style="bottom:${meta / topo * 100}%"><span>meta</span></div>` : ''}
+      <div class="grafico-barras">${dados.map(d => `<div class="grafico-coluna ${d.destaque ? 'destaque' : ''}" data-dica="${esc(d.dica)}"><i style="height:${d.valor / topo * 100}%"></i></div>`).join('')}</div>
+    </div>
+    <div class="grafico-rotulos">${dados.map((d, i) => `<span class="${d.destaque ? 'destaque' : ''}">${i % cadaRotulo === 0 ? d.rotulo : ''}</span>`).join('')}</div>
+  </div>`;
+}
+
+/* ---------- calendário de constância ---------- */
+
+function calendario(cursoId, semanas = 53) {
+  const hoje = chaveDia(), segundos = Progresso.segundosPorDia(cursoId), videos = Progresso.videosPorDia(cursoId);
+  let dia = somarDias(inicioDaSemana(hoje), -7 * (semanas - 1));
+  const celulas = [], meses = [];
+  for (let s = 0; s < semanas; s++) {
+    const d = dataDaChave(dia);
+    if (d.getDate() <= 7) meses.push(`<span style="grid-column:${s + 1}">${MESES[d.getMonth()]}</span>`);
+    for (let i = 0; i < 7; i++, dia = somarDias(dia, 1)) {
+      if (dia > hoje) { celulas.push('<i class="vazia"></i>'); continue; }
+      const seg = segundos[dia] || 0, vid = videos[dia] || 0, reg = Estado.dados.dias[dia] || {};
+      const partes = [seg ? `${duracao(seg)} de foco` : '', vid ? plural(vid, 'vídeo', 'vídeos') : '', reg.congelado ? 'dia congelado' : '', reg.descanso ? 'descanso planejado' : ''].filter(Boolean);
+      celulas.push(`<i class="n${Progresso.intensidade(seg, vid)} ${reg.congelado ? 'congelada' : reg.descanso ? 'descanso' : ''} ${dia === hoje ? 'hoje' : ''}" data-dica="${dataCurta(dia)}: ${partes.join(', ') || 'sem estudo'}"></i>`);
+    }
+  }
+  return `<div class="calendario">
+    <div class="calendario-rolagem" tabindex="0" aria-label="Calendário do último ano"><div class="calendario-miolo" style="--semanas:${semanas}">
+      <div class="calendario-meses">${meses.join('')}</div>
+      <div class="calendario-dias"><span>seg</span><span>qua</span><span>sex</span></div>
+      <div class="calendario-celulas">${celulas.join('')}</div>
+    </div></div>
+    <div class="calendario-legenda"><span>Menos</span>${[0, 1, 2, 3, 4].map(n => `<i class="n${n}"></i>`).join('')}<span>Mais</span><i class="n0 congelada"></i><span>Congelado</span><i class="n0 descanso"></i><span>Descanso</span></div>
+  </div>`;
+}
+
+/* ---------- avisos, janelas e comemorações ---------- */
+
+const Interface = {
+  // Mensagem rápida no canto. acoes: [{ texto, fazer }]
+  aviso(texto, tipo = '', { acoes = [], tempo = 5000 } = {}) {
+    const el = document.createElement('div');
+    el.className = `aviso ${tipo}`;
+    el.innerHTML = `<span>${esc(texto)}</span>`;
+    const sair = () => { el.classList.add('saindo'); setTimeout(() => el.remove(), 250); };
+    acoes.forEach(a => {
+      const b = document.createElement('button');
+      b.className = 'botao pequeno'; b.textContent = a.texto;
+      b.onclick = () => { a.fazer?.(); sair(); };
+      el.append(b);
+    });
+    const caixa = $('#avisos');
+    caixa.append(el);
+    // No máximo 3 na tela: o mais antigo sai para não cobrir a página.
+    while (caixa.children.length > 3) caixa.firstElementChild.remove();
+    // Como 'popover', os avisos aparecem até por cima de uma janela aberta.
+    if (caixa.showPopover) { if (caixa.matches(':popover-open')) caixa.hidePopover(); caixa.showPopover(); }
+    if (tempo) setTimeout(sair, tempo);
+  },
+
+  // Janela central. Fecha com Esc, no X ou clicando fora.
+  janela(html, { classe = '', aoFechar } = {}) {
+    const d = $('#janela');
+    this.fechar();   // se havia outra aberta, termina ela antes
+    d.className = classe;
+    d.innerHTML = `<button class="botao-icone janela-fechar" data-acao="fecharJanela" aria-label="Fechar">${icone('fechar')}</button>${html}`;
+    d.onclose = () => { if (d.open) return; d.innerHTML = ''; d.onclose = null; aoFechar?.(); };
+    d.showModal();
+    return d;
+  },
+  // Fecha e já conclui o que a janela fazia, sem esperar o aviso do navegador.
+  fechar() {
+    const d = $('#janela');
+    if (d.open) d.close();
+    d.onclose?.();
+  },
+  confirmar(titulo, texto, botao) {
+    return new Promise(resolver => {
+      let resposta = false;
+      const d = this.janela(`<h2>${esc(titulo)}</h2><p class="suave">${esc(texto)}</p><div class="acoes fim"><button class="botao" data-acao="fecharJanela">Cancelar</button><button class="botao principal" id="confirmar">${esc(botao)}</button></div>`, { classe: 'estreita', aoFechar: () => resolver(resposta) });
+      $('#confirmar', d).onclick = () => { resposta = true; this.fechar(); };
+    });
+  },
+
+  fila: [],
+  // Mostra uma comemoração por vez. As pequenas viram só um aviso.
+  comemorar(eventos) {
+    // Várias conquistas de uma vez viram uma comemoração só.
+    const conquistas = eventos.filter(e => e.tipo === 'conquista');
+    if (conquistas.length > 1) {
+      const nomes = conquistas.slice(0, 4).map(e => e.titulo).join(', ') + (conquistas.length > 4 ? ` e mais ${conquistas.length - 4}` : '');
+      eventos = [...eventos.filter(e => e.tipo !== 'conquista'), { tipo: 'conquista', grande: true, icone: 'trofeu', titulo: `${conquistas.length} conquistas`, texto: `${nomes}.`, raridade: Math.max(...conquistas.map(e => e.raridade || 0)) }];
+    }
+    if (eventos.some(e => e.mini)) this.confete({ quantidade: 40, forca: 0.7 });
+    eventos.forEach(e => { if (e.grande) this.fila.push(e); else this.aviso(`${e.titulo}${/[!?.]$/.test(e.titulo) ? '' : '.'} ${e.texto}`, 'fogo'); });
+    if (!$('.festa')) this.proximaFesta();
+  },
+  // Espera as comemorações acabarem. Se outra janela abrir nesse tempo, desiste: nada pode se atropelar.
+  depoisDaFesta(fazer) {
+    const relogio = setInterval(() => {
+      if ($('.festa') || this.fila.length) return;
+      clearInterval(relogio);
+      if (!$('#janela').open && !$('#paleta').open) fazer();
+    }, 200);
+  },
+  proximaFesta() {
+    const e = this.fila.shift();
+    if (!e) return;
+    const el = document.createElement('div');
+    el.className = 'festa';
+    el.setAttribute('role', 'status');
+    el.classList.add(`festa-${e.tipo}`);
+    if (e.raridade !== undefined) el.classList.add(`rar-${e.raridade}`);
+    const figura = e.tipo === 'recorde' ? `<span class="festa-chama">${chama(true, '', Progresso.sequencia().atual)}</span>` : `<span class="selo ganhou">${icone(e.icone || 'lista')}</span>`;
+    el.innerHTML = `<span class="raios" aria-hidden="true"></span><div class="festa-cartao">${figura}${e.raridade !== undefined ? `<span class="raridade">${RARIDADES[e.raridade]}</span>` : ''}<h2>${esc(e.titulo)}</h2><p>${esc(e.texto)}</p>${this.fila.length ? `<small class="miudo">Tem mais ${this.fila.length}</small>` : ''}</div>`;
+    document.body.append(el);
+    this.confete();
+    // Terminar um módulo, um curso ou bater recorde merece mais: estouros dos dois lados.
+    if (['curso', 'modulo', 'recorde'].includes(e.tipo) || e.raridade >= 2) [[0.15, 350], [0.85, 600], [0.5, 1000]].forEach(([x, espera]) => setTimeout(() => this.confete({ x: innerWidth * x, y: innerHeight * 0.7, quantidade: 70, forca: 1.2 }), espera));
+    let saiu = false;
+    const sair = () => { if (saiu) return; saiu = true; el.classList.add('saindo'); setTimeout(() => { el.remove(); this.proximaFesta(); }, 300); };
+    el.onclick = sair;
+    setTimeout(sair, e.tipo === 'curso' ? 7000 : 3600);
+  },
+  // x e y -> de onde sai. quantidade -> papéis. forca -> altura do salto.
+  confete({ x = innerWidth / 2, y = innerHeight * 0.45, quantidade = Math.min(140, innerWidth / 6), forca = 1, largura = 200 } = {}) {
+    if (Efeitos.calmo()) return;
+    const tela = document.createElement('canvas');
+    tela.className = 'confete';
+    tela.width = innerWidth; tela.height = innerHeight;
+    document.body.append(tela);
+    const c = tela.getContext('2d'), estilo = getComputedStyle(document.documentElement);
+    const cores = [estilo.getPropertyValue('--acento').trim(), estilo.getPropertyValue('--apoio').trim(), '#FF7A1A', '#FFFFFF'];
+    const pecas = Array.from({ length: quantidade }, () => ({
+      x: x + (Math.random() - 0.5) * largura, y, vx: (Math.random() - 0.5) * 16 * forca, vy: (-6 - Math.random() * 12) * forca,
+      giro: Math.random() * 6, vg: (Math.random() - 0.5) * 0.3, l: 5 + Math.random() * 6, a: 8 + Math.random() * 8, cor: cores[Math.floor(Math.random() * cores.length)],
+    }));
+    const inicio = performance.now();
+    const quadro = agora => {
+      const t = (agora - inicio) / 2600;
+      c.clearRect(0, 0, tela.width, tela.height);
+      if (t >= 1) return tela.remove();
+      c.globalAlpha = t > 0.7 ? (1 - t) / 0.3 : 1;
+      for (const p of pecas) {
+        p.vy += 0.35; p.vx *= 0.985; p.x += p.vx; p.y += p.vy; p.giro += p.vg;
+        c.save(); c.translate(p.x, p.y); c.rotate(p.giro); c.fillStyle = p.cor; c.fillRect(-p.l / 2, -p.a / 2, p.l, p.a); c.restore();
+      }
+      requestAnimationFrame(quadro);
+    };
+    requestAnimationFrame(quadro);
+  },
+
+  // Balãozinho de informação para qualquer elemento com data-dica.
+  ligarDicas() {
+    const balao = $('#balao');
+    const mostrar = alvo => {
+      if (!alvo) { balao.hidden = true; return; }
+      balao.textContent = alvo.dataset.dica;
+      balao.hidden = false;
+      const r = alvo.getBoundingClientRect(), b = balao.getBoundingClientRect();
+      balao.style.left = `${limitar(r.left + r.width / 2 - b.width / 2, 8, innerWidth - b.width - 8)}px`;
+      balao.style.top = `${r.top - b.height - 8 < 8 ? r.bottom + 8 : r.top - b.height - 8}px`;
+    };
+    document.addEventListener('pointerover', e => mostrar(e.target.closest?.('[data-dica]')));
+    document.addEventListener('focusin', e => mostrar(e.target.closest?.('[data-dica]')));
+    document.addEventListener('focusout', () => mostrar(null));
+    document.addEventListener('click', () => mostrar(null));
+    addEventListener('scroll', () => mostrar(null), true);
+  },
+};

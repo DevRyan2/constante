@@ -1,0 +1,479 @@
+/* =====================================================================
+   PROGRESSO: barra do curso, foguinho, checklist, estatísticas e conquistas
+   Aqui ficam só as contas. Quem desenha a tela são os arquivos telas-*.js
+   Descanso, congeladores, consistência e volta ficam em constancia.js.
+   ===================================================================== */
+
+// Quanto cada coisa vale em XP. O principal são os minutos de foco.
+const XP = { minuto: 2, video: { alto: 20, medio: 10, minimo: 5 }, topico: 10, dia: 20, volta: 50 };
+// O que foi marcado antes da versão 4 continua valendo isto, para o seu nível nunca cair.
+const XP_ANTIGO = { video: { alto: 60, medio: 30, minimo: 10 }, topico: 30 };
+
+const Progresso = {
+
+  /* ---------- barra de progresso (por peso) ---------- */
+
+  // "x" é tudo que conta no progresso: um vídeo ou, em módulo sem vídeos, um tópico do roadmap.
+  peso(curso, x) {
+    return Estado.curso(curso.id).pesos[x.id] ?? x.peso;
+  },
+  pesoModulo(curso, modulo) {
+    return Estado.curso(curso.id).pesosModulos[modulo.id] ?? modulo.peso;
+  },
+  visto(curso, video) {
+    return Boolean(Estado.verVideo(video).visto);
+  },
+  feito(curso, x) {
+    return x.tipo === 'topico' ? this.topicoFeito(curso, x) : this.visto(curso, x);
+  },
+  soma(curso, lista) {
+    return lista.reduce((t, x) => t + this.peso(curso, x), 0);
+  },
+  // Progresso de um módulo, de 0 a 100.
+  percentualModulo(curso, modulo) {
+    const { conta } = modulo, feitos = conta.filter(x => this.feito(curso, x));
+    if (!conta.length) return 0;
+    if (feitos.length === conta.length) return 100;
+    // Evita mostrar 100% por arredondamento quando ainda falta uma parte leve.
+    return Math.min(99.9, this.soma(curso, feitos) / (this.soma(curso, conta) || 1) * 100);
+  },
+  // Progresso do curso: cada módulo entra com o próprio peso. Os opcionais nem chegam aqui.
+  percentual(curso) {
+    const modulos = curso.modulos.filter(m => m.conta.length), partes = modulos.map(m => [this.pesoModulo(curso, m), this.percentualModulo(curso, m)]);
+    if (!modulos.length) return 0;
+    if (partes.every(([, pct]) => pct === 100)) return 100;
+    const total = partes.reduce((t, [peso]) => t + peso, 0) || 1;
+    return Math.min(99.9, partes.reduce((t, [peso, pct]) => t + peso * pct, 0) / total);
+  },
+  // Quanto um vídeo ou tópico faz a barra do curso andar, de verdade, em %.
+  vale(curso, x) {
+    const modulo = curso.modulos.find(m => m.conta.includes(x));
+    if (!modulo) return 0;
+    const total = curso.modulos.filter(m => m.conta.length).reduce((t, m) => t + this.pesoModulo(curso, m), 0) || 1;
+    return this.peso(curso, x) / (this.soma(curso, modulo.conta) || 1) * this.pesoModulo(curso, modulo) / total * 100;
+  },
+  // Só os vídeos, sem os tópicos. Serve para medir o seu nível nos exercícios.
+  percentualVideos(curso) {
+    const total = this.soma(curso, curso.videos);
+    return total ? this.soma(curso, curso.videos.filter(v => this.visto(curso, v))) / total * 100 : 0;
+  },
+  proximoVideo(curso) {
+    return curso.videos.find(v => !this.visto(curso, v)) || null;
+  },
+  // A duração que você digitou vale mais que a da lista.
+  duracaoVideo(curso, video) {
+    return Estado.verVideo(video).duracao || video.duracao || '';
+  },
+  // O link que você colou vale mais que o da lista.
+  linkVideo(curso, video) {
+    const seu = Estado.verVideo(video).link;
+    return /^https?:\/\//.test(seu || '') ? seu : video.youtube ? `https://www.youtube.com/watch?v=${video.youtube}` : '';
+  },
+  tempoDeVideo(curso, videos) {
+    return videos.reduce((t, v) => t + segundosDe(this.duracaoVideo(curso, v)), 0);
+  },
+
+  /* ---------- mapa do roadmap ---------- */
+
+  itensRoadmap: curso => curso.roadmap?.itens || [],
+  topicoFeito(curso, topico) {
+    return Boolean(Estado.curso(curso.id).temas[topico.id]);
+  },
+  // Quando o item ficou completo (todas as partes marcadas), ou 0.
+  // Um item ligado a outro curso também fica completo quando aquele curso chega a 100%.
+  itemFeitoEm(curso, item) {
+    const marcas = item.partes.map(p => Estado.curso(curso.id).temas[p.id] || 0);
+    if (marcas.every(Boolean)) return Math.max(...marcas);
+    const outro = Catalogo.cursos[item.curso];
+    return outro && this.percentual(outro) === 100 ? Math.max(1, ...outro.videos.map(v => Estado.verVideo(v).visto || 0)) : 0;
+  },
+  // Barra "Progresso no Roadmap": todos os tópicos que você marca, menos os opcionais.
+  percentualRoadmap(curso) {
+    let total = 0, feito = 0, falta = false;
+    for (const item of this.itensRoadmap(curso)) {
+      const pronto = this.itemFeitoEm(curso, item);
+      for (const p of item.partes) {
+        const peso = PESOS_ROADMAP[p.nivel];
+        total += peso;
+        if (pronto || this.topicoFeito(curso, p)) feito += peso; else if (peso) falta = true;
+      }
+    }
+    return !total ? 0 : falta ? Math.min(99.9, feito / total * 100) : 100;
+  },
+
+  /* ---------- onde você está no mapa ---------- */
+
+  modulo: (curso, id) => curso.modulos.find(m => m.id === id),
+  // Itens obrigatórios de um módulo em certas fases. Sem fases, todos.
+  itensDoModulo: (modulo, fases) => modulo.itens.filter(i => !i.opcional && (!fases || fases.includes(i.etapa.fase))),
+
+  // A ordem recomendada vem do roadmap. Sem ela, é um módulo depois do outro.
+  passos(curso) {
+    return (curso.roadmap?.rota || curso.modulos.map(m => ({ modulo: m.id }))).filter(p => this.modulo(curso, p.modulo)?.conta.length);
+  },
+  passoFeito(curso, passo) {
+    const modulo = this.modulo(curso, passo.modulo);
+    if (passo.fases) return this.itensDoModulo(modulo, passo.fases).every(i => this.itemFeitoEm(curso, i));
+    return this.percentualModulo(curso, modulo) === 100 || Boolean(curso.porId[passo.ate] && this.visto(curso, curso.porId[passo.ate]));
+  },
+  // O primeiro passo que falta: { n, modulo, fases }. No fim do curso, null.
+  passoAtual(curso) {
+    const passos = this.passos(curso), n = passos.findIndex(p => !this.passoFeito(curso, p));
+    return n < 0 ? null : { ...passos[n], n };
+  },
+  // 'feito', 'atual', 'aberto' ou 'futuro' (aparece esmaecido, mas dá para abrir).
+  situacaoModulo(curso, modulo) {
+    const pct = this.percentualModulo(curso, modulo), atual = this.passoAtual(curso);
+    if (pct === 100) return 'feito';
+    if (!atual || atual.modulo === modulo.id) return atual ? 'atual' : 'aberto';
+    return pct > 0 || this.passos(curso).slice(0, atual.n).some(p => p.modulo === modulo.id) ? 'aberto' : 'futuro';
+  },
+  // O mesmo para uma fase dentro de um módulo.
+  situacaoFase(curso, modulo, etapa) {
+    const itens = this.itensDoModulo(modulo, [etapa.fase]);
+    if (itens.every(i => this.itemFeitoEm(curso, i))) return 'feito';
+    const atual = this.passoAtual(curso);
+    if (modulo.videos.length && !(atual?.modulo === modulo.id && atual.fases)) return this.situacaoModulo(curso, modulo) === 'futuro' ? 'futuro' : 'aberto';
+    if (atual?.modulo === modulo.id && (!atual.fases || atual.fases.includes(etapa.fase))) {
+      const primeira = modulo.itens.find(i => !i.opcional && !this.itemFeitoEm(curso, i) && (!atual.fases || atual.fases.includes(i.etapa.fase)));
+      if (primeira?.etapa === etapa) return 'atual';
+    }
+    return itens.some(i => this.itemFeitoEm(curso, i)) ? 'aberto' : 'futuro';
+  },
+  // O que estudar agora: { video } ou { item }. Segue a rota, e não só a lista de vídeos.
+  proximo(curso) {
+    const atual = this.passoAtual(curso);
+    if (!atual) return null;
+    const modulo = this.modulo(curso, atual.modulo);
+    if (modulo.videos.length && !atual.fases) return { modulo, video: modulo.videos.find(v => !this.visto(curso, v)) };
+    const itens = this.itensDoModulo(modulo, atual.fases);
+    return { modulo, item: itens.find(i => !this.itemFeitoEm(curso, i)) || itens[0] };
+  },
+  // Nome do que foi estudado em uma sessão de foco: um vídeo ou um item do roadmap.
+  nomeDoEstudo(curso, id) {
+    return curso?.porId[id]?.titulo || this.itensRoadmap(curso || {}).find(i => i.id === id)?.nome || 'Estudo livre';
+  },
+
+  /* ---------- o que aconteceu em cada dia ---------- */
+  // Em todas estas contas o curso é opcional: sem ele, soma a plataforma inteira.
+
+  fichas(cursoId) {
+    return cursoId ? [Estado.curso(cursoId)] : Object.values(Estado.dados.cursos);
+  },
+  sessoes(cursoId) {
+    return cursoId ? Estado.dados.sessoes.filter(s => s.curso === cursoId) : Estado.dados.sessoes;
+  },
+  // Datas dos vídeos vistos. Vídeo emprestado aparece nos dois cursos, mas conta uma vez só no total.
+  datasDeVideos(cursoId) {
+    const curso = Catalogo.cursos[cursoId];
+    const fichas = curso ? curso.videos.map(v => Estado.verVideo(v)) : this.fichas(cursoId).flatMap(f => Object.values(f.videos));
+    return fichas.filter(v => v.visto).map(v => chaveDia(new Date(v.visto)));
+  },
+  videosDoDia(dia, cursoId) {
+    return this.datasDeVideos(cursoId).filter(d => d === dia).length;
+  },
+  segundosDoDia(dia, cursoId) {
+    return this.sessoes(cursoId).filter(s => s.dia === dia).reduce((t, s) => t + s.seg, 0);
+  },
+  pomodorosDoDia(dia, cursoId) {
+    return this.sessoes(cursoId).filter(s => s.dia === dia && s.completo).length;
+  },
+  // { '2026-12-15': 3000, ... } para não percorrer a lista a cada dia do gráfico.
+  segundosPorDia(cursoId) {
+    const mapa = {};
+    for (const s of this.sessoes(cursoId)) mapa[s.dia] = (mapa[s.dia] || 0) + s.seg;
+    return mapa;
+  },
+  videosPorDia(cursoId) {
+    const mapa = {};
+    for (const d of this.datasDeVideos(cursoId)) mapa[d] = (mapa[d] || 0) + 1;
+    return mapa;
+  },
+
+  /* ---------- foguinho ---------- */
+
+  // Lista as condições da regra, com quanto já foi feito no dia.
+  condicoes(dia = chaveDia()) {
+    const r = Estado.dados.config.regra;
+    return [
+      { tipo: 'pomodoros', meta: r.pomodoros, feito: this.pomodorosDoDia(dia), texto: plural(r.pomodoros, 'Pomodoro completo', 'Pomodoros completos') },
+      { tipo: 'videos', meta: r.videos, feito: this.videosDoDia(dia), texto: plural(r.videos, 'vídeo assistido', 'vídeos assistidos') },
+      { tipo: 'minutos', meta: r.minutos, feito: Math.floor(this.segundosDoDia(dia) / 60), texto: `${r.minutos} min de foco` },
+    ].filter(c => c.meta > 0).map(c => ({ ...c, ok: c.feito >= c.meta }));
+  },
+  // Atualiza se o dia fechou. Dias passados nunca são reabertos: mudar a regra não apaga o histórico.
+  avaliarDia(dia = chaveDia()) {
+    const condicoes = this.condicoes(dia);
+    const cumpriu = condicoes.length > 0 && (Estado.dados.config.regra.modo === 'todas' ? condicoes.every(c => c.ok) : condicoes.some(c => c.ok))
+      || this.diaPequeno(dia) && this.condicoesMinimas(dia).some(c => c.ok);
+    // Estudou em um dia congelado ou de descanso? O congelador e o descanso voltam para você.
+    if (cumpriu) { const d = Estado.dia(dia); d.fechado = true; delete d.congelado; delete d.descanso; }
+    else if (dia === chaveDia()) delete Estado.dia(dia).fechado;
+    return cumpriu;
+  },
+  // Percorre os dias e devolve cada sequência encontrada: [{ tamanho, fim }]
+  sequencias() {
+    const dias = Object.keys(Estado.dados.dias).filter(d => { const x = Estado.dados.dias[d]; return x.fechado || x.congelado || x.descanso; }).sort();
+    const lista = [];
+    let anterior = null;
+    for (const dia of dias) {
+      if (!anterior || somarDias(anterior, 1) !== dia) lista.push({ tamanho: 0, fim: dia });
+      const atual = lista.at(-1);
+      if (Estado.dados.dias[dia].fechado) atual.tamanho++;   // dia congelado ou de descanso segura, mas não soma
+      atual.fim = dia;
+      anterior = dia;
+    }
+    return lista;
+  },
+  sequencia() {
+    const hoje = chaveDia(), lista = this.sequencias(), ultima = lista.at(-1);
+    const viva = ultima && (ultima.fim === hoje || ultima.fim === somarDias(hoje, -1));
+    const fechouHoje = Boolean(Estado.dados.dias[hoje]?.fechado);
+    const atual = viva ? ultima.tamanho : 0;
+    return {
+      atual, fechouHoje,
+      recorde: Math.max(0, ...lista.map(s => s.tamanho)),
+      recordeAnterior: Math.max(0, ...lista.slice(0, viva ? -1 : undefined).map(s => s.tamanho)),
+    };
+  },
+  // Roda ao abrir o site: cobre os dias perdidos se der para cobrir TODOS eles.
+  // A ordem é: descanso da semana, congelador do mês e, por último, congelador ganho.
+  aplicarCongelador() {
+    const hoje = chaveDia(), ultima = this.sequencias().at(-1);
+    if (!ultima || !ultima.tamanho) return null;
+    const perdidos = [];
+    for (let d = somarDias(ultima.fim, 1); d < hoje; d = somarDias(d, 1)) perdidos.push(d);
+    if (!perdidos.length) return null;
+    const { ativo, porMes } = Estado.dados.config.congelador, usados = {}, cobertos = [];
+    let guardados = this.congeladoresGuardados();
+    for (const d of perdidos) {
+      const mes = d.slice(0, 7);
+      usados[mes] ??= this.congeladoresUsados(mes);
+      if (this.descansoPlanejado(d)) cobertos.push([d, 'descanso', true]);
+      else if (ativo && usados[mes] < porMes) { usados[mes]++; cobertos.push([d, 'congelado', true]); }
+      else if (ativo && guardados > 0) { guardados--; cobertos.push([d, 'congelado', 'ganho']); }
+      else return { salvou: false, dias: perdidos.length, tamanho: ultima.tamanho, desde: ultima.fim };
+    }
+    for (const [d, campo, valor] of cobertos) Estado.dia(d)[campo] = valor;
+    Estado.salvar();
+    return { salvou: true, dias: perdidos.length, tamanho: ultima.tamanho, desde: ultima.fim };
+  },
+
+  /* ---------- checklist do dia (cada curso tem a sua) ---------- */
+
+  tarefas(curso, dia = chaveDia()) {
+    const registro = Estado.verLista(curso.id, dia);
+    // Um curso sem exercícios não pode cobrar "Abrir o exercício do dia".
+    return Estado.curso(curso.id).tarefas.filter(t => t.tipo !== 'exercicio' || Recomendador.tem(curso)).map(t => {
+      const meta = Math.max(1, t.meta || 1);
+      const automatica = {
+        videos: [`Assistir ${plural(meta, 'vídeo', 'vídeos')}`, () => this.videosDoDia(dia, curso.id)],
+        pomodoros: [`Completar ${plural(meta, 'Pomodoro', 'Pomodoros')}`, () => this.pomodorosDoDia(dia, curso.id)],
+        minutos: [`Estudar ${meta} minutos com foco`, () => Math.floor(this.segundosDoDia(dia, curso.id) / 60)],
+        exercicio: ['Abrir o exercício do dia', () => (registro.exercicio ? 1 : 0)],
+      }[t.tipo];
+      if (!automatica) return { ...t, texto: t.texto || 'Tarefa', auto: false, meta: 1, feito: registro.tarefas?.[t.id] ? 1 : 0, ok: Boolean(registro.tarefas?.[t.id]) };
+      const feito = automatica[1]();
+      const alvo = t.tipo === 'exercicio' ? 1 : meta;
+      return { ...t, texto: automatica[0], auto: true, meta: alvo, feito, ok: feito >= alvo };
+    });
+  },
+
+  /* ---------- estatísticas ---------- */
+
+  totais(cursoId) {
+    const porDia = this.segundosPorDia(cursoId), hoje = chaveDia(), semana = inicioDaSemana(hoje), mes = hoje.slice(0, 7), ano = hoje.slice(0, 4);
+    const t = { hoje: porDia[hoje] || 0, semana: 0, mes: 0, ano: 0, tudo: 0, diasAtivos: Object.keys(porDia).length };
+    for (const [dia, seg] of Object.entries(porDia)) {
+      if (dia >= semana && dia <= hoje) t.semana += seg;
+      if (dia.startsWith(mes)) t.mes += seg;
+      if (dia.startsWith(ano)) t.ano += seg;
+      t.tudo += seg;
+    }
+    return t;
+  },
+  // Intensidade do dia no calendário, de 0 a 4. Cada vídeo vale como 10 minutos de foco.
+  intensidade(segundos, videos) {
+    const pontos = segundos / 60 + videos * 10, meta = Math.max(1, Estado.dados.config.metaMinutos);
+    if (!pontos) return 0;
+    const r = pontos / meta;
+    return r < 0.5 ? 1 : r < 1 ? 2 : r < 1.5 ? 3 : 4;
+  },
+  tempoPorCurso() {
+    const mapa = {};
+    for (const s of Estado.dados.sessoes) mapa[s.curso || 'livre'] = (mapa[s.curso || 'livre'] || 0) + s.seg;
+    return Object.entries(mapa).sort((a, b) => b[1] - a[1]);
+  },
+  // Segundos de foco em cada módulo de um curso: [[moduloId, segundos]]
+  tempoPorModulo(cursoId) {
+    const mapa = {};
+    for (const s of this.sessoes(cursoId)) mapa[s.modulo || ''] = (mapa[s.modulo || ''] || 0) + s.seg;
+    return Object.entries(mapa).sort((a, b) => b[1] - a[1]);
+  },
+  // Os vídeos mais estudados, de um curso ou de todos: [[cursoId, videoId, segundos]]
+  rankingVideos(cursoId) {
+    const mapa = {};
+    for (const s of this.sessoes(cursoId)) { const k = `${s.curso || ''}|${s.video || ''}`; mapa[k] = (mapa[k] || 0) + s.seg; }
+    return Object.entries(mapa).sort((a, b) => b[1] - a[1]).map(([k, seg]) => [...k.split('|'), seg]);
+  },
+  tempoPorVideo(cursoId) {
+    const mapa = {};
+    for (const s of Estado.dados.sessoes) if (s.curso === cursoId) mapa[s.video || ''] = (mapa[s.video || ''] || 0) + s.seg;
+    return Object.entries(mapa).sort((a, b) => b[1] - a[1]);
+  },
+
+  /* ---------- nível e XP (somam todos os cursos) ---------- */
+
+  // Nada disto é salvo: a conta é refeita a partir do histórico, então o que você já fez conta.
+  xp() {
+    let total = Math.floor(this.totais().tudo / 60) * XP.minuto;
+    const tabela = quando => quando < Estado.dados.xpDesde ? XP_ANTIGO : XP;
+    for (const [id, ficha] of Object.entries(Estado.dados.cursos)) {
+      for (const [video, v] of Object.entries(ficha.videos)) if (v.visto) total += tabela(v.visto).video[Catalogo.cursos[id]?.porId[video]?.nivel || 'minimo'];
+      for (const quando of Object.values(ficha.temas)) if (quando) total += tabela(quando).topico;
+    }
+    return total + Object.values(Estado.dados.dias).filter(d => d.fechado).length * XP.dia + this.voltasPremiadas().length * XP.volta;
+  },
+  // Cada nível pede 100 XP a mais que o anterior: 100, 200, 300...
+  nivel(xp = this.xp()) {
+    const inicio = n => 50 * n * (n - 1), n = Math.floor((1 + Math.sqrt(1 + xp * 0.08)) / 2 + 1e-9);
+    return { n, xp, falta: inicio(n + 1) - xp, pct: (xp - inicio(n)) / (inicio(n + 1) - inicio(n)) * 100 };
+  },
+
+  /* ---------- conquistas ---------- */
+
+  // raridade: 0 comum, 1 rara, 2 épica, 3 lendária. texto: como se ganha (sem ele, usa a meta e a unidade).
+  // surpresa: não aparece em "próxima conquista", porque depende de um dia difícil ou de uma falta.
+  conquista(id, grupo, nome, icone, valor, meta, unidade, raridade = 0, { texto, surpresa = false } = {}) {
+    texto ||= `${decimal(meta, 0)}${unidade.startsWith('%') ? '' : ' '}${unidade}`;
+    return { id, grupo, nome, icone, valor, meta, unidade, raridade, texto, surpresa, ganhou: Boolean(Estado.dados.conquistas[id]), atingiu: valor >= meta };
+  },
+  // As que valem para a plataforma inteira, somando todos os cursos.
+  conquistasGerais() {
+    const seq = this.sequencia(), horas = this.totais().tudo / 3600, c = this.conquista, { sessoes, dias: porDia, plano, porque } = Estado.dados;
+    const completos = sessoes.filter(s => s.completo), dias = Object.values(porDia), voltas = this.voltas();
+    const listas = dias.filter(d => Object.values(d.listas || {}).some(l => l.checklist)).length;
+    const doDia = {};
+    for (const s of completos) doDia[s.dia] = (doDia[s.dia] || 0) + 1;
+    const cursos = Object.values(Catalogo.cursos), videos = this.datasDeVideos().length;
+    const modulos = cursos.flatMap(x => x.modulos.map(m => [x, m])).filter(([x, m]) => m.conta.length && this.percentualModulo(x, m) === 100).length;
+    const voltei = voltas.some(v => v.fora >= Estado.dados.config.apoio.retornoDias);
+    const { resumos, revisoes, longas } = this.memoria(), anotados = this.diasAnotados().length, semanas = this.semanasCumpridas(), olhadas = Object.values(Estado.dados.semanas).filter(s => s.olhada && s.olhada !== 'pulou').length;
+    // De um recurso desligado em Ajustes só aparecem as que você já ganhou.
+    const seLigado = (recurso, lista) => lista.filter(x => x.ganhou || apoio()[recurso]);
+    const unica = (id, grupo, nome, icone, valor, texto, raridade = 0, surpresa = false) => c(id, grupo, nome, icone, valor ? 1 : 0, 1, '', raridade, { texto, surpresa });
+    return [
+      ...[[1, 'Primeira Faísca', 0], [3, 'Chama Acesa', 0], [7, 'Semana de Fogo', 0], [14, 'Fogueira', 1], [21, 'Hábito em Formação', 1], [30, 'Mês Imparável', 1], [60, 'Dois meses', 2], [66, 'Hábito Automático', 2], [100, 'Centurião', 2], [365, 'Um Ano de Fogo', 3]]
+        .map(([n, nome, r]) => c(`seq-${n}`, 'Constância', nome, 'fogo', seq.recorde, n, n === 1 ? 'dia de estudo' : 'dias seguidos', r, n === 66 ? { texto: '66 dias seguidos, a média para um hábito pegar' } : {})),
+      c('listas-7', 'Constância', 'Sete checklists', 'lista', listas, 7, 'checklists completas'),
+      c('listas-30', 'Constância', 'Trinta checklists', 'lista', listas, 30, 'checklists completas', 1),
+      unica('descanso-saudavel', 'Constância', 'Dia de Descanso Saudável', 'lua', this.segurou('descanso'), 'Descansar no dia planejado e seguir com a sequência', 0, true),
+      ...seLigado('semana', [[1, 'Semana Cumprida', 0], [4, 'Quatro Semanas', 1], [12, 'Doze Semanas', 2]].map(([n, nome, r]) => c(`semana-${n}`, 'Constância', nome, 'agenda', semanas, n, n === 1 ? 'semana com a meta cumprida' : 'semanas com a meta cumprida, seguidas ou não', r))),
+
+      unica('nunca-duas-vezes', 'Volta por cima', 'Nunca Duas Vezes', 'trocar', voltas.some(v => v.fora === 1), 'Faltar um dia e voltar no seguinte', 0, true),
+      unica('volta-por-cima', 'Volta por cima', 'Volta por Cima', 'enviar', voltei, 'Voltar a estudar depois de uma pausa', 1, true),
+      unica('fenix', 'Volta por cima', 'Fênix', 'fogo', voltas.some(v => v.fora >= 7 && [1, 2].every(n => porDia[somarDias(v.dia, n)]?.fechado)), 'Voltar depois de 7 dias ou mais e estudar 3 dias seguidos', 2, true),
+      unica('dia-dificil', 'Volta por cima', 'Dia Difícil Vencido', 'sol', dias.some(d => d.dificil && d.fechado), 'Cumprir o dia mínimo em um dia difícil', 0, true),
+      unica('sobrevivente', 'Volta por cima', 'Sobrevivente', 'gelo', this.segurou('congelado'), 'Usar um congelador e continuar', 0, true),
+
+      c('pomo-1', 'Foco', 'Primeiro Foco', 'alvo', completos.length, 1, 'Pomodoro completo'),
+      c('pomo-100', 'Foco', 'Cem Pomodoros', 'alvo', completos.length, 100, 'Pomodoros completos', 1),
+      c('foco-profundo', 'Foco', 'Foco Profundo', 'alvo', Math.max(0, ...Object.values(doDia)), 4, 'Pomodoros em um dia'),
+      unica('sem-distracao', 'Foco', 'Sem Distração', 'alvo', completos.some(s => s.direto), 'Completar um Pomodoro sem pausar'),
+      c('hora-marcada', 'Foco', 'Hora Marcada', 'relogio', this.planoSeguido(), 7, 'dias seguidos no horário do seu plano', 1),
+      ...[[1, 'Primeira hora', 0], [10, 'Dez horas', 0], [50, 'Cinquenta horas', 1], [100, 'Cem horas', 1], [250, 'Duzentas e cinquenta horas', 2], [500, 'Quinhentas horas', 2], [1000, 'Mil horas', 3]]
+        .map(([n, nome, r]) => c(`horas-${n}`, 'Foco', nome, 'relogio', horas, n, n === 1 ? 'hora de foco' : 'horas de foco', r)),
+
+      ...[[10, 'Dez vídeos', 0], [50, 'Cinquenta vídeos', 1], [100, 'Cem vídeos', 1]].map(([n, nome, r]) => c(`videos-${n}`, 'Progresso', nome, 'play', videos, n, 'vídeos assistidos', r)),
+      c('modulos-3', 'Progresso', 'Colecionador de Módulos', 'mapa', modulos, 3, 'módulos completos', 2),
+
+      ...seLigado('resumo', [c('resumo-1', 'Memória', 'Com Minhas Palavras', 'ideia', resumos, 1, 'resumo de vídeo'), c('resumo-20', 'Memória', 'Caderno da Memória', 'ideia', resumos, 20, 'resumos de vídeos', 1)]),
+      ...seLigado('revisoes', [
+        c('revisao-1', 'Memória', 'Puxando da Memória', 'trocar', revisoes, 1, 'revisão feita'),
+        c('revisao-50', 'Memória', 'Memória Treinada', 'trocar', revisoes, 50, 'revisões feitas', 1),
+        c('memoria-longa', 'Memória', 'Longo Prazo', 'ideia', longas, 1, '', 1, { texto: 'Lembrar do mesmo vídeo nas 4 revisões' }),
+        c('memoria-longa-20', 'Memória', 'Memória de Elefante', 'ideia', longas, 20, 'vídeos lembrados nas 4 revisões', 2),
+      ]),
+
+      unica('planejador', 'Reflexão', 'Planejador', 'lista', plano.criadoEm, 'Montar o seu plano se-então'),
+      unica('meu-porque', 'Reflexão', 'Meu Porquê', 'ideia', porque.em, 'Escrever por que você estuda'),
+      ...seLigado('vitorias', [c('aprendi-7', 'Reflexão', 'Uma Linha por Dia', 'nota', anotados, 7, 'dias com algo anotado'), c('aprendi-30', 'Reflexão', 'Diário de Bordo', 'nota', anotados, 30, 'dias com algo anotado', 1)]),
+      ...seLigado('domingo', [c('domingo-4', 'Reflexão', 'Olhar a Semana', 'agenda', olhadas, 4, 'semanas revisadas')]),
+      ...seLigado('carta', [
+        unica('carta', 'Reflexão', 'Carta para o Futuro', 'enviar', Estado.dados.cartas.length, 'Escrever uma carta para você ler depois'),
+        unica('carta-aberta', 'Reflexão', 'Cápsula do Tempo', 'enviar', Estado.dados.cartas.some(x => x.aberta), 'Abrir uma carta que você escreveu', 1, true),
+      ]),
+    ];
+  },
+  // As de um curso. O roadmap só entra se o curso tiver um. Curso ainda vazio não tem nenhuma.
+  conquistasDoCurso(curso) {
+    if (!curso.modulos.some(m => m.conta.length)) return [];
+    const pct = this.percentual(curso), mapa = this.percentualRoadmap(curso), c = this.conquista;
+    const notas = curso.videos.filter(v => Estado.verVideo(v).nota?.trim()).length;
+    const vistos = curso.videos.filter(v => this.visto(curso, v)).length;
+    return [
+      c(`${curso.id}-video-1`, curso.nome, 'Primeiro Vídeo', 'play', vistos, 1, 'vídeo assistido'),
+      ...[[25, 0], [50, 1], [75, 1], [100, 3]].map(([n, r]) => c(`${curso.id}-pct-${n}`, curso.nome, n === 100 ? 'Curso completo' : `${n}% do curso`, 'bandeira', pct, n, '% concluído', r)),
+      ...(curso.modulos.length > 1 ? curso.modulos.filter(m => m.conta.length).map(m => c(`${curso.id}-mod-${m.id}`, curso.nome, `${m.nome}: completo`, m.icone || 'bandeira', this.percentualModulo(curso, m), 100, '% do módulo', 1)) : []),
+      ...(curso.roadmap ? [
+        c(`${curso.id}-trilha-25`, curso.nome, 'Além do curso', 'mapa', mapa, 25, '% do Roadmap', 1),
+        c(`${curso.id}-trilha-100`, curso.nome, 'Roadmap completo', 'mapa', mapa, 100, '% do Roadmap', 3),
+      ] : []),
+      c(`${curso.id}-notas-10`, curso.nome, 'Caderno cheio', 'nota', notas, 10, 'vídeos com anotação'),
+    ];
+  },
+  // Sem curso: a central completa. Com curso: as gerais mais as dele.
+  listaConquistas(curso) {
+    return [...this.conquistasGerais(), ...(curso ? [curso] : Object.values(Catalogo.cursos)).flatMap(c => this.conquistasDoCurso(c))];
+  },
+  // As mais perto de sair. No empate, a mais comum vem antes.
+  proximasConquistas(curso, quantas = 3) {
+    const falta = c => c.valor / c.meta;
+    return this.listaConquistas(curso).filter(c => !c.ganhou && !c.atingiu && !c.surpresa).sort((a, b) => falta(b) - falta(a) || a.raridade - b.raridade || a.meta - b.meta).slice(0, quantas);
+  },
+
+  /* ---------- verificação geral ---------- */
+
+  // Chame depois de qualquer mudança. Atualiza o dia e devolve o que merece comemoração.
+  verificar({ silencioso = false } = {}) {
+    const hoje = chaveDia(), eventos = [], cel = Estado.dados.celebrados;
+    this.avaliarDia(hoje);
+    const seq = this.sequencia();
+
+    if (seq.fechouHoje && cel.dia !== hoje) {
+      cel.dia = hoje;
+      eventos.push({ tipo: 'dia', ...this.mensagemDoDia(seq, this.congeladoresGuardados() > this.congeladoresGuardados(hoje)) });
+    }
+    if (seq.fechouHoje && seq.recordeAnterior > 0 && seq.atual === seq.recordeAnterior + 1 && cel.recorde !== hoje) {
+      cel.recorde = hoje;
+      eventos.push({ tipo: 'recorde', grande: true, titulo: 'Novo recorde!', texto: `Você nunca tinha chegado a ${seq.atual} dias seguidos.` });
+    }
+    this.conferirSemana(eventos);
+    this.conferirMarcos(eventos);
+    for (const curso of Object.values(Catalogo.cursos)) {
+      const tarefas = this.tarefas(curso), chave = `checklist-${curso.id}`;
+      if (tarefas.length && tarefas.every(t => t.ok)) {
+        Estado.lista(curso.id, hoje).checklist = true;
+        if (cel[chave] !== hoje) {
+          cel[chave] = hoje;
+          eventos.push({ tipo: 'checklist', grande: true, titulo: 'Checklist completa', texto: `Tudo que você planejou para hoje em ${curso.nome} está feito.` });
+        }
+      } else if (Estado.verLista(curso.id, hoje).checklist) delete Estado.lista(curso.id, hoje).checklist;
+    }
+
+    for (const c of this.listaConquistas()) {
+      if (!c.atingiu || c.ganhou) continue;
+      Estado.dados.conquistas[c.id] = Date.now();
+      if (c.id.endsWith('-pct-100')) eventos.push({ tipo: 'curso', grande: true, icone: 'trofeu', titulo: `${c.grupo}: curso completo!`, texto: 'Você passou por tudo. Que jornada.' });
+      else if (c.id.includes('-mod-')) eventos.push({ tipo: 'modulo', grande: true, icone: c.icone, titulo: c.nome, texto: `Mais um módulo de ${c.grupo} concluído.` });
+      else eventos.push({ tipo: 'conquista', grande: true, icone: c.icone, titulo: c.nome, texto: `${c.texto}.`, raridade: c.raridade });
+    }
+    const { n } = this.nivel();
+    if (n > (cel.nivel || 1)) {
+      cel.nivel = n;
+      eventos.push({ tipo: 'nivel', grande: true, icone: 'faisca', titulo: `Nível ${n}`, texto: 'Todo o seu estudo, em qualquer curso, soma aqui.' });
+    }
+    Estado.salvar();
+    return silencioso ? [] : eventos;
+  },
+};

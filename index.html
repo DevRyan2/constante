@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-tema="escuro">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Constante</title>
+  <meta name="description" content="Estude todo dia, sem perder o ritmo.">
+  <meta name="theme-color" content="#0C0F16">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icones/icone-192.png">
+
+  <!-- Letras. Sem internet, o site usa as do próprio sistema. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400..700&family=JetBrains+Mono:wght@500;600&display=swap">
+
+  <link rel="stylesheet" href="css/base.css?v=23">
+  <link rel="stylesheet" href="css/telas.css?v=23">
+  <link rel="stylesheet" href="css/constancia.css?v=23">
+  <link rel="stylesheet" href="css/memoria.css?v=23">
+  <link rel="stylesheet" href="css/efeitos.css?v=23">
+</head>
+<body>
+  <div id="fundo" aria-hidden="true"></div>
+  <div id="app"><noscript>Este site precisa de JavaScript para funcionar.</noscript></div>
+  <dialog id="janela"></dialog>
+  <dialog id="paleta" aria-label="Ir para"></dialog>
+  <div id="avisos" popover="manual" aria-live="polite"></div>
+  <div id="balao" role="tooltip" hidden></div>
+
+  <!-- A ordem importa: cada arquivo usa coisas dos que vêm antes.
+       O ?v=23 obriga o navegador a buscar a versão nova depois de uma atualização grande. -->
+  <script src="js/util.js?v=23"></script>
+
+  <!-- CURSOS. A lista fica em cursos/lista.js, que carrega os arquivos de cada um. -->
+  <script src="js/catalogo.js?v=23"></script>
+  <script src="cursos/lista.js?v=23"></script>
+
+  <!-- LÓGICA E TELAS -->
+  <script src="js/migracao.js?v=23"></script>
+  <script src="js/estado.js?v=23"></script>
+  <script src="js/progresso.js?v=23"></script>
+  <script src="js/constancia.js?v=23"></script>
+  <script src="js/memoria.js?v=23"></script>
+  <script src="js/recomendador.js?v=23"></script>
+  <script src="js/pomodoro.js?v=23"></script>
+  <script src="js/interface.js?v=23"></script>
+  <script src="js/telas-estudo.js?v=23"></script>
+  <script src="js/telas-mapa.js?v=23"></script>
+  <script src="js/telas-dados.js?v=23"></script>
+  <script src="js/telas-constancia.js?v=23"></script>
+  <script src="js/telas-memoria.js?v=23"></script>
+  <script src="js/telas-plataforma.js?v=23"></script>
+  <script src="js/efeitos.js?v=23"></script>
+  <script src="js/paleta.js?v=23"></script>
+  <script src="js/app.js?v=23"></script>
+</body>
+</html>

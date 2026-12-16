@@ -1,0 +1,662 @@
+/* =====================================================================
+   APP: liga tudo. Endereços (rotas), cliques, atalhos e início do site.
+   ===================================================================== */
+
+/* ---------- qual tela mostrar ---------- */
+
+// Telas de um curso e telas da plataforma. Estatísticas, conquistas e ajustes servem para os dois.
+const TELAS = { hoje: telaHoje, aulas: telaAulas, roadmap: telaRoadmap, exercicios: telaExercicios, estatisticas: telaEstatisticas, conquistas: telaConquistas, ajustes: telaAjustes, pesos: telaPesos };
+const TELAS_GERAIS = { inicio: telaInicio, diario: telaDiario, estatisticas: telaEstatisticas, conquistas: telaConquistas, ajustes: telaAjustes };
+
+// #/ é a tela inicial, #/estatisticas é da plataforma e #/ia/aulas é de um curso.
+function rota() {
+  let [, primeiro, aba] = location.hash.split('/');
+  if (primeiro === Migracao.DE) primeiro = Migracao.PARA;   // endereços antigos: #/python/...
+  if (aba === 'trilha') aba = 'roadmap';
+  const curso = Catalogo.cursos[primeiro] || null;
+  if (!curso) return { curso, aba: TELAS_GERAIS[primeiro] ? primeiro : 'inicio' };
+  const existe = TELAS[aba] && (['ajustes', 'pesos'].includes(aba) || abasDo(curso).some(([id]) => id === aba));
+  return { curso, aba: existe ? aba : abasDo(curso)[0][0] };   // sem aba, abre a tela principal do curso
+}
+
+function aplicarTema(curso) {
+  const tema = Estado.dados.config.tema === 'claro' ? 'claro' : 'escuro', raiz = document.documentElement;
+  raiz.dataset.tema = tema;
+  raiz.removeAttribute('style');
+  if (curso) {
+    // 'acentoTexto' no curso.js vira a variável '--acento-texto' no CSS.
+    for (const [nome, cor] of Object.entries(curso.cores[tema])) raiz.style.setProperty('--' + nome.replace(/[A-Z]/g, l => '-' + l.toLowerCase()), cor);
+  }
+  $('meta[name=theme-color]').content = getComputedStyle(raiz).getPropertyValue('--fundo').trim();
+}
+
+let rotaAnterior = '';
+function desenhar() {
+  if (Estado.bloqueado || !listaDeCursos().length) return;   // a tela de erro já está aparecendo
+  const { curso, aba } = rota(), app = $('#app'), nova = `${curso?.id}/${aba}`, trocou = nova !== rotaAnterior;
+  if (trocou) UI.recorte = null;   // cada página abre com o filtro de curso dela
+  if (curso?.modulos.length && Estado.dados.ultimoCurso !== curso.id) { Estado.dados.ultimoCurso = curso.id; Estado.salvar(); }
+  linguagemDoCodigo = (curso || ultimoCurso()).linguagem || 'python';
+  // Guarda onde estava o foco e a rolagem, para a tela não "pular" ao se redesenhar.
+  const foco = document.activeElement, d = foco?.dataset || {};
+  const seletor = foco?.id && app.contains(foco) ? `#${foco.id}` : d.acao ? `[data-acao="${d.acao}"]${d.id ? `[data-id="${CSS.escape(d.id)}"]` : ''}` : d.config ? `[data-config="${d.config}"]` : d.mudou ? `[data-mudou="${d.mudou}"]${d.id ? `[data-id="${CSS.escape(d.id)}"]` : ''}` : '';
+  const cursor = foco?.selectionStart, rolagem = scrollY, calendarioX = $('.calendario-rolagem')?.scrollLeft;
+
+  aplicarTema(curso);
+  app.innerHTML = moldura(curso, aba, curso ? TELAS[aba](curso) : TELAS_GERAIS[aba](null));
+  atualizarTitulo();
+
+  const cal = $('.calendario-rolagem');
+  if (cal) cal.scrollLeft = trocou || calendarioX === undefined ? cal.scrollWidth : calendarioX;
+  if (trocou) {
+    rotaAnterior = nova;
+    $('.tela', app).classList.add('entrando');
+    scrollTo(0, 0);
+  } else {
+    scrollTo(0, rolagem);
+    if (seletor) {
+      const alvo = $$(seletor, app).find(el => el.offsetParent);   // o mesmo botão pode existir no painel, escondido
+      alvo?.focus({ preventScroll: true });
+      if (cursor != null && ['search', 'text', 'textarea'].includes(alvo?.type)) alvo.setSelectionRange(cursor, cursor);
+    }
+  }
+  Efeitos.depoisDeDesenhar(trocou);
+  // "Continuar de onde parei" leva direto à linha da próxima aula.
+  const linha = UI.focar && $(`[data-video="${CSS.escape(UI.focar)}"], [data-item="${CSS.escape(UI.focar)}"], #${CSS.escape(UI.focar)}`, app);
+  UI.focar = null;
+  if (linha) { linha.scrollIntoView({ block: linha.id === 'modulo-aberto' ? 'start' : 'center' }); if (linha.dataset.video || linha.dataset.item) linha.classList.add('aqui'); }
+}
+
+function atualizarTitulo() {
+  const p = Pomodoro.p, { curso } = rota();
+  document.title = p.status === 'rodando' ? `${relogio(Pomodoro.restante())} ${NOMES_FASE[p.fase]}` : curso ? `${curso.nome} | Constante` : 'Constante';
+}
+
+// Depois de qualquer mudança no progresso: refaz as contas, desenha e comemora.
+function mudou() {
+  const eventos = Progresso.verificar();
+  sugerirAssunto();
+  desenhar();
+  if (eventos.length) Interface.comemorar(eventos);
+}
+
+// Aponta o Pomodoro para o próximo passo da rota, se você não escolheu outra coisa.
+function sugerirAssunto() {
+  const p = Pomodoro.p;
+  if (!Catalogo.cursos[p.curso]) Object.assign(p, { curso: ultimoCurso().id, modulo: null, video: null });
+  const curso = Catalogo.cursos[p.curso], video = curso.porId[p.video], item = Progresso.itensRoadmap(curso).find(i => i.id === p.video);
+  const acabou = video ? Progresso.visto(curso, video) : item ? Boolean(Progresso.itemFeitoEm(curso, item)) : true;
+  if (p.status === 'parado' && p.video !== '' && acabou) Object.assign(p, assuntoDe(Progresso.proximo(curso)));
+}
+// { modulo, video } do jeito que o Pomodoro guarda. Sem próximo passo, é estudo livre.
+const assuntoDe = prox => ({ modulo: prox?.modulo.id || null, video: prox ? (prox.video || prox.item)?.id ?? '' : '' });
+
+/* ---------- ações dos botões (data-acao) ---------- */
+
+const cursoAtual = () => rota().curso || ultimoCurso();
+
+// Muda de endereço. Se já estiver nele, só desenha de novo.
+function irPara(endereco) {
+  if (location.hash === endereco) desenhar(); else location.hash = endereco;
+}
+
+const Acoes = {
+  ir(id) { location.hash = endereco(rota().curso || (TELAS_GERAIS[id] ? null : cursoAtual()), id); },
+  paleta() { Paleta.abrir(); },
+  recorte(id) { UI.recorte = id; desenhar(); },
+  // Vai direto ao próximo passo do último curso: uma aula ou um item do mapa.
+  continuar() {
+    const curso = ultimoCurso(), prox = Progresso.proximo(curso);
+    if (!prox) return irPara(`#/${curso.id}`);
+    if (prox.item) return this.abrirItem(prox.item.id, null, curso);
+    this.abrirSecao(prox.video.id, null, curso);
+  },
+  abrirSecao(id, _, curso = cursoAtual()) {
+    const v = curso.porId[id];
+    Object.assign(UI, { filtro: 'todos', busca: '', focar: id });
+    UI.abertos.set(`sec-${curso.id}-${v.modulo}-${v.secao}`, true);
+    irPara(`#/${curso.id}/aulas`);
+  },
+  tema() { Estado.dados.config.tema = Estado.dados.config.tema === 'escuro' ? 'claro' : 'escuro'; Estado.salvar(); desenhar(); },
+  fecharJanela() { Interface.fechar(); },
+
+  // pomodoro
+  pomoAlternar() { Pomodoro.alternar(); },
+  pomoComecar() {
+    // No meio de uma pausa, sai dela primeiro: pausa nunca pode virar tempo de foco.
+    if (Pomodoro.p.status !== 'parado' && Pomodoro.p.fase !== 'foco') Pomodoro.pular();
+    Pomodoro.escolherFase('foco');
+    Pomodoro.iniciar();
+    if (!['hoje', 'inicio'].includes(rota().aba)) this.ir('hoje');
+  },
+  pomoPular() { Pomodoro.pular(); mudou(); },
+  pomoEncerrar() { Pomodoro.encerrar(); mudou(); Interface.aviso('Encerrado. O tempo de foco de 1 minuto ou mais foi salvo.'); },
+  pomoFase(id) { Pomodoro.escolherFase(id); },
+  testarSom() { Som.tocar(); },
+
+  // Botão grande do próximo passo: o link abre o material, e aqui o foco começa.
+  comecar() {
+    const curso = cursoAtual(), prox = Progresso.proximo(curso), { modulo, video } = assuntoDe(prox);
+    // Espera o clique terminar, para o link abrir antes de a tela ser refeita.
+    setTimeout(() => {
+      if (Pomodoro.p.status === 'parado') Pomodoro.escolherAssunto(curso.id, modulo, video);
+      if (Pomodoro.p.status !== 'rodando') this.pomoComecar();
+    }, 0);
+  },
+  // Sessões curtas: a de 5 minutos, a do dia mínimo e a da volta.
+  soCinco() { this.sessaoLeve(apoio().cincoMinutos); },
+  sessaoLeve(minutos) {
+    Interface.fechar();
+    if (Pomodoro.p.status !== 'parado') return Pomodoro.p.status === 'pausado' ? Pomodoro.iniciar() : Interface.aviso('O Pomodoro já está rodando.');
+    Pomodoro.escolherFase('foco');
+    Pomodoro.iniciar({ minutos: Number(minutos) });
+    if (!['hoje', 'inicio'].includes(rota().aba)) this.ir('hoje');
+  },
+  // Dia difícil
+  diaDificil() { Interface.janela(janelaDificil(), { classe: 'estreita' }); },
+  dificilFoco(minutos) { Estado.dia().dificil = true; mudou(); if (!Progresso.sequencia().fechouHoje) this.sessaoLeve(minutos); else Interface.fechar(); },
+  dificilDepois() { Estado.dia().dificil = true; Interface.fechar(); mudou(); scrollTo({ top: 0 }); },
+  dificilRevisao() { Estado.dia().dificil = true; mudou(); abrirRevisao(); },
+  diaNormal() { delete Estado.dia().dificil; mudou(); },
+  descansarHoje() {
+    if (Progresso.descansoUsado()) return;
+    Estado.dia().descanso = true; Interface.fechar(); mudou(); scrollTo({ top: 0 });
+  },
+  desfazerDescanso() { delete Estado.dia().descanso; mudou(); },
+
+  // Plano se-então
+  adiar(id) { Estado.dados.avisos[id] = somarDias(chaveDia(), 3); Estado.salvar(); desenhar(); },
+  editarPlano() {
+    Interface.janela(janelaPlano(), { classe: 'larga' });
+    $('#plano-form').onsubmit = e => { e.preventDefault(); salvarPlano(new FormData(e.target)); };
+  },
+  agenda() { Interface.janela(janelaAgenda(), { classe: 'larga' }); },
+  baixarAgenda() {
+    baixarTexto(arquivoAgenda({ pularDescanso: Boolean($('#pular-descanso')?.checked) }), 'constante-plano.ics', 'text/calendar;charset=utf-8');
+    Interface.aviso('Arquivo constante-plano.ics baixado. Agora é só importar.', 'certo');
+  },
+
+  // memória e diário
+  revisar() { abrirRevisao(); },
+  maisPaginas() { UI.paginas += 20; desenhar(); },
+  olharSemana() {
+    const inicio = Progresso.semanaParaOlhar();
+    if (!inicio) return;
+    Interface.janela(janelaSemana(inicio));
+    $('#semana-form').onsubmit = e => { e.preventDefault(); fecharSemana(inicio, new FormData(e.target)); };
+  },
+  pularSemana() { const inicio = Progresso.semanaParaOlhar(); Interface.fechar(); if (inicio) fecharSemana(inicio); },
+  escreverCarta() {
+    const d = Interface.janela(janelaCarta(), { classe: 'larga' }), form = $('#carta-form', d);
+    form.texto.oninput = () => { UI.rascunhoCarta = form.texto.value; };   // fechou sem querer? O texto volta
+    form.onsubmit = e => {
+      e.preventDefault();
+      const texto = form.texto.value.trim(), hoje = chaveDia();
+      if (!texto) return;
+      Estado.dados.cartas.push({ id: `carta-${Date.now()}`, texto, criada: hoje, abrir: somarDias(hoje, Number(form.prazo.value)), aberta: null });
+      UI.rascunhoCarta = '';
+      Interface.fechar();
+      mudou();
+      Interface.aviso(`Carta guardada. Ela abre em ${dataCurta(Estado.dados.cartas.at(-1).abrir)}.`, 'certo');
+    };
+  },
+  lerCarta(id) {
+    const c = Estado.dados.cartas.find(x => x.id === id);
+    if (!c || (!c.aberta && c.abrir > chaveDia())) return;
+    const primeira = !c.aberta;
+    if (primeira) { c.aberta = chaveDia(); Estado.salvar(); }
+    Interface.janela(`<h2>Sua carta de ${dataCurta(c.criada)}</h2><div class="carta-texto">${esc(c.texto)}</div><div class="acoes fim"><button class="botao principal" data-acao="fecharJanela">Fechar</button></div>`, { classe: 'larga', aoFechar: primeira ? mudou : undefined });
+  },
+  async apagarCarta(id) {
+    if (!await Interface.confirmar('Apagar a carta?', 'Ela será apagada sem ser lida.', 'Apagar')) return;
+    Estado.dados.cartas = Estado.dados.cartas.filter(c => c.id !== id); Estado.salvar(); desenhar();
+  },
+
+  // vídeos e temas
+  async video(id, el) {
+    const curso = cursoAtual(), v = curso.porId[id], d = Estado.video(v), origem = el?.getBoundingClientRect();
+    if (!d.visto && !await confirmarVideo(curso, v)) return;
+    if (d.visto) delete d.visto; else d.visto = Date.now();
+    Interface.fechar();
+    mudou();
+    if (!d.visto) return;
+    const ganho = `+${decimal(Progresso.vale(curso, v), 2)}%`;
+    Interface.aviso(`${ganho} em ${curso.nome}`, 'certo', { tempo: 2500 });
+    Efeitos.aula(origem, ganho);
+    pedirResumo(curso, v);
+  },
+  // Atalho M. Como é uma tecla só, o aviso traz o botão de desfazer.
+  async marcarProxima() {
+    const curso = cursoAtual(), prox = Progresso.proximoVideo(curso);
+    if (!prox) return Interface.aviso(curso.videos.length ? 'Você já assistiu a todos os vídeos deste curso.' : `${curso.nome} ainda está aguardando seus vídeos.`);
+    if (!await confirmarVideo(curso, prox)) return;
+    const d = Estado.video(prox);
+    d.visto = Date.now();
+    mudou();
+    Efeitos.aula(null, `+${decimal(Progresso.vale(curso, prox), 2)}%`);
+    Interface.aviso(`Marcada: ${prox.titulo}`, 'certo', { tempo: 8000, acoes: [{ texto: 'Desfazer', fazer: () => { delete Estado.video(prox).visto; mudou(); } }] });
+    pedirResumo(curso, prox);
+  },
+  abrirVideo(id) { const curso = cursoAtual(); Interface.janela(janelaVideo(curso, curso.porId[id]), { classe: 'larga', aoFechar: desenhar }); },
+  estudarVideo(id) {
+    Interface.fechar();
+    const curso = cursoAtual();
+    Pomodoro.escolherAssunto(curso.id, curso.modulos[curso.porId[id].modulo].id, id);
+    this.pomoComecar();
+  },
+  // Marca ou desmarca um item inteiro do mapa, com todos os tópicos dentro dele.
+  itemRoadmap(id, el) {
+    const curso = cursoAtual(), marcas = Estado.curso(curso.id).temas, item = Progresso.itensRoadmap(curso).find(i => i.id === id);
+    const feito = item.partes.every(p => marcas[p.id]), origem = el?.getBoundingClientRect(), antes = Progresso.percentual(curso);
+    for (const p of item.partes) { if (feito) delete marcas[p.id]; else marcas[p.id] ??= Date.now(); }
+    mudou();
+    const ganho = Progresso.percentual(curso) - antes;
+    if (!feito) Efeitos.aula(origem, ganho >= 0.005 ? `+${decimal(ganho, 2)}%` : 'Estudado');
+  },
+  topicoRoadmap(id) { const m = Estado.curso(cursoAtual().id).temas; if (m[id]) delete m[id]; else m[id] = Date.now(); mudou(); },
+  // No mapa: trocar o módulo que aparece embaixo, ou chegar nele vindo de outra tela.
+  escolherModulo(id) { UI.modulo[cursoAtual().id] = id; desenhar(); },
+  abrirModulo(id, _, curso = cursoAtual()) {
+    Object.assign(UI, { vistaRoadmap: 'mapa', focar: 'modulo-aberto' });
+    UI.modulo[curso.id] = id;
+    irPara(`#/${curso.id}/${curso.roadmap ? 'roadmap' : 'aulas'}`);
+  },
+  abrirItem(id, _, curso = cursoAtual()) {
+    const item = Progresso.itensRoadmap(curso).find(i => i.id === id);
+    Object.assign(UI, { vistaRoadmap: 'mapa', focar: id });
+    UI.modulo[curso.id] = item.modulo;
+    UI.abertos.set(item.opcional ? `extras-${curso.id}` : `fase-${curso.id}-${item.modulo}-${item.etapa.fase}`, true);
+    irPara(`#/${curso.id}/roadmap`);
+  },
+  abrirProjeto(id) {
+    const curso = cursoAtual(), d = Catalogo.desafios[curso.id].find(x => x.id === id);
+    Interface.janela(`<h2>${esc(d.titulo)}</h2>${etiquetasExercicio(curso, d)}<div class="pratica">${corpoExercicio(curso, d, 'projeto')}</div>`, { classe: 'larga' });
+  },
+  entendiEscala() { Estado.dados.avisos.escalaLida = Date.now(); Estado.salvar(); desenhar(); },
+  vistaRoadmap(id) { UI.vistaRoadmap = id; desenhar(); },
+  situacao(id) { UI.situacao = id; desenhar(); },
+  filtro(id) { UI.filtro = id; desenhar(); },
+
+  // checklist
+  tarefa(id) { const lista = Estado.lista(cursoAtual().id); lista.tarefas ??= {}; lista.tarefas[id] = !lista.tarefas[id]; mudou(); },
+  apagarTarefa(id) { const c = Estado.curso(cursoAtual().id); c.tarefas = c.tarefas.filter(t => t.id !== id); Estado.salvar(); desenhar(); },
+
+  // exercícios
+  lerExercicio() { this.ir('exercicios'); },
+  outroExercicio() { Recomendador.doDia(cursoAtual(), { trocar: true }); desenhar(); },
+  outroDesafio() { Recomendador.daSemana(cursoAtual(), { trocar: true }); desenhar(); },
+  opinar(id) { Recomendador.opinar(cursoAtual(), id); desenhar(); Interface.aviso({ facil: 'Anotado. Os próximos vêm um pouco mais difíceis.', certo: 'Ótimo. O nível continua assim.', dificil: 'Anotado. Os próximos vêm um pouco mais leves.' }[id]); },
+  nivelInicial(id) { Estado.curso(cursoAtual().id).nivel = id; Estado.salvar(); desenhar(); Interface.aviso('Anotado. Vale a partir do próximo exercício.', 'certo'); },
+  topico(id) { UI.topico = UI.topico === id ? '' : id; desenhar(); },
+  abrirExercicio(chave) {
+    const curso = cursoAtual(), ex = Recomendador.obter(curso, chave);
+    Interface.janela(`<h2>${esc(ex.titulo)}</h2>${etiquetasExercicio(curso, ex)}<div class="pratica">${corpoExercicio(curso, ex, 'banco')}</div>`, { classe: 'larga' });
+  },
+  async copiar(_, el) {
+    const texto = $('pre', el.parentElement).textContent;
+    try { await navigator.clipboard.writeText(texto); Interface.aviso('Código copiado.', 'certo', { tempo: 2000 }); }
+    catch { Interface.aviso('O navegador não deixou copiar. Selecione o texto e use Ctrl + C.', 'alerta'); }
+  },
+
+  // estatísticas
+  periodo(id) { UI.periodo = id; desenhar(); },
+  maisHistorico() { UI.historico += 30; desenhar(); },
+
+  // ajustes e backup
+  exportar() { Estado.exportar(); desenhar(); Interface.aviso('Backup exportado para a pasta de downloads.', 'certo'); },
+  adiarBackup() { Estado.dados.adiarBackup = chaveDia(); Estado.salvar(); desenhar(); },
+  importar() {
+    const campo = document.createElement('input');
+    campo.type = 'file'; campo.accept = '.json,application/json';
+    campo.onchange = async () => {
+      if (!campo.files[0]) return;
+      const texto = await campo.files[0].text();
+      if (await Interface.confirmar('Importar este backup?', 'O progresso atual de todos os cursos neste navegador será substituído pelo do arquivo.', 'Importar')) trocarDados(() => Estado.importar(texto));
+    };
+    campo.click();
+  },
+  async restaurar(chave) {
+    const copia = Estado.copias().find(c => c.chave === chave);
+    if (await Interface.confirmar(`Voltar para a cópia de ${dataCurta(copia.dia)}?`, 'Tudo que você fez depois dela será perdido, em todos os cursos.', 'Restaurar')) trocarDados(() => Estado.restaurarCopia(chave));
+  },
+  zerarDificuldade() { Estado.curso(cursoAtual().id).ajuste = 0; Estado.salvar(); desenhar(); },
+  // Faz os módulos somarem 100 e as partes de cada módulo somarem o peso dele.
+  ajustarPesos() {
+    const curso = cursoAtual(), ficha = Estado.curso(curso.id), modulos = curso.modulos.filter(m => m.conta.length);
+    const total = modulos.reduce((t, m) => t + Progresso.pesoModulo(curso, m), 0);
+    if (!total || modulos.some(m => !Progresso.soma(curso, m.conta))) return Interface.aviso('Dê peso a pelo menos um módulo, e a pelo menos uma parte de cada módulo.', 'alerta');
+    for (const m of modulos) {
+      const novo = Progresso.pesoModulo(curso, m) / total * 100, soma = Progresso.soma(curso, m.conta);
+      const partes = m.conta.map(x => [x.id, Progresso.peso(curso, x) / soma * novo]);
+      ficha.pesosModulos[m.id] = novo;
+      for (const [id, peso] of partes) ficha.pesos[id] = peso;
+    }
+    mudou();
+  },
+  async restaurarPesos() {
+    if (!await Interface.confirmar('Voltar aos pesos padrão?', 'Os pesos que você editou serão apagados. O resto do progresso não muda.', 'Voltar ao padrão')) return;
+    Object.assign(Estado.curso(cursoAtual().id), { pesos: {}, pesosModulos: {} }); mudou();
+  },
+
+  atalhos() {
+    Interface.janela(`<h2>Atalhos de teclado</h2><dl class="atalhos">${[['Ctrl K', 'Ir para qualquer curso, página ou aula'], ['P', 'Iniciar ou pausar o Pomodoro'], ['S', 'Pular a fase'], ['M', 'Marcar a próxima aula como assistida'], ['1 a 6', 'Trocar de página'], ['N', 'Outro exercício'], ['T', 'Tema claro ou escuro'], ['H', 'Tela inicial'], ['?', 'Esta lista']].map(([k, v]) => `<div><dt><kbd>${k}</kbd></dt><dd>${v}</dd></div>`).join('')}</dl>`, { classe: 'estreita' });
+  },
+};
+
+// Marcou antes da metade da duração? Só pergunta. Confirmando, o vídeo vale normalmente.
+function confirmarVideo(curso, v) {
+  if (!Progresso.marcouCedo(curso, v)) return true;
+  return new Promise(resolver => {
+    let resposta = false;
+    const d = Interface.janela(`<h2>Você assistiu mesmo?</h2><p class="suave">Velocidade maior ou fora do site conta.</p><p>${esc(v.titulo)}</p>
+      <div class="acoes fim"><button class="botao" data-acao="fecharJanela">Ainda não</button><button class="botao principal" id="assisti">${icone('certo')}Sim, assisti</button></div>
+      <label class="miudo nao-perguntar"><input type="checkbox" id="sem-pergunta"> Não perguntar mais hoje</label>`, { classe: 'estreita', aoFechar: () => { resolver(resposta); desenhar(); } });
+    $('#assisti', d).onclick = () => {
+      resposta = true;
+      if ($('#sem-pergunta', d).checked) Estado.dados.celebrados.semPergunta = chaveDia();
+      Interface.fechar();
+    };
+  });
+}
+
+// Guarda que você já olhou (ou pulou) a semana, para o convite não voltar.
+function fecharSemana(inicio, form) {
+  const { semanas } = Estado.dados, texto = String(form?.get('texto') || '').trim(), nova = Number(form?.get('meta'));
+  const atual = semanas[inicio] ??= {};
+  if (!form) atual.olhada = 'pulou';
+  else { atual.olhada = chaveDia(); if (texto) atual.texto = texto; }
+  if (nova) {
+    // No domingo a meta nova é para a próxima semana: esta termina com a que tinha.
+    if (inicio === inicioDaSemana(chaveDia())) atual.meta ??= Progresso.metaDaSemana(inicio);
+    apoio().semanaDias = limitar(Math.round(nova), 1, 7);
+  }
+  Interface.fechar();
+  mudou();
+}
+
+async function salvarPlano(form) {
+  const texto = nome => String(form.get(nome) || '').trim().replace(/[.\s]+$/, ''), p = Estado.dados.plano;
+  Object.assign(p, { gatilho: texto('gatilho').replace(/^se\s+/i, ''), hora: texto('hora'), minutos: limitar(Math.round(Number(form.get('minutos'))) || 25, 5, 180), local: texto('local'), obstaculo: texto('obstaculo').replace(/^se eu\s+/i, ''), saida: texto('saida'), lembrar: Boolean(form.get('lembrar')), criadoEm: p.criadoEm || Date.now() });
+  if (form.has('descanso')) mudarDescanso(String(form.get('descanso')));
+  Interface.fechar();
+  mudou();
+  if (p.lembrar) await liberarLembrete();
+  else Interface.aviso('Plano salvo.', 'certo');
+}
+// O lembrete aparece dentro do site de qualquer jeito. A notificação do sistema depende da permissão.
+async function liberarLembrete() {
+  const ok = Aviso.permitido() || await Aviso.pedir();
+  Interface.aviso(ok ? 'Lembrete ligado. Ele aparece no horário, enquanto o site estiver aberto.' : 'O lembrete vai aparecer só dentro do site: o navegador não liberou as notificações. O arquivo de agenda funciona sempre.', ok ? 'certo' : '', { tempo: 9000 });
+}
+function mudarDescanso(dia) {
+  if (dia !== Estado.dados.config.descanso.dia) Estado.dados.config.descanso = { dia, desde: chaveDia() };
+}
+
+function trocarDados(fazer) {
+  try { fazer(); } catch (erro) { return Interface.aviso(erro.message, 'alerta', { tempo: 8000 }); }
+  Progresso.verificar({ silencioso: true });
+  sugerirAssunto();
+  desenhar();
+  Interface.aviso('Progresso restaurado.', 'certo');
+}
+
+/* ---------- campos que mudam (data-mudou e data-digitou) ---------- */
+
+const Mudancas = {
+  descanso(valor) { mudarDescanso(valor); mudou(); },
+  lembrar(_, __, el) { Estado.dados.plano.lembrar = el.checked; Estado.salvar(); if (el.checked) liberarLembrete(); },
+  // Trocar de curso ou de módulo já sugere o próximo passo dele. Vídeo vazio quer dizer estudo livre.
+  pomoCurso(id) { const { modulo, video } = assuntoDe(Progresso.proximo(Catalogo.cursos[id])); Pomodoro.escolherAssunto(id, modulo, video); },
+  pomoModulo(id) {
+    const curso = Catalogo.cursos[Pomodoro.p.curso], m = Progresso.modulo(curso, id);
+    const prox = m?.videos.length ? m.videos.find(v => !Progresso.visto(curso, v)) : m?.itens.find(i => !i.opcional && !Progresso.itemFeitoEm(curso, i));
+    Pomodoro.escolherAssunto(curso.id, id || null, prox?.id ?? '');
+  },
+  pomoVideo(id) { Pomodoro.escolherAssunto(Pomodoro.p.curso, Pomodoro.p.modulo, id); },
+  pesoModulo(valor, id) { this.peso(valor, id, 'pesosModulos'); },
+  peso(valor, id, onde = 'pesos') {
+    const n = Number(valor);
+    if (valor === '' || !Number.isFinite(n) || n < 0 || n > 100) { Interface.aviso('O peso precisa ser um número de 0 a 100.', 'alerta'); return desenhar(); }
+    Estado.curso(cursoAtual().id)[onde][id] = n;
+    $('#janela').open ? Estado.salvar() : mudou();
+  },
+  duracao(valor, id) { Estado.video(cursoAtual().porId[id]).duracao = valor.trim(); Estado.salvar(); },
+  link(valor, id) {
+    const limpo = valor.trim();
+    if (limpo && !/^https?:\/\//.test(limpo)) return Interface.aviso('O link precisa começar com https://', 'alerta');
+    Estado.video(cursoAtual().porId[id]).link = limpo; Estado.salvar();
+  },
+  canal(valor) { Estado.curso(cursoAtual().id).canal = valor.trim(); Estado.salvar(); },
+  textoTarefa(valor, id) { Estado.curso(cursoAtual().id).tarefas.find(t => t.id === id).texto = valor.trim() || 'Tarefa'; Estado.salvar(); },
+  metaTarefa(valor, id) { Estado.curso(cursoAtual().id).tarefas.find(t => t.id === id).meta = limitar(Math.round(Number(valor)) || 1, 1, 720); Estado.salvar(); desenhar(); },
+  novaTarefa(tipo) {
+    if (!tipo) return;
+    Estado.curso(cursoAtual().id).tarefas.push({ id: `tarefa-${Date.now()}`, tipo, meta: tipo === 'minutos' ? 25 : 1, ...(tipo === 'manual' ? { texto: 'Nova tarefa' } : {}) });
+    Estado.salvar(); desenhar();
+  },
+};
+const Digitacao = {
+  // Salva logo. As conquistas esperam você parar de escrever.
+  depois(tempo, conferir = true) {
+    Estado.salvar();
+    clearTimeout(this.espera);
+    this.espera = setTimeout(() => {
+      const eventos = conferir ? Progresso.verificar() : [];
+      if (eventos.length) Interface.comemorar(eventos);
+    }, tempo);
+  },
+  aprendi(valor, dia) {
+    if (valor.trim()) Estado.dia(dia).aprendi = valor; else delete Estado.dia(dia).aprendi;
+    this.depois(1500);
+  },
+  resumo(valor, id) { Progresso.guardarResumo(cursoAtual().porId[id], valor); this.depois(1500, false); },
+  porque(valor) {
+    Estado.dados.porque.texto = valor;
+    clearTimeout(this.espera);
+    // A conquista só aparece quando você para de escrever.
+    this.espera = setTimeout(() => {
+      const { porque } = Estado.dados, pronto = valor.trim().length >= 10;
+      if (pronto) porque.em ||= Date.now();
+      const eventos = Progresso.verificar();
+      if (eventos.length) Interface.comemorar(eventos);
+    }, 1200);
+  },
+  busca(valor) { UI.busca = valor; desenhar(); },
+  nota(valor, id) { Estado.video(cursoAtual().porId[id]).nota = valor; clearTimeout(this.espera); this.espera = setTimeout(() => Estado.salvar(), 300); },
+};
+
+// Campos com data-config="pomodoro.foco" gravam direto em Estado.dados.config
+async function mudarConfig(campo) {
+  const partes = campo.dataset.config.split('.'), ultimo = partes.pop();
+  const alvo = partes.reduce((o, k) => o[k], Estado.dados.config);
+  let valor = campo.type === 'checkbox' ? campo.checked : campo.value;
+  if (campo.type === 'number' || campo.type === 'range') {
+    valor = campo.value === '' ? alvo[ultimo] : limitar(Math.round(Number(campo.value)), Number(campo.min), Number(campo.max));
+  }
+  if (campo.dataset.config === 'pomodoro.notificar' && valor && !(await Aviso.pedir())) {
+    valor = false;
+    Interface.aviso(Aviso.disponivel() ? 'O navegador não liberou as notificações.' : 'Notificações precisam do site em https ou localhost. Veja o LEIA-ME.', 'alerta', { tempo: 8000 });
+  }
+  alvo[ultimo] = valor;
+  Estado.salvar();
+  Efeitos.atualizar();
+  mudou();
+}
+
+/* ---------- eventos da página ---------- */
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-acao]');
+  if (e.target === $('#janela')) return Interface.fechar();   // clique fora da janela
+  if (!el || el.disabled) return;
+  Acoes[el.dataset.acao]?.(el.dataset.id, el);
+});
+// Guarda quando o vídeo foi aberto pela primeira vez. O botão do meio do mouse também abre.
+for (const tipo of ['click', 'auxclick']) document.addEventListener(tipo, e => {
+  const link = e.target.closest('[data-abriu]'), v = link && e.button !== 2 && cursoAtual().porId[link.dataset.abriu];
+  if (v && !Estado.verVideo(v).abriu) { Estado.video(v).abriu = Date.now(); Estado.salvar(); }
+}, true);
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.config) mudarConfig(el);
+  else if (el.dataset.mudou) Mudancas[el.dataset.mudou]?.(el.value, el.dataset.id, el);
+});
+document.addEventListener('input', e => { if (e.target.dataset.digitou) Digitacao[e.target.dataset.digitou](e.target.value, e.target.dataset.id); });
+// Miniatura que não carregou (sem internet, por exemplo): esconde o ícone de imagem quebrada.
+document.addEventListener('error', e => { if (e.target.matches?.('.mini img')) e.target.classList.add('falhou'); }, true);
+document.addEventListener('toggle', e => { if (e.target.dataset?.chave) UI.abertos.set(e.target.dataset.chave, e.target.open); }, true);
+
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+    e.preventDefault();   // senão o navegador abre a busca dele
+    if (!e.repeat && !$('#janela').open) Paleta.abrir();
+    return;
+  }
+  if (e.key === 'Enter' && e.target.id === 'aprendi') return e.target.blur();
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || $('#janela').open || $('#paleta').open) return;
+  if (e.target.closest('input, textarea, select')) return;
+  const tecla = e.key.toLowerCase(), curso = rota().curso, abas = curso ? abasDo(curso) : PAGINAS;
+  if (tecla === 'p') Acoes.pomoAlternar();
+  else if (tecla === 'm') Acoes.marcarProxima();
+  else if (tecla === 's' && Pomodoro.p.status !== 'parado') Acoes.pomoPular();
+  else if (tecla === 'n' && rota().aba === 'exercicios') Acoes.outroExercicio();
+  else if (tecla === 't') Acoes.tema();
+  else if (tecla === 'h') location.hash = '#/';
+  else if (tecla === '?') Acoes.atalhos();
+  else if (/^[1-9]$/.test(tecla) && abas[tecla - 1]) location.hash = endereco(curso, abas[tecla - 1][0]);
+});
+
+addEventListener('hashchange', () => { abrirExercicioConta(); Efeitos.trocarPagina(desenhar); });
+// Outra aba mudou o progresso: recarrega daqui para as duas ficarem iguais.
+addEventListener('storage', e => { if (e.key === CHAVE && e.newValue) { Estado.carregar(); if (!$('#janela').open) desenhar(); } });
+// Garante que a última anotação digitada seja salva ao sair.
+addEventListener('pagehide', () => { if (Digitacao.espera) { clearTimeout(Digitacao.espera); Estado.salvar(); } });
+
+// Entrar na tela de exercícios conta como "abrir o exercício do dia".
+function abrirExercicioConta() {
+  const { curso, aba } = rota();
+  if (!curso || aba !== 'exercicios' || Estado.verLista(curso.id).exercicio || !Recomendador.doDia(curso)) return;
+  Estado.lista(curso.id).exercicio = true;
+  const eventos = Progresso.verificar();
+  if (eventos.length) Interface.comemorar(eventos);
+}
+
+/* ---------- pomodoro -> tela ---------- */
+
+Pomodoro.aoMudar = () => { sugerirAssunto(); desenhar(); };
+Pomodoro.aoTick = () => {
+  const texto = relogio(Pomodoro.restante());
+  $$('.pomo-tempo').forEach(el => { if (el.textContent !== texto) el.textContent = texto; });
+  // Só o anel visível: em cada largura de tela, um dos dois Pomodoros fica escondido.
+  $$('.anel-pomo').filter(el => el.offsetParent).forEach(el => { const arco = $('.anel-valor', el); arco.style.strokeDashoffset = arco.dataset.volta * (1 - Pomodoro.restante() / Pomodoro.total()); });
+  atualizarTitulo();
+};
+Pomodoro.aoTerminar = ({ fase, proxima, atrasado, fim, segundos, id, curta }) => {
+  mudou();
+  if (atrasado) {
+    if (fase !== 'foco') return;
+    return Interface.aviso(`Seu foco terminou às ${hora(fim)} enquanto o site estava fechado. Salvei ${duracao(segundos)}.`, 'certo', { tempo: 0, acoes: [{ texto: 'Não estudei, descartar', fazer: () => { Pomodoro.descartar(id); mudou(); } }, { texto: 'Certo' }] });
+  }
+  Som.tocar();
+  if (curta) return perguntarSeContinua(curta);
+  const texto = fase === 'foco' ? `${duracao(segundos)} de foco salvos. Agora: ${NOMES_FASE[proxima].toLowerCase()}.` : 'A pausa acabou. Hora de voltar ao foco.';
+  Aviso.mostrar(fase === 'foco' ? 'Foco concluído' : 'Fim da pausa', texto);
+  Interface.aviso(texto, 'certo', { tempo: 10000 });
+};
+
+// Acabou uma sessão curta: continuar é um convite, e parar também está certo.
+function perguntarSeContinua(curta) {
+  const mais = Math.max(5, Pomodoro.config.foco - curta), titulo = `${curta} minutos feitos`, texto = 'Começar era a parte mais difícil. Quer continuar?';
+  // Com a extensão, as duas partes juntas valem um Pomodoro completo.
+  const continuar = () => { if (Pomodoro.p.status === 'parado') { Pomodoro.escolherFase('foco'); Pomodoro.iniciar({ minutos: mais, completa: true }); } };
+  Aviso.mostrar(titulo, texto);
+  if ($('.festa') || $('#janela').open) return Interface.aviso(`${titulo}. ${texto}`, 'certo', { tempo: 0, acoes: [{ texto: `Mais ${mais} minutos`, fazer: continuar }, { texto: 'Parar por aqui' }] });
+  const d = Interface.janela(`<h2>${titulo}</h2><p class="suave">${texto} Se parar agora, o tempo já está salvo.</p><div class="acoes fim"><button class="botao" data-acao="fecharJanela">Parar por aqui</button><button class="botao principal" id="continuar-foco">${icone('iniciar')}Mais ${mais} minutos</button></div>`, { classe: 'estreita' });
+  $('#continuar-foco', d).onclick = () => { Interface.fechar(); continuar(); };
+}
+
+/* ---------- início ---------- */
+
+// Cobre os dias sem estudo com descanso e congeladores. Quem conta isso é o aviso do topo, em telas-constancia.js.
+function virouODia() {
+  Progresso.aplicarCongelador();
+  Progresso.verificar({ silencioso: true });
+}
+
+// A migração não passou na conferência: nada foi gravado, e os dados antigos continuam no lugar.
+function telaBloqueada() {
+  const antigo = localStorage.getItem(CHAVE) || localStorage.getItem(CHAVE_ANTIGA);
+  $('#app').innerHTML = `<main class="tela parada"><section class="cartao"><h1>Seu progresso está guardado, mas não consegui converter</h1>
+    <p>Para não arriscar, o site não gravou nada. Os dados da versão anterior continuam intactos neste navegador.</p><p class="suave">Motivo: ${esc(Estado.bloqueado)}</p>
+    <div class="acoes"><button class="botao principal" id="baixar-antigo">Baixar meus dados</button><button class="botao" id="comecar-novo">Começar do zero</button></div></section></main>`;
+  $('#baixar-antigo').onclick = () => baixarTexto(antigo, `constante-versao-anterior-${chaveDia()}.json`);
+  $('#comecar-novo').onclick = async () => {
+    if (!Estado.copias().some(c => c.antiga)) return Interface.aviso('Baixe seus dados primeiro: ainda não existe uma cópia deles neste navegador.', 'alerta');
+    if (!await Interface.confirmar('Começar do zero?', 'Os dados antigos continuam guardados neste navegador, mas o site vai abrir vazio.', 'Começar do zero')) return;
+    Estado.bloqueado = '';
+    Estado.salvar();
+    location.reload();
+  };
+}
+
+function iniciarSite() {
+  if (!listaDeCursos().length) {
+    $('#app').innerHTML = `<main class="tela parada"><section class="cartao"><h1>Nenhum curso foi carregado</h1><p>Confira a lista em cursos/lista.js. Seu progresso não foi mexido.</p>${Catalogo.problemas.map(p => `<p class="suave">${esc(p)}</p>`).join('')}</section></main>`;
+    return;
+  }
+  ligarCursos();
+  Estado.carregar();
+  if (Estado.bloqueado) return telaBloqueada();
+  Estado.copiaDoDia();
+  Efeitos.ligar();
+
+  // Recupera um Pomodoro que terminou com o site fechado. A mensagem espera a tela existir.
+  const { aoMudar, aoTerminar } = Pomodoro;
+  let recuperado = null;
+  Pomodoro.aoMudar = () => {};
+  Pomodoro.aoTerminar = resultado => { recuperado = resultado; };
+  Pomodoro.tick();
+  Object.assign(Pomodoro, { aoMudar, aoTerminar });
+
+  const ganhas = { ...Estado.dados.conquistas };
+  virouODia();
+  sugerirAssunto();
+  Estado.salvar();
+  abrirExercicioConta();
+  desenhar();
+  Interface.ligarDicas();
+  if (recuperado) Pomodoro.aoTerminar(recuperado);
+  Efeitos.perguntar();
+  Catalogo.problemas.forEach(p => Interface.aviso(p, 'alerta', { tempo: 0, acoes: [{ texto: 'Entendi' }] }));
+  if (Estado.migrou) {
+    const m = Estado.migrou, partes = [[m['vídeos assistidos'], 'vídeo assistido', 'vídeos assistidos'], [m['anotações'], 'anotação', 'anotações'], [m['sessões de foco'], 'sessão de foco', 'sessões de foco'], [m.conquistas, 'conquista', 'conquistas']].filter(([n]) => n).map(([n, um, varios]) => plural(n, um, varios));
+    Interface.aviso(`Site atualizado. ${partes.length ? `Veio tudo: ${partes.join(', ')}. ` : ''}Há uma cópia do original em Ajustes.`, 'certo', { tempo: 0, acoes: [{ texto: 'Entendi' }] });
+  }
+  // Conquistas que o seu histórico já merecia aparecem juntas, em um resumo só.
+  const novas = Progresso.listaConquistas().filter(c => c.ganhou && !ganhas[c.id]);
+  if (novas.length) Interface.comemorar([{ tipo: 'conquista', grande: true, icone: 'trofeu', raridade: Math.max(...novas.map(c => c.raridade)), titulo: novas.length === 1 ? novas[0].nome : `${novas.length} conquistas que você já merecia`, texto: novas.length === 1 ? `${novas[0].texto}.` : `${novas.slice(0, 4).map(c => c.nome).join(', ')}${novas.length > 4 ? ` e mais ${novas.length - 4}` : ''}.` }]);
+  // Entrou por outra tela depois de uma falta? Mostra o caminho para a recepção.
+  if (!['hoje', 'inicio'].includes(rota().aba) && avisoVolta()) Interface.aviso('Que bom ver você. Tem um recado na página inicial.', '', { tempo: 9000, acoes: [{ texto: 'Ver', fazer: () => { location.hash = '#/'; } }] });
+  Pomodoro.ligarRelogio();
+  conferirLembrete();
+
+  // De minuto em minuto: confere o lembrete e percebe a virada do dia.
+  let diaAberto = chaveDia();
+  setInterval(() => {
+    conferirLembrete();
+    if (chaveDia() !== diaAberto) { diaAberto = chaveDia(); Estado.copiaDoDia(); virouODia(); desenhar(); }
+    else if (['hoje', 'inicio'].includes(rota().aba) && !$('#janela').open && !$('#paleta').open && !document.activeElement?.matches('select, input')) desenhar();
+  }, 60000);
+
+  // Pede ao navegador para não apagar os dados quando faltar espaço.
+  navigator.storage?.persist?.();
+
+  // Service worker: permite instalar o site e abrir sem internet (só em https ou localhost).
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(reg => {
+      const arquivos = [location.pathname, ...performance.getEntriesByType('resource').map(r => r.name)];
+      reg.active.postMessage({ guardar: arquivos });
+    }).catch(erro => console.warn('Service worker não registrado:', erro));
+  }
+}
+iniciarSite();

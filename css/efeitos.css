@@ -1,0 +1,72 @@
+/* =====================================================================
+   EFEITOS: só valem com a classe "efeitos" no <html>
+   Quem liga é js/efeitos.js: tela grande, com mouse, e sem o pedido de
+   "menos movimento" do sistema. Tudo aqui anima só transform e opacity.
+   ===================================================================== */
+
+/* ---------- fundo: manchas de cor que passeiam e partículas que sobem ---------- */
+.efeitos #fundo { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; contain: strict; }
+.efeitos #fundo b { display: block; position: absolute; width: 62vmax; height: 62vmax; border-radius: 50%; opacity: .5; will-change: transform; }
+.efeitos #fundo b:nth-child(1) { left: -12vmax; top: -26vmax; background: radial-gradient(circle, color-mix(in oklab, var(--acento) 26%, transparent), transparent 66%); animation: passear1 38s ease-in-out infinite alternate; }
+.efeitos #fundo b:nth-child(2) { right: -18vmax; top: 4vmax; background: radial-gradient(circle, color-mix(in oklab, var(--apoio) 34%, transparent), transparent 66%); animation: passear2 46s ease-in-out infinite alternate; }
+.efeitos #fundo b:nth-child(3) { left: 24vmax; bottom: -42vmax; background: radial-gradient(circle, color-mix(in oklab, var(--acento) 18%, transparent), transparent 66%); animation: passear1 54s ease-in-out infinite alternate-reverse; }
+.efeitos[data-tema='claro'] #fundo b { opacity: .34; }
+@keyframes passear1 { to { transform: translate(16vmax, 10vmax) scale(1.18); } }
+@keyframes passear2 { to { transform: translate(-18vmax, 12vmax) scale(.88); } }
+.efeitos #fundo i { display: block; position: absolute; width: 5px; height: 5px; border-radius: 50%; background: var(--acento); opacity: 0; animation: flutuar var(--t) linear var(--a) infinite; }
+@keyframes flutuar { from { opacity: 0; transform: translate(0, 0) scale(var(--e)); } 15% { opacity: .5; } 75% { opacity: .35; } to { opacity: 0; transform: translate(var(--x), -46vh) scale(var(--e)); } }
+
+/* ---------- cartões de curso ---------- */
+.efeitos .curso-cartao { transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
+.efeitos .curso-cartao.tocado { transition-duration: .12s; will-change: transform; }
+.efeitos .curso-cartao::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; box-shadow: inset 0 0 0 2px var(--c1); transition: opacity .3s; }
+.efeitos .curso-cartao.tocado::after { opacity: .75; }
+.efeitos .curso-cartao > .brilho { display: block; position: absolute; left: -260px; top: -260px; width: 520px; height: 520px; border-radius: 50%; pointer-events: none; opacity: 0; background: radial-gradient(circle, color-mix(in oklab, var(--c1) 42%, transparent), transparent 62%); transition: opacity .3s; }
+.efeitos .curso-cartao.tocado > .brilho { opacity: .6; }
+.efeitos .curso-cartao > .curso-fundo { transition: transform .6s cubic-bezier(.2, .8, .2, 1); }
+.efeitos .curso-cartao.tocado > .curso-fundo { transform: translate(-14px, 10px) rotate(-5deg) scale(1.05); }
+
+/* ---------- barras: reflexo que passa ---------- */
+.efeitos .barra.viva span::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .6) 50%, transparent 70%); transform: translateX(-100%); animation: refletir 3.4s ease-in-out infinite; }
+@keyframes refletir { 45%, to { transform: translateX(100%); } }
+
+/* ---------- mapa: luz que corre pelas linhas e módulo atual pulsando ---------- */
+.efeitos .linha-mapa i { display: block; width: 100%; height: 100%; background: linear-gradient(90deg, transparent, var(--acento-texto), transparent); animation: correr 2.6s linear infinite; }
+.efeitos .linha-mapa.esquerda i { animation-direction: reverse; }
+.efeitos .linha-mapa.baixo i { background: linear-gradient(transparent, var(--acento-texto), transparent); animation-name: descer; }
+.efeitos .linha-mapa.cheia i { background: linear-gradient(90deg, transparent, rgb(255 255 255 / .75), transparent); }
+@keyframes correr { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes descer { from { transform: translateY(-100%); } to { transform: translateY(100%); } }
+.efeitos .pulso { display: block; position: absolute; inset: 0; border-radius: 22px; border: 3px solid var(--acento); pointer-events: none; animation: pulsar 2.2s ease-out infinite; }
+@keyframes pulsar { from { opacity: .8; transform: scale(1); } to { opacity: 0; transform: scale(1.07, 1.12); } }
+
+/* ---------- foguinho: fagulhas e clarão, mais fortes em sequências maiores ---------- */
+.efeitos .brasas { display: block; position: absolute; inset: 0; pointer-events: none; }
+.brasas + .chama { position: relative; }
+.efeitos .brasas::before { content: ''; position: absolute; inset: -8%; border-radius: 50%; background: radial-gradient(circle at 50% 62%, rgb(255 122 26 / .55), transparent 64%); animation: clarear 2.4s ease-in-out infinite alternate; }
+.efeitos .brasas.forca-1::before { opacity: .35; } .efeitos .brasas.forca-2::before { opacity: .5; }
+.efeitos .brasas.forca-4::before { inset: -16%; } .efeitos .brasas.forca-5::before { inset: -24%; }
+@keyframes clarear { from { transform: scale(.9); } to { transform: scale(1.08); } }
+.efeitos .brasas i { position: absolute; bottom: 34%; width: 5px; height: 5px; border-radius: 50%; background: #FFB347; opacity: 0; animation: subir var(--t) ease-out var(--a) infinite; }
+.efeitos .brasas i:nth-child(3n) { background: #FF6A2B; }
+@keyframes subir { from { opacity: 0; transform: translate(0, 0) scale(var(--e)); } 18% { opacity: 1; } to { opacity: 0; transform: translate(var(--x), -92px) scale(.2); } }
+.efeitos .forca-3 + .chama .chama-fora, .efeitos .forca-4 + .chama .chama-fora, .efeitos .forca-5 + .chama .chama-fora { animation-duration: 1.5s; }
+.efeitos .forca-3 + .chama .chama-dentro, .efeitos .forca-4 + .chama .chama-dentro, .efeitos .forca-5 + .chama .chama-dentro { animation-duration: 1s; }
+
+/* ---------- comemoração ---------- */
+.efeitos .raios { display: block; position: absolute; left: 50%; top: 50%; width: 130vmax; height: 130vmax; margin: -65vmax 0 0 -65vmax; background: repeating-conic-gradient(color-mix(in oklab, var(--acento) 20%, transparent) 0 8deg, transparent 8deg 24deg); -webkit-mask: radial-gradient(circle, #000, transparent 62%); mask: radial-gradient(circle, #000, transparent 62%); animation: girar 26s linear infinite; }
+.festa-cartao { position: relative; }
+.festa-chama { position: relative; display: block; padding: 10px 30px; }
+.efeitos .festa-curso .selo, .efeitos .festa-modulo .selo { animation: vibrar 1.3s ease-in-out infinite alternate; }
+@keyframes girar { to { transform: rotate(1turn); } }
+@keyframes vibrar { from { transform: scale(1) rotate(-4deg); } to { transform: scale(1.1) rotate(4deg); } }
+
+/* ---------- entrada e troca de página ---------- */
+.efeitos .entrando > * { animation: none; }   /* aqui quem anima é js/efeitos.js, bloco a bloco */
+.efeitos .aqui { animation: piscar .7s ease-in-out 3 alternate; }
+@keyframes piscar { to { opacity: .55; } }
+::view-transition-old(root) { animation: sair-pagina .18s ease-in both; }
+::view-transition-new(root) { animation: entrar-pagina .32s cubic-bezier(.2, .8, .2, 1) both; }
+::view-transition-group(*) { animation-duration: .42s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+@keyframes sair-pagina { to { opacity: 0; } }
+@keyframes entrar-pagina { from { opacity: 0; } }

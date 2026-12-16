@@ -1,0 +1,85 @@
+/* =====================================================================
+   PALETA DE COMANDOS (Ctrl + K)
+   Uma busca para ir a qualquer curso, página ou aula, e para fazer ações.
+   ===================================================================== */
+
+const Paleta = {
+  achados: [],
+  escolhido: 0,
+
+  // Tudo que dá para escolher: { grupo, nome, icone, extra, fazer }
+  itens() {
+    const ir = para => () => { location.hash = para; };
+    const rodando = Pomodoro.p.status === 'rodando', curso = cursoAtual(), prox = Progresso.proximoVideo(curso), seguinte = Progresso.proximo(curso);
+    const acoes = [
+      seguinte && { nome: 'Continuar de onde parei', icone: 'iniciar', extra: seguinte.video?.titulo || seguinte.item?.nome, fazer: () => Acoes.continuar() },
+      { nome: rodando ? 'Pausar o Pomodoro' : 'Iniciar o Pomodoro', icone: rodando ? 'pausar' : 'relogio', extra: 'P', fazer: () => Acoes.pomoAlternar() },
+      prox && { nome: 'Marcar a próxima aula como assistida', icone: 'certo', extra: 'M', fazer: () => Acoes.marcarProxima() },
+      { nome: 'Trocar tema claro ou escuro', icone: Estado.dados.config.tema === 'escuro' ? 'sol' : 'lua', extra: 'T', fazer: () => Acoes.tema() },
+      { nome: 'Exportar backup', icone: 'baixar', fazer: () => Acoes.exportar() },
+      { nome: 'Ver atalhos de teclado', icone: 'teclado', extra: '?', fazer: () => Acoes.atalhos() },
+    ].filter(Boolean).map(x => ({ grupo: 'Ações', ...x }));
+    const paginas = PAGINAS.map(([id, nome, ic]) => ({ grupo: 'Plataforma', nome, icone: ic, fazer: ir(endereco(null, id)) }));
+    const cursos = listaDeCursos().flatMap(c => [...abasDo(c), ['pesos', 'Pesos', 'ajustes'], ['ajustes', 'Ajustes do curso', 'ajustes']]
+      .map(([aba, nome, ic], i) => ({ grupo: c.nome, nome: i ? nome : `${c.nome}: ${nome}`, icone: i ? ic : c.icone, fazer: ir(`#/${c.id}/${aba}`) })));
+    const modulos = listaDeCursos().filter(c => c.roadmap).flatMap(c => c.modulos.map(m => ({ grupo: `Módulos de ${c.nome}`, nome: m.nome, icone: m.icone, extra: `${porcento(Progresso.percentualModulo(c, m))}`, fazer: () => Acoes.abrirModulo(m.id, null, c) })));
+    return [...acoes, ...paginas, ...cursos, ...modulos];
+  },
+  // As aulas só entram quando você digita: são muitas.
+  aulas() {
+    return listaDeCursos().flatMap(c => c.videos.map(v => ({
+      grupo: `Aulas de ${c.nome}`, nome: v.titulo, icone: Progresso.visto(c, v) ? 'certo' : 'play', extra: Progresso.duracaoVideo(c, v),
+      fazer: () => { if (rota().curso !== c) location.hash = `#/${c.id}/aulas`; Acoes.abrirVideo(v.id); },
+    }))).concat(listaDeCursos().flatMap(c => Progresso.itensRoadmap(c).map(i => ({
+      grupo: `Tópicos de ${c.nome}`, nome: i.nome, icone: Progresso.itemFeitoEm(c, i) ? 'certo' : 'mapa', extra: `Fase ${i.etapa.fase}`,
+      fazer: () => Acoes.abrirItem(i.id, null, c),
+    }))));
+  },
+
+  abrir() {
+    const d = $('#paleta');
+    if (d.open) return d.close();
+    d.innerHTML = `<div class="paleta-busca">${icone('lupa')}<input type="text" id="paleta-texto" role="combobox" aria-expanded="true" aria-controls="paleta-lista" aria-label="Ir para" autocomplete="off" spellcheck="false" placeholder="Ir para um curso, página ou aula"><kbd>Esc</kbd></div><div id="paleta-lista" role="listbox" aria-label="Resultados"></div>`;
+    d.showModal();
+    const campo = $('#paleta-texto');
+    campo.oninput = () => this.filtrar(campo.value);
+    campo.onkeydown = e => {
+      const passo = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (passo) { e.preventDefault(); this.marcar((this.escolhido + passo + this.achados.length) % Math.max(1, this.achados.length)); }
+      else if (e.key === 'Enter') { e.preventDefault(); this.usar(this.escolhido); }
+    };
+    d.onclick = e => {
+      if (e.target === d) return d.close();
+      const item = e.target.closest('[role=option]');
+      if (item) this.usar(Number(item.dataset.n));
+    };
+    this.filtrar('');
+  },
+
+  // Ignora acentos e aceita as palavras em qualquer ordem: "dicionario aula" acha "Aula #19 - Dicionários".
+  filtrar(texto) {
+    const simples = t => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(), palavras = simples(texto).split(/\s+/).filter(Boolean);
+    const passa = x => { const alvo = simples(`${x.nome} ${x.grupo}`); return palavras.every(p => alvo.includes(p)); };
+    this.achados = palavras.length ? [...this.itens().filter(passa), ...this.aulas().filter(passa)].slice(0, 30) : this.itens();
+    let grupo = '';
+    $('#paleta-lista').innerHTML = this.achados.map((x, i) => {
+      const titulo = x.grupo === grupo ? '' : `<h3>${esc(x.grupo)}</h3>`;
+      grupo = x.grupo;
+      return `${titulo}<div role="option" id="op-${i}" data-n="${i}">${icone(x.icone)}<span>${esc(x.nome)}</span>${x.extra ? `<small>${esc(x.extra)}</small>` : ''}</div>`;
+    }).join('') || '<p class="suave">Nada com esse nome. Tente uma palavra do título da aula.</p>';
+    this.marcar(0);
+  },
+  marcar(n) {
+    this.escolhido = n;
+    $$('#paleta-lista [role=option]').forEach((el, i) => el.setAttribute('aria-selected', i === n));
+    const atual = $(`#op-${n}`);
+    $('#paleta-texto').setAttribute('aria-activedescendant', atual ? atual.id : '');
+    atual?.scrollIntoView({ block: 'nearest' });
+  },
+  usar(n) {
+    const item = this.achados[n];
+    if (!item) return;
+    $('#paleta').close();
+    item.fazer();
+  },
+};
