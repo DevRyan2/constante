@@ -27,10 +27,11 @@ const fichaCurso = () => ({ videos: {}, pesos: {}, pesosModulos: {}, temas: {}, 
 
 function estadoInicial() {
   return {
-    versao: 5,
+    versao: 6,
     criadoEm: Date.now(),
     xpDesde: Date.now(),   // a partir daqui vale a tabela nova de XP (veja XP em progresso.js)
     regrasDesde: '',       // dia em que os dados viraram versão 5. Vazio para quem começou nela
+    playerDesde: '',       // dia em que os dados viraram versão 6 (player dentro do site). Vazio para quem começou nela
     config: {
       tema: 'escuro',
       efeitos: 'auto',   // 'auto' segue o sistema, 'ligados' ou 'desligados'
@@ -43,10 +44,14 @@ function estadoInicial() {
         resumo: true, revisoes: true, revisoesPorDia: 5, vitorias: true, mensagens: true, marcos: true, semana: true, semanaDias: 4, domingo: true, carta: true,
         passoDepois: true, xpRevisao: true },   // passoDepois: o "Próximo passo" da tela inicial só aparece depois do primeiro vídeo
       descanso: { dia: '', desde: '' },   // dia da semana (0 = domingo) e desde quando vale. Vazio = sem descanso
-      pomodoro: { foco: 25, curta: 5, longa: 15, ciclos: 4, autoPausa: false, autoFoco: false, som: 'sino', volume: 60, notificar: false },
+      // escurecer -> no fim do foco, a pausa começa sozinha e aparece no meio da tela (js/pausa.js)
+      pomodoro: { foco: 25, curta: 5, longa: 15, ciclos: 4, autoPausa: false, autoFoco: false, som: 'sino', volume: 60, notificar: false, escurecer: true },
       lembrarBackupDias: 7,
+      // Vídeos dentro do site (js/player.js). Cada coisa pode ser desligada em Ajustes.
+      player: { dentro: true, concluir: true, perguntarPomodoro: true, cinema: false },
     },
-    // por curso: vídeos, pesos, temas e tarefas. Em cada vídeo: visto, nota, resumo { texto, em } e rev { passo, proxima, feitas }
+    // por curso: vídeos, pesos, temas e tarefas. Em cada vídeo: visto, nota, resumo { texto, em }, rev { passo, proxima, feitas }
+    // e player { pos, dur, vistos: [[início, fim]], conc } (o que você viu de verdade no player do site)
     cursos: {},
     sessoes: [],        // cada bloco de foco: { id, dia, seg, curso, modulo, video, completo }
     dias: {},           // por dia: { fechado, congelado (true ou 'ganho'), descanso, dificil, plano, aprendi, listas: { ia: { tarefas, exercicio, checklist } } }
@@ -205,6 +210,11 @@ const Estado = {
     for (const v of Object.values(limpo.cursos).flatMap(f => Object.values(f.videos))) {
       if (v.resumo && !ehTexto(v.resumo.texto)) delete v.resumo;
       if (v.rev && !(Array.isArray(v.rev.feitas) && Number.isInteger(v.rev.passo) && ehTexto(v.rev.proxima))) delete v.rev;
+      if (v.player) {
+        const p = v.player, numero = n => Number.isFinite(n) && n >= 0;
+        if (!p || typeof p !== 'object' || !numero(p.pos) || !numero(p.dur) || !Array.isArray(p.vistos)) delete v.player;
+        else p.vistos = p.vistos.filter(t => Array.isArray(t) && numero(t[0]) && numero(t[1]) && t[1] >= t[0]);
+      }
     }
     if (!/^[0-6]$/.test(limpo.config.descanso.dia)) limpo.config.descanso = { dia: '', desde: '' };
     for (const ficha of Object.values(limpo.cursos)) ficha.tarefas = ficha.tarefas.filter(t => t && typeof t.id === 'string' && typeof t.tipo === 'string');

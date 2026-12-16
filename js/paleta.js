@@ -20,7 +20,7 @@ const Paleta = {
       { nome: 'Ver atalhos de teclado', icone: 'teclado', extra: '?', fazer: () => Acoes.atalhos() },
     ].filter(Boolean).map(x => ({ grupo: 'Ações', ...x }));
     const paginas = PAGINAS.map(([id, nome, ic]) => ({ grupo: 'Plataforma', nome, icone: ic, fazer: ir(endereco(null, id)) }));
-    const cursos = listaDeCursos().flatMap(c => [...abasDo(c), ['pesos', 'Pesos', 'ajustes'], ['ajustes', 'Ajustes do curso', 'ajustes']]
+    const cursos = listaDeCursos().flatMap(c => [...abasDo(c), ['ajustes', 'Ajustes do curso', 'ajustes']]
       .map(([aba, nome, ic], i) => ({ grupo: c.nome, nome: i ? nome : `${c.nome}: ${nome}`, icone: i ? ic : c.icone, fazer: ir(`#/${c.id}/${aba}`) })));
     const modulos = listaDeCursos().filter(c => c.roadmap).flatMap(c => c.modulos.map(m => ({ grupo: `Módulos de ${c.nome}`, nome: m.nome, icone: m.icone, extra: `${porcento(Progresso.percentualModulo(c, m))}`, fazer: () => Acoes.abrirModulo(m.id, null, c) })));
     return [...acoes, ...paginas, ...cursos, ...modulos];
@@ -29,7 +29,8 @@ const Paleta = {
   aulas() {
     return listaDeCursos().flatMap(c => c.videos.map(v => ({
       grupo: `Aulas de ${c.nome}`, nome: v.titulo, icone: Progresso.visto(c, v) ? 'certo' : 'play', extra: Progresso.duracaoTexto(c, v),
-      fazer: () => { if (rota().curso !== c) location.hash = `#/${c.id}/aulas`; Acoes.abrirVideo(v.id); },
+      // Abre o vídeo, como o nome da aula nas listas. Sem vídeo, abre a janela da aula.
+      fazer: () => { const link = linkAssistir(c, v); if (link?.startsWith('#')) location.hash = link; else if (link) open(link, '_blank', 'noopener'); else { if (rota().curso !== c) location.hash = `#/${c.id}/aulas`; Acoes.abrirVideo(v.id); } },
     }))).concat(listaDeCursos().flatMap(c => Progresso.itensRoadmap(c).map(i => ({
       grupo: `Tópicos de ${c.nome}`, nome: i.nome, icone: Progresso.itemFeitoEm(c, i) ? 'certo' : 'mapa', extra: `Fase ${i.etapa.fase}`,
       fazer: () => Acoes.abrirItem(i.id, null, c),

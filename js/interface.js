@@ -53,6 +53,7 @@ const ICONES = {
   ia: '<rect x="6" y="6" width="12" height="12" rx="3"/><path d="M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3"/><path d="m12 9 .9 2.1 2.1.9-2.1.9L12 15l-.9-2.1L9 12l2.1-.9z" fill="currentColor" stroke-width="1"/>',
   javascript: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M11 10.5v4.7a1.6 1.6 0 0 1-3.1.5"/><path d="M17 11.9c-.2-.9-.8-1.4-1.7-1.4s-1.700.5-1.7 1.4c0 2 3.5 1.2 3.5 3.3 0 1-.8 1.6-1.8 1.6s-1.700-.5-1.9-1.4"/>',
   lupa: '<circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 4 4"/>',
+  lapis: '<path d="M4.5 19.5h4l10-10-4-4-10 10z"/><path d="m13 7 4 4"/>',
   python: '<path d="M8.5 12H6a2.5 2.5 0 0 1-2.5-2.500v-1A2.5 2.5 0 0 1 6 6h2.500V5.500A2.5 2.5 0 0 1 11 3h2a2.5 2.5 0 0 1 2.5 2.500V9a3 3 0 0 1-3 3h-4z"/><path d="M15.5 12H18a2.5 2.5 0 0 1 2.5 2.500v1A2.5 2.5 0 0 1 18 18h-2.500v.5A2.5 2.5 0 0 1 13 21h-2a2.5 2.5 0 0 1-2.5-2.500V15a3 3 0 0 1 3-3h4z"/><path d="M11.5 6h.01M12.5 18h.01" stroke-width="2.2"/>',
 };
 const icone = (nome, classe = '') => `<svg class="icone ${classe}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[nome] || ICONES.alvo}</svg>`;

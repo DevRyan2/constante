@@ -5,18 +5,20 @@
 /* ---------- qual tela mostrar ---------- */
 
 // Telas de um curso e telas da plataforma. Estatísticas, conquistas e ajustes servem para os dois.
-const TELAS = { hoje: telaHoje, aulas: telaAulas, roadmap: telaRoadmap, exercicios: telaExercicios, estatisticas: telaEstatisticas, conquistas: telaConquistas, ajustes: telaAjustes, pesos: telaPesos };
+const TELAS = { hoje: telaHoje, aulas: telaAulas, roadmap: telaRoadmap, exercicios: telaExercicios, estatisticas: telaEstatisticas, conquistas: telaConquistas, ajustes: telaAjustes, pesos: telaPesos, assistir: telaAssistir };
 const TELAS_GERAIS = { inicio: telaInicio, diario: telaDiario, estatisticas: telaEstatisticas, conquistas: telaConquistas, ajustes: telaAjustes };
 
 // #/ é a tela inicial, #/estatisticas é da plataforma e #/ia/aulas é de um curso.
+// #/git/assistir/a05 é a página do vídeo a05 (id é o terceiro pedaço).
 function rota() {
-  let [, primeiro, aba] = location.hash.split('/');
+  let [, primeiro, aba, id] = location.hash.split('/');
   if (primeiro === Migracao.DE) primeiro = Migracao.PARA;   // endereços antigos: #/python/...
   if (aba === 'trilha') aba = 'roadmap';
-  const curso = Catalogo.cursos[primeiro] || null;
+  // Curso "em breve" (sem vídeos ainda) não abre: volta para a tela inicial.
+  const curso = listaDeCursos().find(c => c.id === primeiro) || null;
   if (!curso) return { curso, aba: TELAS_GERAIS[primeiro] ? primeiro : 'inicio' };
-  const existe = TELAS[aba] && (['ajustes', 'pesos'].includes(aba) || abasDo(curso).some(([id]) => id === aba));
-  return { curso, aba: existe ? aba : abasDo(curso)[0][0] };   // sem aba, abre a tela principal do curso
+  const existe = TELAS[aba] && (['ajustes', 'pesos', 'assistir'].includes(aba) || abasDo(curso).some(([nome]) => nome === aba));
+  return { curso, aba: existe ? aba : abasDo(curso)[0][0], id: aba === 'assistir' ? decodeURIComponent(id || '') : '' };   // sem aba, abre a tela principal do curso
 }
 
 function aplicarTema(curso) {
@@ -32,8 +34,12 @@ function aplicarTema(curso) {
 
 let rotaAnterior = '';
 function desenhar() {
-  if (Estado.bloqueado || !listaDeCursos().length) return;   // a tela de erro já está aparecendo
-  const { curso, aba } = rota(), app = $('#app'), nova = `${curso?.id}/${aba}`, trocou = nova !== rotaAnterior;
+  if (Estado.bloqueado || !Object.keys(Catalogo.cursos).length) return;   // a tela de erro já está aparecendo
+  const { curso, aba, id } = rota(), app = $('#app'), nova = `${curso?.id}/${aba}/${id}`, trocou = nova !== rotaAnterior;
+  // Na página do vídeo, redesenhar não pode recriar o player: só as partes de volta dele mudam.
+  const video = aba === 'assistir' && curso.porId[id];
+  if (video && !trocou && Assistir.ativo(curso, video) && $('.assistir', app)) { aplicarTema(curso); Assistir.atualizar(); atualizarTitulo(); Pausa.sincronizar(); return; }
+  if (Assistir.video) Assistir.sair();   // saiu da página do vídeo (ou trocou de vídeo): guarda a posição
   if (trocou) UI.recorte = null;   // cada página abre com o filtro de curso dela
   if (curso?.modulos.length && Estado.dados.ultimoCurso !== curso.id) { Estado.dados.ultimoCurso = curso.id; Estado.salvar(); }
   linguagemDoCodigo = (curso || ultimoCurso()).linguagem || 'python';
@@ -61,6 +67,8 @@ function desenhar() {
     }
   }
   Efeitos.depoisDeDesenhar(trocou);
+  if (video && $('#player-lugar', app)) Assistir.montar(curso, video);
+  Pausa.sincronizar();   // indicador "Pausa 03:12" do canto
   // "Continuar de onde parei" leva direto à linha da próxima aula.
   const linha = UI.focar && $(`[data-video="${CSS.escape(UI.focar)}"], [data-item="${CSS.escape(UI.focar)}"], #${CSS.escape(UI.focar)}`, app);
   UI.focar = null;
@@ -83,7 +91,8 @@ function mudou() {
 // Aponta o Pomodoro para o próximo passo da rota, se você não escolheu outra coisa.
 function sugerirAssunto() {
   const p = Pomodoro.p;
-  if (!Catalogo.cursos[p.curso]) Object.assign(p, { curso: ultimoCurso().id, modulo: null, video: null });
+  // Curso que não existe mais, ou que ainda está "em breve" (sem vídeos): volta para o último curso aberto.
+  if (!listaDeCursos().includes(Catalogo.cursos[p.curso])) Object.assign(p, { curso: ultimoCurso().id, modulo: null, video: null });
   const curso = Catalogo.cursos[p.curso], video = curso.porId[p.video], item = Progresso.itensRoadmap(curso).find(i => i.id === p.video);
   const acabou = video ? Progresso.visto(curso, video) : item ? Boolean(Progresso.itemFeitoEm(curso, item)) : true;
   if (p.status === 'parado' && p.video !== '' && acabou) Object.assign(p, assuntoDe(Progresso.proximo(curso)));
@@ -127,7 +136,7 @@ const Acoes = {
     if (Pomodoro.p.status !== 'parado' && Pomodoro.p.fase !== 'foco') Pomodoro.pular();
     Pomodoro.escolherFase('foco');
     Pomodoro.iniciar();
-    if (!['hoje', 'inicio'].includes(rota().aba)) this.ir('hoje');
+    if (!['hoje', 'inicio', 'assistir'].includes(rota().aba)) this.ir('hoje');
   },
   pomoPular() { Pomodoro.pular(); mudou(); },
   pomoEncerrar() { Pomodoro.encerrar(); mudou(); Interface.aviso('Encerrado. O tempo de foco de 1 minuto ou mais foi salvo.'); },
@@ -162,7 +171,7 @@ const Acoes = {
     if (p.status !== 'parado') Pomodoro.pular();   // no meio de uma pausa: sai dela, sem contar como foco
     Pomodoro.escolherFase('foco');
     Pomodoro.iniciar({ minutos: Number(minutos) });
-    if (!['hoje', 'inicio'].includes(rota().aba)) this.ir('hoje');
+    if (!['hoje', 'inicio', 'assistir'].includes(rota().aba)) this.ir('hoje');
   },
   // Dia difícil
   diaDificil() {
@@ -253,6 +262,14 @@ const Acoes = {
     pedirResumo(curso, prox);
   },
   abrirVideo(id) { const curso = cursoAtual(); Interface.janela(janelaVideo(curso, curso.porId[id]), { classe: 'larga', aoFechar: desenhar }); },
+  // Página do vídeo (js/player.js)
+  gaveta() { Assistir.gaveta(); },
+  cinema() { Assistir.cinema(); },
+  anotarMinuto() { Assistir.anotar(); },
+  irMomento(seg) { Assistir.irPara(seg); },
+  playerInicio() { Assistir.doInicio(); },
+  playerDeNovo() { Assistir.deNovo(); },
+  pausaAbrir() { Pausa.abrir(); },
   // Começa o ciclo de revisões de um vídeo assistido, mesmo sem resumo.
   colocarRevisao(id) {
     const v = cursoAtual().porId[id];
@@ -313,6 +330,8 @@ const Acoes = {
   },
   entendiEscala() { Estado.dados.avisos.escalaLida = Date.now(); Estado.salvar(); desenhar(); },
   vistaRoadmap(id) { UI.vistaRoadmap = id; desenhar(); },
+  // Ajustes > Avançado: a lista completa de tópicos do roadmap.
+  verTopicos(id) { UI.vistaRoadmap = 'topicos'; irPara(`#/${id}/roadmap`); },
   situacao(id) { UI.situacao = id; desenhar(); },
   filtro(id) { UI.filtro = id; desenhar(); },
 
@@ -502,7 +521,7 @@ const Digitacao = {
     }, 1200);
   },
   busca(valor) { UI.busca = valor; desenhar(); },
-  nota(valor, id) { Estado.video(cursoAtual().porId[id]).nota = valor; clearTimeout(this.espera); this.espera = setTimeout(() => Estado.salvar(), 300); },
+  nota(valor, id) { Estado.video(cursoAtual().porId[id]).nota = valor; clearTimeout(this.espera); this.espera = setTimeout(() => Estado.salvar(), 300); if (rota().aba === 'assistir') Assistir.atualizarMomentos(); },
 };
 
 // Campos com data-config="pomodoro.foco" gravam direto em Estado.dados.config
@@ -515,7 +534,7 @@ async function mudarConfig(campo) {
   }
   if (campo.dataset.config === 'pomodoro.notificar' && valor && !(await Aviso.pedir())) {
     valor = false;
-    Interface.aviso(Aviso.disponivel() ? 'O navegador não liberou as notificações.' : 'Notificações precisam do site em https ou localhost. Veja o LEIA-ME.', 'alerta', { tempo: 8000 });
+    Interface.aviso(Aviso.disponivel() ? 'O navegador não liberou as notificações.' : 'As notificações só funcionam no site publicado.', 'alerta', { tempo: 8000 });
   }
   alvo[ultimo] = valor;
   Estado.salvar();
@@ -553,10 +572,12 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (e.key === 'Enter' && e.target.id === 'aprendi') return e.target.blur();
-  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || $('#janela').open || $('#paleta').open) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || $('#janela').open || $('#paleta').open || $('#pausa').open) return;
   if (e.target.closest('input, textarea, select')) return;
   const tecla = e.key.toLowerCase(), curso = rota().curso, abas = curso ? abasDo(curso) : PAGINAS;
   if (tecla === 'p') Acoes.pomoAlternar();
+  // Na página do vídeo: N anota o minuto. M e os números ficam desligados, para não sair da aula sem querer.
+  else if (rota().aba === 'assistir' && (tecla === 'n' || tecla === 'm' || /^[1-9]$/.test(tecla))) { if (tecla === 'n') { e.preventDefault(); Assistir.anotar(); } }
   else if (tecla === 'm') Acoes.marcarProxima();
   else if (tecla === 's' && Pomodoro.p.status !== 'parado') Acoes.pomoPular();
   else if (tecla === 'n' && rota().aba === 'exercicios') Acoes.outroExercicio();
@@ -570,7 +591,9 @@ addEventListener('hashchange', () => { abrirExercicioConta(); Efeitos.trocarPagi
 // Outra aba mudou o progresso: recarrega daqui para as duas ficarem iguais.
 addEventListener('storage', e => { if (e.key === CHAVE && e.newValue) { Estado.carregar(); if (!$('#janela').open) desenhar(); } });
 // Garante que a última anotação digitada seja salva ao sair.
-addEventListener('pagehide', () => { if (Digitacao.espera) { clearTimeout(Digitacao.espera); Estado.salvar(); } });
+addEventListener('pagehide', () => { Assistir.amostrar(); Assistir.guardarPosicao(); if (Digitacao.espera) { clearTimeout(Digitacao.espera); Estado.salvar(); } });
+// Aba escondida ou celular bloqueado: guarda onde o vídeo estava.
+document.addEventListener('visibilitychange', () => { if (document.hidden) { Assistir.amostrar(); Assistir.guardarPosicao(); } });
 
 // Entrar na tela de exercícios conta como "abrir o exercício do dia".
 function abrirExercicioConta() {
@@ -593,15 +616,24 @@ Pomodoro.aoTick = () => {
 };
 Pomodoro.aoTerminar = ({ fase, proxima, atrasado, fim, segundos, id, curta }) => {
   mudou();
+  // Fim da pausa: com a tela de pausa ligada, ela fecha sozinha e convida para o próximo foco.
+  if (fase !== 'foco') {
+    if (Pausa.ligada()) return Pausa.acabou(atrasado);
+    if (atrasado) return;
+    Som.tocar();
+    Aviso.mostrar('Fim da pausa', 'A pausa acabou. Hora de voltar ao foco.');
+    return Interface.aviso('A pausa acabou. Hora de voltar ao foco.', 'certo', { tempo: 10000 });
+  }
   if (atrasado) {
-    if (fase !== 'foco') return;
-    return Interface.aviso(`Seu foco terminou às ${hora(fim)} enquanto o site estava fechado. Salvei ${duracao(segundos)}.`, 'certo', { tempo: 0, acoes: [{ texto: 'Não estudei, descartar', fazer: () => { Pomodoro.descartar(id); mudou(); } }, { texto: 'Certo' }] });
+    Interface.aviso(`Seu foco terminou às ${hora(fim)} enquanto o site estava fechado. Salvei ${duracao(segundos)}.`, 'certo', { tempo: 0, acoes: [{ texto: 'Não estudei, descartar', fazer: () => { Pomodoro.descartar(id); mudou(); } }, { texto: 'Certo' }] });
+    return Pausa.comecou();   // se a pausa ainda não acabou, a tela mostra o tempo que falta
   }
   Som.tocar();
   if (curta) return perguntarSeContinua(curta);
-  const texto = fase === 'foco' ? `${duracao(segundos)} de foco salvos. Agora: ${NOMES_FASE[proxima].toLowerCase()}.` : 'A pausa acabou. Hora de voltar ao foco.';
-  Aviso.mostrar(fase === 'foco' ? 'Foco concluído' : 'Fim da pausa', texto);
+  const texto = `${duracao(segundos)} de foco salvos. Agora: ${NOMES_FASE[proxima].toLowerCase()}.`;
+  Aviso.mostrar('Foco concluído', texto);
   Interface.aviso(texto, 'certo', { tempo: 10000 });
+  Pausa.comecou();   // escurece a tela e mostra o tempo da pausa no meio
 };
 
 // Acabou uma sessão curta: continuar é um convite, e parar também está certo.
@@ -640,7 +672,7 @@ function telaBloqueada() {
 }
 
 function iniciarSite() {
-  if (!listaDeCursos().length) {
+  if (!Object.keys(Catalogo.cursos).length) {
     $('#app').innerHTML = `<main class="tela parada"><section class="cartao"><h1>Nenhum curso foi carregado</h1><p>Confira a lista em cursos/lista.js. Seu progresso não foi mexido.</p>${Catalogo.problemas.map(p => `<p class="suave">${esc(p)}</p>`).join('')}</section></main>`;
     return;
   }
@@ -665,13 +697,12 @@ function iniciarSite() {
   abrirExercicioConta();
   desenhar();
   Interface.ligarDicas();
+  Pausa.ligar();
   if (recuperado) Pomodoro.aoTerminar(recuperado);
   Efeitos.perguntar();
   Catalogo.problemas.forEach(p => Interface.aviso(p, 'alerta', { tempo: 0, acoes: [{ texto: 'Entendi' }] }));
-  if (Estado.migrou) {
-    const m = Estado.migrou, partes = [[m['vídeos assistidos'], 'vídeo assistido', 'vídeos assistidos'], [m['anotações'], 'anotação', 'anotações'], [m['sessões de foco'], 'sessão de foco', 'sessões de foco'], [m.conquistas, 'conquista', 'conquistas']].filter(([n]) => n).map(([n, um, varios]) => plural(n, um, varios));
-    Interface.aviso(`Site atualizado. ${partes.length ? `Veio tudo: ${partes.join(', ')}. ` : ''}Há uma cópia do original em Ajustes.`, 'certo', { tempo: 0, acoes: [{ texto: 'Entendi' }] });
-  }
+  // Depois de uma atualização dos dados: um aviso curto. A cópia do original fica em Ajustes > Backup.
+  if (Estado.migrou) Interface.aviso('Tudo certo com seu progresso.', 'certo', { tempo: 8000 });
   // Conquistas que o seu histórico já merecia aparecem juntas, em um resumo só.
   const novas = Progresso.listaConquistas().filter(c => c.ganhou && !ganhas[c.id]);
   if (novas.length) Interface.comemorar([{ tipo: 'conquista', grande: true, icone: 'trofeu', raridade: Math.max(...novas.map(c => c.raridade)), titulo: novas.length === 1 ? novas[0].nome : `${novas.length} conquistas que você já merecia`, texto: novas.length === 1 ? `${novas[0].texto}.` : `${novas.slice(0, 4).map(c => c.nome).join(', ')}${novas.length > 4 ? ` e mais ${novas.length - 4}` : ''}.` }]);
@@ -697,7 +728,8 @@ function iniciarSite() {
     navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(reg => {
       // A página guarda os dois endereços de entrada ("/constante/" e "/constante/index.html") e tudo que ela carregou.
       const entrada = ['./', 'index.html'].map(c => new URL(c, location.href).href);
-      const arquivos = [...entrada, ...performance.getEntriesByType('resource').map(r => r.name).filter(u => /^https?:/.test(u))];
+      // Só os arquivos do site e as letras. Nada do YouTube (player, miniaturas) vai para o cache.
+      const arquivos = [...entrada, ...performance.getEntriesByType('resource').map(r => r.name).filter(u => u.startsWith(location.origin) || /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(u))];
       reg.active.postMessage({ guardar: arquivos });
     }).catch(erro => console.warn('Service worker não registrado:', erro));
   }

@@ -220,6 +220,13 @@ details[open] > summary .giro { transform: rotate(90deg); }
 .video.aula .video-nome span { font-weight: 600; }
 .video.exercicio .video-nome { font-size: .95rem; }
 .video-nome:hover span { text-decoration: underline; text-underline-offset: 3px; }
+a.video-nome { color: inherit; text-decoration: none; }
+.video-nome small.abrir { color: var(--acento-texto); font-weight: 600; }
+/* Editar: pequeno e discreto; aparece forte ao passar o mouse na linha. No toque fica sempre visível. */
+.video .editar { flex: none; width: 34px; height: 34px; color: var(--suave); opacity: .55; }
+.video:hover .editar, .video .editar:focus-visible { opacity: 1; color: var(--texto); }
+.video .editar .icone { width: 17px; height: 17px; }
+@media (hover: none) { .video .editar { opacity: .85; } }
 .video-nome small { display: block; color: var(--suave); }
 .video-nome small:empty { display: none; }
 .video.visto .video-nome span { color: var(--suave); }
@@ -324,8 +331,8 @@ details[open] > summary .giro { transform: rotate(90deg); }
 .sinal { display: grid; place-items: center; width: 28px; height: 28px; flex: none; color: var(--suave); }
 .coberto .sinal { color: var(--acento-texto); }
 .ligados { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.ligados button { padding: 4px 10px; border-radius: 8px; border: 1px solid var(--linha-forte); font-size: .86rem; }
-.ligados button:hover { background: var(--cartao2); }
+.ligados button, .ligados a { padding: 4px 10px; border-radius: 8px; border: 1px solid var(--linha-forte); font-size: .86rem; color: inherit; text-decoration: none; }
+.ligados button:hover, .ligados a:hover { background: var(--cartao2); }
 .ligados button.visto { color: var(--suave); border-color: transparent; background: var(--cartao2); }
 .temas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; }
 .tema { display: flex; gap: 14px; padding: 18px; border-radius: 18px; background: var(--cartao); border: 1px solid var(--linha); }
@@ -656,3 +663,20 @@ kbd { font: 600 .9rem var(--mono); padding: 4px 10px; border-radius: 8px; backgr
   .mini, .video.exercicio .mini { width: 64px; border-radius: 8px; }
   .mini.grande, .mini.janela { width: 100%; border-radius: 14px; }
 }
+
+/* Janela da aula: configurações recolhidas em "Avançado" */
+.avancado { margin-top: 16px; border-top: 1px solid var(--linha); padding-top: 10px; }
+.avancado > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-weight: 600; color: var(--suave); padding: 6px 0; }
+.avancado > summary::-webkit-details-marker { display: none; }
+.avancado > summary .giro { margin-left: auto; }
+.avancado[open] > summary .giro { transform: rotate(90deg); }
+.avancado > summary .icone { width: 17px; height: 17px; }
+.avancado .campos { margin-top: 10px; }
+.avancado input[readonly] { color: var(--suave); }
+
+/* Ajustes > Avançado: recolhido, com o título como botão */
+.ajustes-avancado > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.ajustes-avancado > summary::-webkit-details-marker { display: none; }
+.ajustes-avancado > summary .giro { margin-left: auto; }
+.ajustes-avancado[open] > summary { margin-bottom: 10px; }
+.ajustes-avancado .acoes { margin-top: 10px; }

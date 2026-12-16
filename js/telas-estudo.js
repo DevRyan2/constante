@@ -8,7 +8,7 @@
 // Lembra coisas só da tela (não são salvas): blocos abertos, filtros etc.
 const UI = {
   abertos: new Map(), filtro: 'todos', busca: '', periodo: 'semana', topico: '', historico: 14, paginas: 10, rascunhoCarta: '',
-  vistaRoadmap: 'mapa', situacao: 'todos', recorte: null, focar: null, modulo: {},
+  vistaRoadmap: 'mapa', situacao: 'todos', recorte: null, focar: null, modulo: {}, gaveta: undefined,   // gaveta: anotações abertas na página do vídeo
   aberto(chave, padrao = false) { return (this.abertos.has(chave) ? this.abertos.get(chave) : padrao) ? 'open' : ''; },
 };
 
@@ -131,36 +131,45 @@ function telaHoje(curso) {
 
 /* ---------- aulas ---------- */
 
-// Miniatura que abre o vídeo no YouTube. Embaixo da imagem fica uma reserva do mesmo tamanho,
-// com o número da aula e o play: sem internet, ou se a imagem falhar, é ela que aparece.
+// Miniatura que abre o vídeo (na página do vídeo, aqui no site, ou no YouTube). Embaixo da imagem fica uma
+// reserva do mesmo tamanho, com o número da aula e o play: sem internet, ou se a imagem falhar, é ela que aparece.
 function miniatura(curso, v, classe = '') {
-  const link = Progresso.linkVideo(curso, v), reserva = `<span class="mini-reserva" aria-hidden="true">${icone('play')}<b>${esc(rotuloDoVideo(v))}</b></span>`;
+  const link = linkAssistir(curso, v), aqui = tocaAqui(curso, v), reserva = `<span class="mini-reserva" aria-hidden="true">${icone('play')}<b>${esc(rotuloDoVideo(v))}</b></span>`;
   if (!link) return `<span class="mini vazia sem-imagem ${classe}">${reserva}</span>`;
-  return `<a class="mini ${v.youtube ? '' : 'sem-imagem'} ${classe}" data-abriu="${v.id}" href="${esc(link)}" target="_blank" rel="noopener" aria-label="Assistir no YouTube: ${esc(v.titulo)}" data-dica="Assistir no YouTube">
+  return `<a class="mini ${v.youtube ? '' : 'sem-imagem'} ${classe}" data-abriu="${v.id}" href="${esc(link)}" ${abreFora(curso, v)} aria-label="Assistir${aqui ? '' : ' no YouTube'}: ${esc(v.titulo)}" data-dica="${aqui ? 'Assistir aqui' : 'Assistir no YouTube'}">
     ${reserva}${v.youtube ? `<img src="https://i.ytimg.com/vi/${v.youtube}/hqdefault.jpg" width="480" height="360" alt="" loading="lazy" crossorigin="anonymous" referrerpolicy="no-referrer">` : ''}<span class="mini-play">${icone('play')}</span></a>`;
 }
 
 function botaoAssistir(curso, v) {
-  const link = Progresso.linkVideo(curso, v);
-  return link ? `<a class="botao principal" data-abriu="${v.id}" href="${esc(link)}" target="_blank" rel="noopener">${icone('play')}Assistir</a>` : '';
+  const link = linkAssistir(curso, v);
+  return link ? `<a class="botao principal" data-abriu="${v.id}" href="${esc(link)}" ${abreFora(curso, v)}>${icone('play')}Assistir</a>${tocaAqui(curso, v) ? `<a class="botao" href="${esc(Progresso.linkVideo(curso, v))}" target="_blank" rel="noopener">${icone('externo')}Abrir no YouTube</a>` : ''}` : '';
 }
 
 // O que falta de dado do vídeo (link, capa, duração). O peso provisório é avisado à parte, sem o selo.
 const faltaDados = v => (v.falta || []).filter(x => x !== 'peso');
 
+// Peso e importância não aparecem na lista: ficam no lápis > Avançado.
 function linhaVideo(curso, v, tempo) {
-  const dados = Estado.verVideo(v), visto = Boolean(dados.visto), vale = decimal(Progresso.vale(curso, v), 2);
+  const dados = Estado.verVideo(v), visto = Boolean(dados.visto);
   return `<li class="video ${v.tipo} ${visto ? 'visto' : ''}" data-video="${v.id}">
     ${marcador('video', v.id, visto, `Assistido: ${v.titulo}`)}
     ${miniatura(curso, v)}
-    <button class="video-nome" data-acao="abrirVideo" data-id="${v.id}"><span>${esc(v.titulo)}</span>
-      <small>${[esc(Progresso.duracaoTexto(curso, v)), tempo[v.id] ? `${duracao(tempo[v.id])} de foco` : ''].filter(Boolean).join(' · ')}</small></button>
+    ${nomeDaAula(curso, v, `<span>${esc(v.titulo)}</span>
+      <small>${[esc(Progresso.duracaoTexto(curso, v)), tempo[v.id] ? `${duracao(tempo[v.id])} de foco` : ''].filter(Boolean).join(' · ')}</small>`)}
     ${faltaDados(v).length ? `<span class="a-confirmar" data-dica="Ainda a confirmar: ${esc(faltaDados(v).join(', '))}">a confirmar</span>` : ''}
     ${dados.nota?.trim() ? `<span class="tem-nota" data-dica="Tem anotação">${icone('nota')}</span>` : ''}
-    <span class="forca ${v.nivel}" data-dica="${NOMES_IMPORTANCIA[v.nivel]}: vale ${vale}% do curso${v.falta?.includes('peso') ? ' (peso provisório)' : ''}"><i></i><i></i><i></i></span>
-    <span class="peso">${vale}%</span>
+    ${botaoEditar(v)}
   </li>`;
 }
+
+// O nome da aula abre o vídeo (aqui no site ou no YouTube). Sem vídeo nem link, abre a janela da aula.
+function nomeDaAula(curso, v, conteudo, classe = 'video-nome') {
+  const link = linkAssistir(curso, v);
+  return link ? `<a class="${classe}" href="${esc(link)}" ${abreFora(curso, v)} data-abriu="${v.id}">${conteudo}</a>`
+    : `<button class="${classe}" data-acao="abrirVideo" data-id="${v.id}">${conteudo}<small class="abrir">Abrir</small></button>`;
+}
+// Botão pequeno de editar: abre a janela com anotações, resumo e, recolhido em "Avançado", peso, duração e link.
+const botaoEditar = v => `<button class="botao-icone editar" data-acao="abrirVideo" data-id="${v.id}" aria-label="Editar e anotar: ${esc(v.titulo)}" data-dica="Editar e anotar">${icone('lapis')}</button>`;
 
 function telaAulas(curso) {
   const prox = Progresso.proximoVideo(curso), tempo = Object.fromEntries(Progresso.tempoPorVideo(curso.id));
@@ -182,15 +191,15 @@ function telaAulas(curso) {
     }).join('');
     if (!secoes) return '';
     const pct = Progresso.percentualModulo(curso, m), semDuracao = m.videos.filter(v => !Progresso.duracaoVideo(curso, v)).length;
-    return `<section class="cartao modulo"><header><div><h2>${esc(m.nome)}</h2><p class="suave">${plural(m.videos.length, 'vídeo', 'vídeos')}, ${duracao(Progresso.tempoDeVideo(curso, m.videos))}${semDuracao ? ` (sem contar ${semDuracao} com duração a confirmar)` : ''}. Vale ${decimal(Progresso.pesoModulo(curso, m))}% do curso.</p></div>${anel(pct, { tamanho: 64, traco: 6, dentro: `<b>${decimal(pct, 0)}%</b>` })}</header>${secoes}</section>`;
+    return `<section class="cartao modulo"><header><div><h2>${esc(m.nome)}</h2><p class="suave">${plural(m.videos.length, 'vídeo', 'vídeos')}, ${duracao(Progresso.tempoDeVideo(curso, m.videos))}${semDuracao ? ` (sem contar ${semDuracao} com duração a confirmar)` : ''}.</p></div>${anel(pct, { tamanho: 64, traco: 6, dentro: `<b>${decimal(pct, 0)}%</b>` })}</header>${secoes}</section>`;
   }).join('');
   const semVideo = curso.modulos.filter(m => !m.videos.length && m.conta.length);
-  return `<div class="titulo-tela"><div><h1>Aulas</h1><p class="suave">${vistos} de ${curso.videos.length} vídeos assistidos${resta ? `, faltam ${duracao(resta)}` : ''}. Cada um pesa conforme a importância.</p></div><a class="botao" href="#/${curso.id}/pesos">${icone('ajustes')}Editar pesos</a></div>
+  return `<div class="titulo-tela"><div><h1>Aulas</h1><p class="suave">${vistos} de ${curso.videos.length} vídeos assistidos${resta ? `, faltam ${duracao(resta)}` : ''}.</p></div></div>
     <div class="filtros"><input type="search" id="busca" placeholder="Buscar vídeo" aria-label="Buscar vídeo" value="${esc(UI.busca)}" data-digitou="busca">
       <div class="grupo" role="group" aria-label="Filtro">${[['todos', 'Todos'], ['faltam', 'Faltam'], ['essenciais', 'Essenciais'], ['notas', 'Com anotação']].map(([id, n]) => `<button data-acao="filtro" data-id="${id}" aria-pressed="${UI.filtro === id}">${n}</button>`).join('')}</div></div>
     ${modulos || '<div class="cartao vazio"><p>Nenhum vídeo com esse filtro.</p></div>'}
     ${filtrando ? '' : cartaoFaltaAprender(curso)}
-    ${semVideo.length && !filtrando ? `<section class="cartao sem-video"><h2>Módulos que ainda não têm vídeos</h2><p class="suave">Neles o progresso vem dos tópicos do mapa.</p><div class="acoes">${semVideo.map(m => `<button class="botao" data-acao="abrirModulo" data-id="${m.id}">${icone(m.icone)}${esc(m.nome)}</button>`).join('')}</div></section>` : ''}`;
+    ${semVideo.length && !filtrando ? `<section class="cartao sem-video"><h2>Módulos que ainda não têm vídeos</h2><p class="suave">Estes módulos você estuda pelo mapa.</p><div class="acoes">${semVideo.map(m => `<button class="botao" data-acao="abrirModulo" data-id="${m.id}">${icone(m.icone)}${esc(m.nome)}</button>`).join('')}</div></section>` : ''}`;
 }
 
 function janelaVideo(curso, v) {
@@ -198,19 +207,23 @@ function janelaVideo(curso, v) {
   return `<p class="suave">${esc(curso.modulos[v.modulo].nome)}</p><h2>${esc(v.titulo)}</h2>
     <div>${miniatura(curso, v, 'janela')}</div>
     ${faltaDados(v).length ? `<p class="recado">${icone('alerta')}<span>Ainda a confirmar: ${esc(faltaDados(v).join(', '))}. Complete a linha deste vídeo no arquivo do curso.${v.youtube ? '' : ' Enquanto isso, "Assistir" abre a playlist.'}</span></p>` : ''}
-    ${v.falta?.includes('peso') ? `<p class="miudo">Peso provisório: a importância ainda não foi confirmada. Dá para mudar no campo "Peso no curso", aqui embaixo, ou tirar o "?" da linha no arquivo do curso.</p>` : ''}
-    <div class="etiquetas"><span class="etiqueta ${v.nivel}">${NOMES_IMPORTANCIA[v.nivel]}${v.falta?.includes('peso') ? ' (provisório)' : ''}</span>${v.topicos.filter(t => !/^aula-\d+$/.test(t)).map(t => `<span class="etiqueta">${esc(curso.nomesTopicos?.[t] || t)}</span>`).join('')}${visto ? `<span class="etiqueta">visto em ${dataCurta(chaveDia(new Date(d.visto)))}</span>` : ''}</div>
+    <div class="etiquetas">${v.topicos.filter(t => !/^aula-\d+$/.test(t)).map(t => `<span class="etiqueta">${esc(curso.nomesTopicos?.[t] || t)}</span>`).join('')}${visto ? `<span class="etiqueta">visto em ${dataCurta(chaveDia(new Date(d.visto)))}</span>` : ''}</div>
     ${detalheDoVideo(curso, v)}
     ${apoio().resumo || d.resumo ? `<label class="campo"><span>O que ficou na memória</span><textarea id="resumo" rows="2" maxlength="600" data-digitou="resumo" data-id="${v.id}" placeholder="Uma ou duas frases. ${apoio().revisoes ? 'Com isso, o vídeo entra nas revisões.' : ''}">${esc(d.resumo?.texto || '')}</textarea></label>` : ''}
     <label class="campo"><span>Anotações</span><textarea id="nota" rows="9" data-digitou="nota" data-id="${v.id}" placeholder="O que você aprendeu? O que ficou confuso?">${esc(d.nota || '')}</textarea></label>
-    <div class="campos">
-      <label class="campo"><span>Peso no curso (%)</span><input type="number" min="0" max="100" step="any" value="${Math.round(Progresso.peso(curso, v) * 1000) / 1000}" data-mudou="peso" data-id="${v.id}"></label>
-      <label class="campo"><span>Duração</span><input type="text" maxlength="12" placeholder="ex.: 24:10" value="${esc(Progresso.duracaoVideo(curso, v))}" data-mudou="duracao" data-id="${v.id}"></label>
-      <label class="campo largo"><span>Link do vídeo</span><input type="url" placeholder="https://" value="${esc(d.link || Progresso.linkVideo(curso, v))}" data-mudou="link" data-id="${v.id}"></label>
-    </div>
     <div class="acoes">${botaoAssistir(curso, v)}<button class="botao" data-acao="video" data-id="${v.id}">${icone('certo')}${visto ? 'Desmarcar' : 'Marcar como assistido'}</button>
       <button class="botao" data-acao="estudarVideo" data-id="${v.id}">${icone('relogio')}Pomodoro neste vídeo</button>${botaoRevisao(v)}</div>
-    ${situacaoRevisao(v)}`;
+    ${situacaoRevisao(v)}
+    <details class="avancado" data-chave="avancado-video" ${UI.aberto('avancado-video')}><summary>${icone('ajustes')}Avançado${icone('abrir', 'giro')}</summary>
+      <p class="miudo">Configurações desta aula. Não mudam o que você já estudou.</p>
+      ${v.falta?.includes('peso') ? `<p class="miudo">Peso provisório: a importância desta aula ainda não foi confirmada. Dá para mudar o peso aqui ou tirar o "?" da linha no arquivo do curso.</p>` : ''}
+      <div class="campos">
+        <label class="campo"><span>Importância</span><input type="text" value="${NOMES_IMPORTANCIA[v.nivel]}" readonly aria-readonly="true"></label>
+        <label class="campo"><span>Peso no curso (%)</span><input type="number" min="0" max="100" step="any" value="${Math.round(Progresso.peso(curso, v) * 1000) / 1000}" data-mudou="peso" data-id="${v.id}"></label>
+        <label class="campo"><span>Duração</span><input type="text" maxlength="12" placeholder="ex.: 24:10" value="${esc(Progresso.duracaoVideo(curso, v))}" data-mudou="duracao" data-id="${v.id}"></label>
+        <label class="campo largo"><span>Link do vídeo</span><input type="url" placeholder="https://" value="${esc(d.link || Progresso.linkVideo(curso, v))}" data-mudou="link" data-id="${v.id}"></label>
+      </div>
+    </details>`;
 }
 
 // "O que você vai aprender" e "Missão prática" (campo detalhes do arquivo do curso).
@@ -221,7 +234,7 @@ function detalheDoVideo(curso, v) {
   const missao = Recomendador.fixos(curso).find(e => e.id === `missao-aula-${String(v.numero).padStart(2, '0')}`);
   const trava = missao && Recomendador.bloqueio(curso, missao);
   return `<div class="detalhe-video">
-    ${antes.length ? `<p class="miudo">Antes desta: ${antes.map(x => `<button class="link" data-acao="abrirVideo" data-id="${x.id}">${esc(x.rotulo)}</button>`).join(', ')}</p>` : ''}
+    ${antes.length ? `<p class="miudo">Antes desta: ${antes.map(x => nomeDaAula(curso, x, esc(x.rotulo), 'link')).join(', ')}</p>` : ''}
     ${d.aprende?.length ? `<h3>O que você vai aprender</h3><ul class="lista-pontos">${d.aprende.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
     ${d.missao ? `<h3>Missão prática</h3><p>${esc(d.missao)}</p>${d.deuCerto ? `<p class="deu-certo">${icone('certo')}<span><b>Como saber que deu certo:</b> ${esc(d.deuCerto)}</span></p>` : ''}
       ${missao ? (trava ? `<p class="trava">${icone('cadeado')}A missão vira exercício depois que você marcar este vídeo como assistido.</p>` : `<div class="acoes"><button class="botao" data-acao="abrirExercicio" data-id="f:${missao.id}">${icone('codigo')}Abrir a missão como exercício</button></div>`) : ''}` : ''}
@@ -238,7 +251,7 @@ function cartaoFaltaAprender(curso) {
       const feito = Progresso.faltaFeito(curso, t), ligado = Progresso.itemLigado(t);
       return `<li class="falta ${feito ? 'visto' : ''}">${marcador('faltaAprender', t.id, feito, `Estudado: ${t.nome}`)}<div><strong>${esc(t.nome)}</strong><small>${esc(t.porque)}</small>
         ${t.link ? `<a href="${esc(t.link)}" target="_blank" rel="noopener">${esc(t.onde || 'Material')}${icone('externo')}</a>` : ''}
-        ${ligado?.item ? `<small>Conta também em ${esc(ligado.curso.nome)}, no item "${esc(ligado.item.nome)}" do mapa. A marca é a mesma nos dois.</small>` : ''}</div>
+        ${ligado?.item ? `<small>Vale também no curso ${esc(ligado.curso.nome)}.</small>` : ''}</div>
         <span class="etiqueta ${feito ? '' : 'alto'}">${feito ? 'Estudado' : 'Falta aprender'}</span></li>`;
     }).join('')}</ul></section>`;
 }
@@ -304,7 +317,7 @@ function telaExercicios(curso) {
       <details class="revelar principal" data-chave="desafio-${des.id}" ${UI.aberto(`desafio-${des.id}`)}><summary>Abrir o desafio${icone('abrir', 'giro')}</summary><div>${corpoExercicio(curso, des, 'semana')}</div></details>
       <footer><span class="miudo">Um mini-projeto para fazer em vários dias.</span><button class="botao" data-acao="outroDesafio">${icone('trocar')}Outro desafio</button></footer></section>` : ''}
     <section class="cartao">
-      <div class="titulo-secao"><h2>Praticar por assunto</h2><span class="suave">${n.fixos} exercícios, ${n.modelos} modelos com ${n.cenarios} histórias, ${n.desafios} desafios</span></div>
+      <div class="titulo-secao"><h2>Praticar por assunto</h2><span class="suave">${totalExercicios(n)}</span></div>
       <div class="topicos">${topicos.map(t => `<button data-acao="topico" data-id="${t}" aria-pressed="${UI.topico === t}" class="${t in lib ? '' : 'trancado'}">${t in lib ? '' : icone('cadeado')}${esc(nomes[t] || t)}</button>`).join('')}</div>
       ${lista.length ? `<ul class="banco">${lista.map(e => {
         const trava = Recomendador.bloqueio(curso, e, lib);
@@ -312,6 +325,9 @@ function telaExercicios(curso) {
       }).join('')}</ul>${lista.some(e => !Recomendador.livre(e, lib)) ? '<p class="miudo">Os que têm cadeado abrem quando você marcar como assistido o vídeo que ensina o assunto.</p>' : ''}` : '<p class="miudo">Escolha um assunto para ver a lista.</p>'}
     </section>`;
 }
+
+// "Mais de 400 exercícios para praticar" (abaixo de 100, o número exato).
+const totalExercicios = n => { const total = n.fixos + n.cenarios + n.desafios; return total >= 100 ? `Mais de ${Math.floor(total / 100) * 100} exercícios para praticar` : `${plural(total, 'exercício', 'exercícios')} para praticar`; };
 
 // Sem nenhum exercício liberado: diz qual vídeo abre o primeiro.
 function semExercicio(curso) {

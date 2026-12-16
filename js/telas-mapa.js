@@ -48,7 +48,7 @@ function noDoMapa(curso, m, i, escolhido) {
       <strong>${i + 1}. ${esc(m.nome)}</strong>
       <span class="no-numero">${contar(pct, 'porcento', `no-${curso.id}-${m.id}`)}</span>
       ${barra(pct, `${m.nome} no mapa`, situacao === 'atual' ? 'viva' : '')}
-      <small>vale ${decimal(Progresso.pesoModulo(curso, m))}% do curso</small>
+      <small>Parte do curso: ${decimal(Progresso.pesoModulo(curso, m))}%</small>
     </button></li>`;
 }
 
@@ -71,7 +71,7 @@ function detalheDoModulo(curso, m) {
   return `<section class="cartao modulo-aberto" id="modulo-aberto">
     <header><span class="no-icone">${icone(m.icone)}</span><div><h2>${esc(m.nome)}: ${contar(pct, 'porcento', `aberto-${curso.id}-${m.id}`)}</h2><p class="suave">${esc(m.descricao || '')}</p></div></header>
     ${barra(pct, `${m.nome} em detalhe`, apoio().marcos ? 'viva marcos' : 'viva')}
-    <p class="suave">${temVideo ? `${feitos} de ${plural(m.conta.length, 'vídeo assistido', 'vídeos assistidos')}. Aqui são os vídeos que fazem a porcentagem andar.` : m.conta.length ? `${feitos} de ${plural(m.conta.length, 'tópico estudado', 'tópicos estudados')}. Este módulo ainda não tem vídeos, então são os tópicos que fazem a porcentagem andar.` : 'Este módulo ainda não tem conteúdo.'}</p>
+    <p class="suave">${temVideo ? `${feitos} de ${plural(m.conta.length, 'vídeo assistido', 'vídeos assistidos')}. Marque cada vídeo quando assistir.` : m.conta.length ? `${feitos} de ${plural(m.conta.length, 'parte estudada', 'partes estudadas')}. Este módulo você estuda pelo mapa: marque cada item quando terminar.` : 'Este módulo ainda não tem conteúdo.'}</p>
     ${temVideo ? secoesNoMapa(curso, m) : ''}
     ${etapas.map(e => faseDoMapa(curso, m, e, etapas.length === 1)).join('')}
   </section>`;
@@ -110,9 +110,9 @@ function itemDaRota(curso, item) {
   const link = x => `<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.onde)}${icone('externo')}</a>`;
   return `<article class="tema ${feito ? 'visto' : ''}" data-item="${item.id}">${marcador('itemRoadmap', item.id, feito, `Estudado: ${item.nome}`)}<div>
     <h4>${esc(item.nome)}</h4><p>${esc(item.porque)}</p>
-    ${item.opcional ? '<span class="etiqueta">Opcional, vale 0%</span>' : vale ? `<span class="etiqueta">Vale ${decimal(vale, 2)}% do curso</span>` : ''}
+    ${item.opcional ? '<span class="etiqueta">Opcional, fora do curso</span>' : vale ? `<span class="etiqueta">Parte do curso: ${decimal(vale, 2)}%</span>` : ''}
     <div class="onde">${[item, ...(item.mais || [])].map(link).join('')}${outro ? `<a href="#/${outro.id}">Curso ${esc(outro.nome)}${icone('seta')}</a>` : ''}</div>
-    ${item.partes.length > 1 ? `<details class="partes" data-chave="${chave}" ${UI.aberto(chave)}><summary>${icone('abrir', 'giro')}${plural(item.partes.length, 'tópico', 'tópicos')} do roadmap, ${n} ${n === 1 ? 'marcado' : 'marcados'}</summary><ul class="topicos-mapa">${item.partes.map(p => linhaTopico(curso, p)).join('')}</ul></details>` : ''}
+    ${item.partes.length > 1 ? `<details class="partes" data-chave="${chave}" ${UI.aberto(chave)}><summary>${icone('abrir', 'giro')}${plural(item.partes.length, 'parte', 'partes')}, ${n} ${n === 1 ? 'estudada' : 'estudadas'}</summary><ul class="topicos-mapa">${item.partes.map(p => linhaTopico(curso, p)).join('')}</ul></details>` : ''}
   </div></article>`;
 }
 
@@ -136,7 +136,7 @@ function topicosRoadmap(curso) {
   const cobertos = mostra('coberto') ? cobertura.map(c => {
     const vs = c.videos.map(id => curso.porId[id]), n = vs.filter(v => Progresso.visto(curso, v)).length;
     return `<li class="coberto"><span class="sinal">${icone('play')}</span><div><strong>${esc(c.nome)}</strong><small>${n} de ${plural(vs.length, 'vídeo visto', 'vídeos vistos')}. ${esc(c.parcial || '')}</small>
-      <div class="ligados">${vs.filter(v => v.tipo === 'aula' && v.nivel !== 'minimo' || vs.length < 5).map(v => `<button data-acao="abrirVideo" data-id="${v.id}" class="${Progresso.visto(curso, v) ? 'visto' : ''}">${esc(v.titulo.match(/^(Aula|Desafio)? ?#?\d+/)?.[0] || 'Aula')}</button>`).join('')}</div></div><span class="etiqueta">${c.parcial ? 'Coberto em parte' : 'Coberto'}</span></li>`;
+      <div class="ligados">${vs.filter(v => v.tipo === 'aula' && v.nivel !== 'minimo' || vs.length < 5).map(v => nomeDaAula(curso, v, esc(v.titulo.match(/^(Aula|Desafio)? ?#?\d+/)?.[0] || 'Aula'), Progresso.visto(curso, v) ? 'visto' : '')).join('')}</div></div><span class="etiqueta">${c.parcial ? 'Coberto em parte' : 'Coberto'}</span></li>`;
   }) : [];
   const deItem = s => i => linha(i.id, i.nome, i.porque, s, i);
   return `<div class="filtros"><div class="grupo" role="group" aria-label="Situação">${[['todos', 'Todos'], ['coberto', 'Coberto pelos meus vídeos'], ['falta', 'Falta aprender'], ['opcional', 'Opcional'], ['cortado', 'Cortado']].map(([id, n]) => `<button data-acao="situacao" data-id="${id}" aria-pressed="${f === id}">${n} (${conta[id]})</button>`).join('')}</div></div>
@@ -155,9 +155,9 @@ function telaRoadmap(curso) {
   const comVideo = fatia(m => m.videos.length), semVideo = fatia(m => !m.videos.length);
   return `${avisoEscala(curso)}
     <div class="titulo-tela"><div><h1>${esc(curso.nome)}</h1><p class="suave">${esc(curso.roadmap.descricao || 'O caminho do curso, na ordem de estudo.')}</p></div>
-      <div class="grupo" role="group" aria-label="Ver">${[['mapa', 'Mapa'], ['topicos', 'Todos os tópicos']].map(([id, n]) => `<button data-acao="vistaRoadmap" data-id="${id}" aria-pressed="${vista === id}">${n}</button>`).join('')}</div></div>
+      ${vista === 'topicos' ? '<button class="botao" data-acao="vistaRoadmap" data-id="mapa">Voltar ao mapa</button>' : ''}</div>
     <section class="cartao roadmap-resumo">
-      <div><div class="linha"><h2>Progresso do curso</h2><b>${contar(pct, 'porcento', 'mapa-curso')}</b></div>${barra(pct, 'Progresso do curso no mapa', 'viva')}<p class="miudo">Soma ${plural(curso.modulos.length, 'módulo', 'módulos')}, cada um com o seu peso.</p></div>
+      <div><div class="linha"><h2>Progresso do curso</h2><b>${contar(pct, 'porcento', 'mapa-curso')}</b></div>${barra(pct, 'Progresso do curso no mapa', 'viva')}</div>
       <div><div class="linha"><h2>Progresso no Roadmap</h2><b>${contar(mapa, 'porcento', 'roadmap')}</b></div>${barra(mapa, 'Progresso no Roadmap')}<p class="miudo">${feitos} de ${plural(contam.length, 'tópico estudado', 'tópicos estudados')}.</p></div>
       <details class="como-conta" data-chave="como-${curso.id}" ${UI.aberto(`como-${curso.id}`)}><summary>${icone('abrir', 'giro')}Como as porcentagens são calculadas</summary>
         <ul><li>Cada módulo vai de 0 a 100% e vale uma fatia do curso. Somadas, as fatias dão 100%.</li>

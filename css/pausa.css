@@ -1,0 +1,48 @@
+/* =====================================================================
+   TELA DE PAUSA DO POMODORO (js/pausa.js)
+   Uma camada suave (dá para ver o site por trás) com o tempo da pausa
+   no meio. Usa as cores do tema e do curso. Sem animações fortes:
+   com "menos movimento" no sistema, a classe .calmo tira todas.
+   ===================================================================== */
+
+.pausa-camada { border: 0; padding: 16px; margin: 0; width: 100%; max-width: none; height: 100%; max-height: none;
+  background: transparent; display: grid; place-items: center; overflow: auto; }
+.pausa-camada:not([open]) { display: none; }
+.pausa-camada::backdrop { background: color-mix(in oklab, var(--fundo) 62%, transparent); backdrop-filter: blur(3px); }
+
+.pausa-cartao { position: relative; width: min(100%, 460px); display: grid; justify-items: center; gap: 10px; padding: 34px 26px 22px; text-align: center;
+  border-radius: var(--raio); background: var(--cartao); border: 1px solid color-mix(in oklab, var(--acento) 35%, var(--linha));
+  box-shadow: 0 30px 80px -30px rgb(0 0 0 / .7); touch-action: none; transition: transform .2s; animation: pausa-entra .35s ease-out; }
+@keyframes pausa-entra { from { opacity: 0; transform: translateY(14px); } }
+
+/* puxador: mostra que dá para deslizar para baixo */
+.pausa-puxador { position: absolute; top: 9px; left: 50%; width: 42px; height: 5px; margin-left: -21px; border-radius: 99px; background: var(--linha-forte); }
+/* X sempre visível, com área de toque grande */
+.pausa-fechar { position: absolute; top: 8px; right: 8px; width: 48px; height: 48px; }
+.pausa-fechar .icone { width: 22px; height: 22px; }
+
+.pausa-tipo { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; color: var(--acento-texto); }
+.pausa-tipo .icone { width: 18px; height: 18px; }
+.pausa-cartao h2 { font-size: clamp(1.4rem, 1.1rem + 1.4vw, 1.9rem); }
+.pausa-tempo { font: 700 clamp(4rem, 2.6rem + 9vw, 6.6rem)/1 var(--mono); letter-spacing: -.02em; color: var(--texto); font-variant-numeric: tabular-nums; }
+.pausa-estado { color: var(--suave); max-width: 34ch; }
+.pausa-cartao .acoes { justify-content: center; margin-top: 6px; }
+.pausa-cartao .acoes .botao { min-height: 48px; }
+.pausa-cartao .miudo { color: var(--suave); }
+
+/* indicador do canto: "Pausa 03:12". Tocar reabre a tela */
+.pausa-mini { position: fixed; z-index: 40; right: 18px; bottom: 18px; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 16px;
+  border: 1px solid color-mix(in oklab, var(--acento) 45%, transparent); border-radius: 99px; background: var(--cartao); color: var(--texto);
+  font-weight: 650; box-shadow: 0 14px 34px -14px rgb(0 0 0 / .6); cursor: pointer; }
+.pausa-mini[hidden] { display: none; }
+.pausa-mini .icone { width: 18px; height: 18px; color: var(--acento-texto); }
+.pausa-mini time { font-family: var(--mono); }
+.pausa-mini small { color: var(--suave); font-weight: 500; }
+
+@media (max-width: 760px) {
+  .pausa-camada { padding: 12px; place-items: end center; }   /* no celular, o cartão fica embaixo, perto do polegar */
+  .pausa-cartao { padding: 34px 18px 18px; }
+  .pausa-cartao .acoes .botao { flex: 1 1 auto; }
+  .pausa-mini { bottom: 86px; right: 12px; }   /* acima da barra de baixo */
+}
+@media (prefers-reduced-motion: reduce) { .pausa-cartao { animation: none; transition: none; } .pausa-camada::backdrop { backdrop-filter: none; } }

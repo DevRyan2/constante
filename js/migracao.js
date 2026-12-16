@@ -6,6 +6,7 @@
    Versão 3: o curso de IA passou a ter 6 módulos, cada um com o seu peso.
    Versão 4: o minuto de foco vale mais XP. O que já estava marcado mantém o valor antigo.
    Versão 5: chegaram resumos, revisões, diário, cartas e semanas. O bônus de volta passa a ter limite.
+   Versão 6: os vídeos tocam dentro do site. Só acrescenta: nada antigo muda.
 
    Cada passo recebe uma cópia dos dados e devolve na versão seguinte.
    Depois de cada passo tudo é contado de novo: se algum número não bater,
@@ -15,7 +16,7 @@
 removeEventListener('error', errosDeCurso);   // os cursos já carregaram
 
 const Migracao = {
-  ATUAL: 5,
+  ATUAL: 6,
   DE: 'python', PARA: 'ia',
 
   passos: {
@@ -86,6 +87,13 @@ const Migracao = {
       d.regrasDesde = chaveDia();
       return {};
     },
+
+    // 5 -> 6: só acrescenta a data. O progresso do player (pos, vistos) entra em cada vídeo quando você assiste.
+    // Vídeos, anotações, sessões, sequência, XP e conquistas ficam exatamente como estão.
+    5(d) {
+      d.playerDesde = chaveDia();
+      return {};
+    },
   },
 
   // Conta tudo que existe nos dados, em qualquer versão. Serve para comparar antes e depois.
@@ -119,6 +127,8 @@ const Migracao = {
       'letras dos resumos, do diário e das cartas': soma(videos, v => (v.resumo?.texto || '').length) + soma(dias, x => (x.aprendi || '').length) + soma(d.cartas || [], c => (c.texto || '').length),
       'cartas': (d.cartas || []).length,
       'semanas registradas': tamanho(d.semanas),
+      'vídeos com progresso no player': videos.filter(v => v.player).length,
+      'segundos vistos no player': Math.round(soma(videos, v => soma(v.player?.vistos || [], ([a, b]) => b - a))),
     };
   },
 

@@ -1,0 +1,90 @@
+/* =====================================================================
+   PÁGINA DO VÍDEO (js/player.js)
+   Limpa: sem menus, sem painel. Usa as cores do curso aberto.
+   No celular o player ocupa a largura toda. No computador fica
+   centralizado e grande, e o modo cinema deixa ele maior ainda.
+   ===================================================================== */
+
+.casca-assistir { display: block; min-height: 100dvh; max-width: 1480px; margin: 0 auto; padding: 14px 24px 32px; }
+.casca-assistir.cinema { max-width: none; }
+.tela-assistir { padding: 0; max-width: none; }
+
+/* topo: voltar, título, anel do curso, Pomodoro e botões */
+.assistir-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.assistir-titulo { flex: 1 1 260px; min-width: 0; display: grid; gap: 2px; }
+.assistir-titulo small { color: var(--acento-texto); font-weight: 600; font-size: .86rem; }
+.assistir-titulo h1 { font-size: clamp(1.15rem, .95rem + .9vw, 1.6rem); overflow-wrap: anywhere; }
+.assistir-anel .anel b { font-size: .78rem; }
+.assistir-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.assistir-botoes .botao[aria-pressed='true'] { border-color: var(--acento); color: var(--acento-texto); }
+.pomo-chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 99px; border: 0; cursor: pointer;
+  background: var(--acento); color: var(--sobre-acento); font-weight: 650; }
+.pomo-chip .icone { width: 16px; height: 16px; }
+.pomo-chip time { font-family: var(--mono); }
+.pomo-chip:not(.fase-foco) { background: var(--cartao2); color: var(--texto); }
+
+/* corpo: player e, ao lado, a gaveta de anotações */
+.assistir-corpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 14px; align-items: start; }
+.assistir-corpo.com-gaveta { grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); }
+.assistir-corpo.cinema { grid-template-columns: minmax(0, 1fr); }   /* no cinema a gaveta vai para baixo do vídeo */
+.palco { display: grid; gap: 14px; min-width: 0; }
+/* 16:9, sem passar da altura da tela */
+.palco-moldura { position: relative; width: min(100%, calc((100dvh - 190px) * 16 / 9)); aspect-ratio: 16 / 9; margin: 0 auto;
+  border-radius: var(--raio); overflow: hidden; background: #000; box-shadow: var(--sombra); }
+.cinema .palco-moldura { width: min(100%, calc((100dvh - 120px) * 16 / 9)); }
+#player-lugar, .palco-moldura iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.palco-carregando { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; color: #cfd6e4; }
+.palco-carregando .icone { width: 48px; height: 48px; opacity: .7; }
+
+/* mensagens por cima do vídeo: sem internet, erro e fim da aula */
+.palco-sobre { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center;
+  color: var(--texto); background: color-mix(in oklab, var(--fundo) 94%, transparent); }
+.palco-sobre[hidden] { display: none; }
+.palco-sobre > .icone { width: 40px; height: 40px; color: var(--acento-texto); }
+.palco-sobre.erro > .icone, .palco-sobre.offline > .icone { color: var(--alerta); }
+.palco-sobre p { max-width: 52ch; color: var(--suave); }
+.palco-sobre .acoes { justify-content: center; }
+
+/* embaixo do vídeo: quanto você viu de verdade e os botões */
+.assistir-info { display: grid; gap: 12px; width: min(100%, calc((100dvh - 190px) * 16 / 9)); margin: 0 auto; }
+.cinema .assistir-info { width: min(100%, calc((100dvh - 120px) * 16 / 9)); }
+.assistido { display: grid; gap: 6px; }
+.assistido .linha span { display: inline-flex; align-items: center; gap: 6px; }
+.assistido .linha .icone { width: 16px; height: 16px; color: var(--certo); }
+.assistido small { color: var(--suave); }
+.continuar-de { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-weight: 600; }
+.continuar-de .icone { width: 14px; height: 14px; color: var(--acento-texto); }
+
+/* gaveta de anotações */
+.gaveta { display: grid; gap: 12px; position: sticky; top: 14px; max-height: calc(100dvh - 28px); overflow: auto; }
+.gaveta[hidden] { display: none; }
+.cinema .gaveta { position: static; max-height: none; width: min(100%, calc((100dvh - 120px) * 16 / 9)); margin: 0 auto; }
+.gaveta textarea { min-height: 180px; }
+.momentos { display: grid; gap: 6px; }
+.momentos li { display: flex; align-items: baseline; gap: 10px; }
+.momentos li span { overflow-wrap: anywhere; }
+.momento { flex: none; padding: 2px 9px; border-radius: 99px; border: 1px solid color-mix(in oklab, var(--acento) 50%, transparent);
+  background: color-mix(in oklab, var(--acento) 14%, transparent); color: var(--acento-texto); font: 600 .85rem var(--mono); cursor: pointer; }
+.momento:hover { background: color-mix(in oklab, var(--acento) 26%, transparent); }
+
+.assistir-vazio { max-width: 640px; margin: 10vh auto; display: grid; gap: 14px; }
+
+/* tela estreita (celular): player na largura toda, anotações embaixo */
+@media (max-width: 900px) {
+  .assistir-corpo.com-gaveta { grid-template-columns: minmax(0, 1fr); }
+  .gaveta { position: static; max-height: none; }
+  .so-grande { display: none; }
+}
+@media (max-width: 760px) {
+  .casca-assistir { padding: 8px 0 24px; }
+  .assistir-topo, .assistir-info, .gaveta, .tela-assistir > .assistir > .recado { margin-inline: 12px; }
+  .assistir-info, .cinema .assistir-info { width: auto; }
+  .palco-moldura, .cinema .palco-moldura { width: 100%; border-radius: 0; box-shadow: none; }
+  .assistir-botoes { width: 100%; }
+  .assistir-botoes .botao { flex: 1 1 auto; }
+}
+
+/* Erro do player: o código fica recolhido em "Detalhes" */
+.detalhes-erro { color: var(--suave); font-size: .88rem; }
+.detalhes-erro summary { cursor: pointer; }
+.detalhes-erro p { margin-top: 4px; }

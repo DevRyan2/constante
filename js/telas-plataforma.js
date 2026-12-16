@@ -3,7 +3,10 @@
    Aqui fica o que é compartilhado por todos os cursos.
    ===================================================================== */
 
-const listaDeCursos = () => Object.values(Catalogo.cursos);
+// Cursos que já têm o que estudar (vídeos ou roadmap). Os outros aparecem na tela inicial como "Em breve" e não abrem.
+const temConteudo = c => c.modulos.some(m => m.conta.length);
+const listaDeCursos = () => Object.values(Catalogo.cursos).filter(temConteudo);
+const cursosEmBreve = () => Object.values(Catalogo.cursos).filter(c => !temConteudo(c));
 
 // Páginas da plataforma e páginas de cada curso: [endereço, nome, ícone]
 const PAGINAS = [['inicio', 'Início', 'hoje'], ['diario', 'Diário', 'nota'], ['estatisticas', 'Estatísticas', 'grafico'], ['conquistas', 'Conquistas', 'trofeu'], ['ajustes', 'Ajustes', 'ajustes']];
@@ -17,7 +20,7 @@ const abasDo = curso => [
 const endereco = (curso, aba) => curso ? `#/${curso.id}/${aba}` : aba === 'inicio' ? '#/' : `#/${aba}`;
 
 // O curso que você abriu por último. É ele que o botão "Continuar" usa.
-const ultimoCurso = () => Catalogo.cursos[Estado.dados.ultimoCurso] || listaDeCursos().find(c => c.modulos.length) || listaDeCursos()[0];
+const ultimoCurso = () => listaDeCursos().find(c => c.id === Estado.dados.ultimoCurso) || listaDeCursos()[0] || Object.values(Catalogo.cursos)[0];
 
 /* ---------- botões para filtrar por curso (estatísticas e conquistas) ---------- */
 
@@ -82,10 +85,13 @@ function topo(curso, pct) {
 }
 
 function moldura(curso, aba, conteudo) {
+  // Página do vídeo: limpa, sem menus nem painel. O Pomodoro aparece no topo dela.
+  if (aba === 'assistir') return `<div class="casca casca-assistir ${Estado.dados.config.player.cinema ? 'cinema' : ''}"><main class="tela tela-assistir">${conteudo}</main></div>`;
   const p = Pomodoro.p, pct = curso ? Progresso.percentual(curso) : 0, abas = curso ? abasDo(curso) : PAGINAS;
   const ativa = aba === 'pesos' ? 'aulas' : aba;
   const link = ([id, nome, ic]) => `<a href="${endereco(curso, id)}" ${ativa === id ? 'aria-current="page"' : ''}>${icone(ic)}<span>${nome}</span></a>`;
-  const mini = ['hoje', 'inicio'].includes(aba) || p.status === 'parado' ? '' : `<div class="mini-pomo fase-${p.fase}"><a href="${curso ? `#/${curso.id}/hoje` : '#/'}"><span>${NOMES_FASE[p.fase]}</span><time class="pomo-tempo">${relogio(Pomodoro.restante())}</time></a><button class="botao-icone" data-acao="pomoAlternar" data-id="mini" aria-label="${p.status === 'rodando' ? 'Pausar' : 'Continuar'}">${icone(p.status === 'rodando' ? 'pausar' : 'iniciar')}</button></div>`;
+  // Na pausa com a tela de pausa ligada, quem aparece no canto é o indicador "Pausa 03:12" (js/pausa.js).
+  const mini = ['hoje', 'inicio'].includes(aba) || p.status === 'parado' || (Pausa.ligada() && Pausa.emPausa()) ? '' : `<div class="mini-pomo fase-${p.fase}"><a href="${curso ? `#/${curso.id}/hoje` : '#/'}"><span>${NOMES_FASE[p.fase]}</span><time class="pomo-tempo">${relogio(Pomodoro.restante())}</time></a><button class="botao-icone" data-acao="pomoAlternar" data-id="mini" aria-label="${p.status === 'rodando' ? 'Pausar' : 'Continuar'}">${icone(p.status === 'rodando' ? 'pausar' : 'iniciar')}</button></div>`;
   return `<div class="casca aba-${aba}">
     ${menuLateral(curso, link, pct)}
     <div class="conteudo">${topo(curso, pct)}<main class="tela">${conteudo}</main></div>
@@ -140,7 +146,7 @@ function telaInicio() {
     </section>
     ${avisoDoTopo(ultimoCurso())}${cartaoRevisoes()}${lembreteBackup()}
     <section class="inicio-cursos"><div class="titulo-secao"><h2>Seus cursos</h2></div>
-      <div class="cursos">${listaDeCursos().map(cartaoCurso).join('')}${EM_BREVE.map(cartaoEmBreve).join('')}</div></section>
+      <div class="cursos">${listaDeCursos().map(cartaoCurso).join('')}${cursosEmBreve().map(c => cartaoEmBreve({ ...c, cores: [c.cores.escuro.acento, c.cores.escuro.cartao] })).join('')}${EM_BREVE.map(cartaoEmBreve).join('')}</div></section>
     <div class="grade sem-painel"><div class="c7">${cartaoPomodoro({ local: 'inicio' })}</div><div class="c5">${cartaoFoguinho()}</div></div>
     <div class="sem-painel">${cartaoNivel()}</div>
     <div class="grade">

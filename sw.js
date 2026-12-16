@@ -5,7 +5,7 @@
    Todos os caminhos são relativos a este arquivo: funciona na raiz do site
    e numa subpasta do GitHub Pages, como /constante/.
    ===================================================================== */
-const CAIXA = 'constante-v10';   // mude junto com o ?v= do index.html
+const CAIXA = 'constante-v13';   // mude junto com o ?v= do index.html
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {
@@ -34,7 +34,8 @@ async function achar(caixa, pedido) {
 // A página manda a lista de arquivos que usou. Não é preciso manter a lista aqui.
 self.addEventListener('message', e => {
   if (!e.data?.guardar) return;
-  e.waitUntil(caches.open(CAIXA).then(caixa => Promise.allSettled([...new Set(e.data.guardar)].map(async url => {
+  const permitido = url => doSite(url) || /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(url);   // nunca o YouTube
+  e.waitUntil(caches.open(CAIXA).then(caixa => Promise.allSettled([...new Set(e.data.guardar)].filter(permitido).map(async url => {
     if (await caixa.match(url)) return;   // já está guardado nesta versão
     const pedido = new Request(url), resposta = await fetch(pedido, doSite(url) ? { cache: 'no-cache' } : {});
     if (resposta.ok) await guardar(caixa, pedido, resposta);
@@ -44,8 +45,9 @@ self.addEventListener('message', e => {
 self.addEventListener('fetch', e => {
   const { request } = e, url = new URL(request.url);
   if (request.method !== 'GET') return;
-  // Letras e miniaturas do YouTube não mudam: guarda uma vez e usa sempre.
-  const fixos = /fonts\.(googleapis|gstatic)\.com$|^i\.ytimg\.com$/.test(url.hostname);
+  // As letras não mudam: guarda uma vez e usa sempre.
+  // Nada do YouTube passa por aqui (player, API e miniaturas): o navegador busca direto, sem cache do site.
+  const fixos = /^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   if (url.origin !== location.origin && !fixos) return;
 
   e.respondWith((async () => {

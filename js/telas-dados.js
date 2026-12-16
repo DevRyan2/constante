@@ -76,12 +76,13 @@ const chaveLiga = (nome, caminho, ligado, ajuda = '') => `<label class="liga"><s
 // Dentro de um curso aparecem também a checklist e as opções dele.
 function telaAjustes(curso) {
   const c = Estado.dados.config, p = c.pomodoro, copias = Estado.copias(), dados = curso && Estado.curso(curso.id);
-  const notificacoes = !Aviso.disponivel() ? 'Só funcionam com o site hospedado (https) ou em localhost.' : Notification.permission === 'denied' ? 'Bloqueadas no navegador. Libere no cadeado ao lado do endereço.' : 'Aparecem mesmo com a aba escondida.';
+  const notificacoes = !Aviso.disponivel() ? 'Funcionam no site publicado.' : Notification.permission === 'denied' ? 'Bloqueadas no navegador. Libere no cadeado ao lado do endereço.' : 'Aparecem mesmo com a aba escondida.';
   return `<div class="titulo-tela"><div><h1>Ajustes</h1><p class="suave">Tudo é salvo na hora, neste navegador. ${curso ? 'Checklist e pesos são só deste curso. O resto vale para todos.' : 'Estas opções valem para todos os cursos.'}</p></div></div>
     <div class="ajustes">
       <section class="cartao"><h2>Pomodoro</h2>
         <div class="campos">${numero('Foco', 'pomodoro.foco', p.foco, 1, 180, 'min')}${numero('Pausa curta', 'pomodoro.curta', p.curta, 1, 60, 'min')}${numero('Pausa longa', 'pomodoro.longa', p.longa, 1, 120, 'min')}${numero('Ciclos até a pausa longa', 'pomodoro.ciclos', p.ciclos, 1, 12)}</div>
-        ${chaveLiga('Iniciar a pausa sozinha', 'pomodoro.autoPausa', p.autoPausa)}${chaveLiga('Iniciar o próximo foco sozinho', 'pomodoro.autoFoco', p.autoFoco)}
+        ${chaveLiga('Escurecer a tela na pausa', 'pomodoro.escurecer', p.escurecer, 'Quando o foco acaba, a pausa começa sozinha e o tempo dela aparece no meio da tela. Dá para fechar a qualquer momento')}
+        ${chaveLiga('Iniciar a pausa sozinha', 'pomodoro.autoPausa', p.autoPausa || p.escurecer, p.escurecer ? 'Já acontece com "Escurecer a tela na pausa" ligado' : '').replace('data-config="pomodoro.autoPausa"', `data-config="pomodoro.autoPausa" ${p.escurecer ? 'disabled' : ''}`)}${chaveLiga('Iniciar o próximo foco sozinho', 'pomodoro.autoFoco', p.autoFoco)}
         ${chaveLiga('Notificações do sistema', 'pomodoro.notificar', p.notificar && Aviso.permitido(), notificacoes)}
         <div class="campos"><label class="campo"><span>Som do alarme</span><select data-config="pomodoro.som">${[['sino', 'Sino'], ['digital', 'Digital'], ['suave', 'Suave'], ['nenhum', 'Sem som']].map(([v, n]) => `<option value="${v}" ${p.som === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="campo"><span>Volume</span><input type="range" min="0" max="100" value="${p.volume}" data-config="pomodoro.volume"></label></div>
@@ -103,6 +104,8 @@ function telaAjustes(curso) {
 
       ${ajustesMemoria()}
 
+      ${ajustesPlayer()}
+
       ${!curso ? '' : `<section class="cartao"><h2>Checklist diária</h2><p class="suave">Só de ${esc(curso.nome)}. Reinicia todo dia, e as automáticas se marcam sozinhas.</p>
         <ul class="editar-tarefas">${dados.tarefas.map(t => `<li>${t.tipo === 'manual' ? `<input type="text" maxlength="80" value="${esc(t.texto)}" data-mudou="textoTarefa" data-id="${esc(t.id)}" aria-label="Texto da tarefa">` : `<span>${{ videos: 'Assistir vídeos', pomodoros: 'Completar Pomodoros', minutos: 'Minutos de foco', exercicio: 'Abrir o exercício do dia' }[t.tipo] || 'Tarefa'}</span>${t.tipo === 'exercicio' ? '' : `<input type="number" min="1" max="720" value="${Number(t.meta) || 1}" data-mudou="metaTarefa" data-id="${esc(t.id)}" aria-label="Quantidade">`}`}<button class="botao-icone" data-acao="apagarTarefa" data-id="${esc(t.id)}" aria-label="Apagar tarefa">${icone('lixo')}</button></li>`).join('')}</ul>
         <label class="campo"><span>Adicionar tarefa</span><select data-mudou="novaTarefa"><option value="">Escolha o tipo</option><option value="manual">Texto livre</option><option value="videos">Assistir vídeos</option><option value="pomodoros">Completar Pomodoros</option><option value="minutos">Minutos de foco</option><option value="exercicio">Abrir o exercício do dia</option></select></label></section>`}
@@ -112,13 +115,31 @@ function telaAjustes(curso) {
         <p class="suave">O arquivo leva todos os cursos. Limpar os dados do navegador apaga o progresso, então guarde uma cópia fora dele.</p>
         <div class="acoes"><button class="botao principal" data-acao="exportar">${icone('baixar')}Exportar tudo</button><button class="botao" data-acao="importar">${icone('enviar')}Importar arquivo</button></div>
         ${numero('Lembrar quando a última cópia passar de', 'lembrarBackupDias', c.lembrarBackupDias, 0, 90, 'dias')}<p class="miudo">O lembrete é uma linha discreta na tela inicial e em Hoje. Use 0 para desligar.</p>
-        ${copias.length ? `<h3>Cópias automáticas</h3><p class="miudo">O site guarda uma cópia por dia de uso e mantém as 5 últimas. Elas ficam neste mesmo navegador e não substituem o arquivo exportado.</p><ul class="copias">${copias.map(x => `<li><span>${dataCurta(x.dia)}${x.antiga ? ' <small class="suave">(versão anterior)</small>' : ''}</span><button class="link" data-acao="restaurar" data-id="${x.chave}">Restaurar</button></li>`).join('')}</ul>` : ''}</section>
+        ${copias.length ? `<h3>Cópias automáticas</h3><p class="miudo">O site guarda uma cópia por dia de uso e mantém as 5 últimas. Elas ficam neste mesmo navegador e não substituem o arquivo exportado.</p><ul class="copias">${copias.map(x => `<li><span>${dataCurta(x.dia)}${x.antiga ? ' <small class="suave">(cópia antes da atualização)</small>' : ''}</span><button class="link" data-acao="restaurar" data-id="${x.chave}">Restaurar</button></li>`).join('')}</ul>` : ''}</section>
 
-      ${!curso ? `<section class="cartao"><h2>Opções de cada curso</h2><p class="suave">Checklist, pesos e nível dos exercícios ficam dentro do curso.</p><div class="acoes">${listaDeCursos().map(x => `<a class="botao" href="#/${x.id}/ajustes">${icone(x.icone)}${esc(x.nome)}</a>`).join('')}</div></section>` : `<section class="cartao"><h2>${esc(curso.nome)}</h2>
-        <label class="campo"><span>Canal do curso</span><input type="text" maxlength="80" placeholder="Nome do canal" value="${esc(dados.canal)}" data-mudou="canal"></label>
-        ${Recomendador.tem(curso) ? `<div class="campo"><span>Seu nível nos exercícios</span><div class="acoes">${botoesDeNivel(curso)}</div><p class="miudo">Dificuldade atual: ${decimal(Recomendador.nivelAlvo(curso))} de 5. Sobe com os vídeos vistos e com as suas respostas em "Como estava?".</p></div>` : ''}
-        <div class="acoes">${curso.modulos.some(m => m.conta.length) ? `<a class="botao" href="#/${curso.id}/pesos">Editar pesos</a>` : ''}${Recomendador.tem(curso) ? '<button class="botao" data-acao="zerarDificuldade">Zerar ajuste de dificuldade</button>' : ''}</div></section>`}
+      ${!curso ? `<section class="cartao"><h2>Opções de cada curso</h2><p class="suave">Checklist e nível dos exercícios ficam dentro do curso.</p><div class="acoes">${listaDeCursos().map(x => `<a class="botao" href="#/${x.id}/ajustes">${icone(x.icone)}${esc(x.nome)}</a>`).join('')}</div></section>` : Recomendador.tem(curso) ? `<section class="cartao"><h2>${esc(curso.nome)}</h2>
+        <div class="campo"><span>Seu nível nos exercícios</span><div class="acoes">${botoesDeNivel(curso)}</div></div></section>` : ''}
+
+      ${ajustesAvancados(curso)}
     </div>`;
+}
+
+// Ajustes > Avançado: o que é configuração do curso, e não estudo. Fica recolhido.
+// O "Canal do curso" saiu da tela: o que estava salvo continua nos dados.
+function ajustesAvancados(curso) {
+  const cursos = curso ? [curso] : listaDeCursos();
+  const partes = cursos.map(c => {
+    const botoes = [
+      c.modulos.some(m => m.conta.length) && `<a class="botao" href="#/${c.id}/pesos">${icone('ajustes')}Editar pesos${curso ? '' : ` de ${esc(c.nome)}`}</a>`,
+      c.roadmap && `<button class="botao" data-acao="verTopicos" data-id="${c.id}">${icone('mapa')}Todos os tópicos do roadmap${curso ? '' : ` de ${esc(c.nome)}`}</button>`,
+      curso && Recomendador.tem(c) && '<button class="botao" data-acao="zerarDificuldade">Zerar ajuste de dificuldade</button>',
+    ].filter(Boolean).join('');
+    const dificuldade = curso && Recomendador.tem(c) ? `<p class="miudo">Dificuldade atual dos exercícios: ${decimal(Recomendador.nivelAlvo(c))} de 5. Sobe com os vídeos vistos e com as suas respostas em "Como estava?".</p>` : '';
+    return botoes ? `${dificuldade}<div class="acoes">${botoes}</div>` : '';
+  }).join('');
+  if (!partes) return '';
+  return `<details class="cartao ajustes-avancado" data-chave="ajustes-avancado" ${UI.aberto('ajustes-avancado')}><summary><h2>Avançado</h2>${icone('abrir', 'giro')}</summary>
+    <p class="suave">Pesos de cada aula e a lista completa do roadmap. Mexer aqui não apaga o que você já estudou.</p>${partes}</details>`;
 }
 
 /* ---------- pesos ---------- */

@@ -36,7 +36,10 @@ const Efeitos = {
   perguntar() {
     const c = Estado.dados.celebrados;
     if (!this.sistemaCalmo.matches || !this.tela.matches || Estado.dados.config.efeitos !== 'auto' || c.efeitos) return;
-    const escolher = valor => () => { c.efeitos = true; Estado.dados.config.efeitos = valor; Estado.salvar(); this.atualizar(); rotaAnterior = ''; desenhar(); };
+    // Pergunta uma vez só, mesmo sem resposta. Para mudar depois: Ajustes > Aparência.
+    c.efeitos = true;
+    Estado.salvar();
+    const escolher = valor => () => { Estado.dados.config.efeitos = valor; Estado.salvar(); this.atualizar(); rotaAnterior = ''; desenhar(); };
     Interface.aviso('Seu sistema pede menos movimento, então os efeitos visuais estão desligados. Quer ligar só neste site?', '', { tempo: 0, acoes: [{ texto: 'Ligar efeitos', fazer: escolher('ligados') }, { texto: 'Deixar sem', fazer: escolher('auto') }] });
   },
 

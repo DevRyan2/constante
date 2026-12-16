@@ -13,11 +13,11 @@ function passoDeAgora(curso) {
     const vazio = !curso.videos.length;
     return { titulo: vazio ? 'Aguardando seus vídeos' : 'Você passou por tudo neste curso', detalhe: vazio ? `Quando a lista de ${curso.nome} chegar, o próximo vídeo aparece aqui. O Pomodoro já funciona.` : 'Agora é a vez de praticar o que você aprendeu.', botao: `<button class="botao principal grande" data-acao="pomoComecar">${icone('iniciar')}Começar um foco</button>` };
   }
-  const { modulo, video, item } = prox, link = video ? Progresso.linkVideo(curso, video) : item.link;
-  const detalhe = video ? [modulo.nome, Progresso.duracaoTexto(curso, video), `vale ${decimal(Progresso.vale(curso, video), 2)}%${video.falta?.includes('peso') ? ' (peso provisório)' : ''}`].join(', ') : `${modulo.nome}, fase ${item.etapa.fase}`;
+  const { modulo, video, item } = prox, link = video ? linkAssistir(curso, video) : item.link, fora = video ? abreFora(curso, video) : 'target="_blank" rel="noopener"';
+  const detalhe = video ? [modulo.nome, Progresso.duracaoTexto(curso, video)].join(', ') : `${modulo.nome}, fase ${item.etapa.fase}`;
   const miolo = `${icone('iniciar')}Começar`;
   return { prox, titulo: video ? video.titulo : item.nome, detalhe, miniatura: video ? miniatura(curso, video, 'grande') : '',
-    botao: link ? `<a class="botao principal grande" href="${esc(link)}" target="_blank" rel="noopener" data-acao="comecar" data-dica="Abre ${video ? 'o vídeo' : 'o material'} e liga o Pomodoro" ${video ? `data-abriu="${video.id}"` : ''}>${miolo}</a>` : `<button class="botao principal grande" data-acao="comecar">${miolo}</button>` };
+    botao: link ? `<a class="botao principal grande" href="${esc(link)}" ${fora} data-acao="comecar" data-dica="Abre ${video ? 'o vídeo' : 'o material'} e liga o Pomodoro" ${video ? `data-abriu="${video.id}"` : ''}>${miolo}</a>` : `<button class="botao principal grande" data-acao="comecar">${miolo}</button>` };
 }
 
 // Com o Pomodoro ligado: uma linha de status e um botão, ao lado do "Começar". { linha, botao } ou null.
@@ -66,7 +66,7 @@ function cartaoPasso(curso, { inicio = false } = {}) {
     ${foco ? `<p class="passo-foco" role="status">${foco.linha}</p>` : ''}
     <div class="acoes">${botaoCinco()}${botaoDificil()}${inicio ? '' : detalhes}</div>
     <p class="miudo estado">${fechou ? `${icone('certo')}<span>O dia de hoje está garantido. O que vier agora é extra.</span>` : Progresso.descansoHoje() ? `${icone('lua')}<span>Hoje é seu descanso. Estudar é opcional.</span>` : `${icone('fogo')}<span>Para fechar o dia: ${regraEmTexto()}.</span>`}</p>
-    ${seguinte ? `<p class="miudo">Prefere seguir nos vídeos? O próximo é <button class="link" data-acao="abrirVideo" data-id="${seguinte.id}">${esc(seguinte.titulo)}</button></p>` : ''}
+    ${seguinte ? `<p class="miudo">Prefere seguir nos vídeos? O próximo é ${nomeDaAula(curso, seguinte, esc(seguinte.titulo), 'link')}</p>` : ''}
   </section>`;
 }
 // Versão pequena, para o painel das outras telas.

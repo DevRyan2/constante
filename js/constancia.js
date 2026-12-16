@@ -170,7 +170,8 @@ Object.assign(Progresso, {
     if (!apoio().perguntarVideo || !total || Estado.dados.celebrados.semPergunta === chaveDia()) return false;
     const agora = p?.fase === 'foco' && p.status !== 'parado' && p.curso === curso.id && p.video === video.id ? (Pomodoro.total() - Pomodoro.restante()) / 1000 : 0;
     const foco = this.sessoes(curso.id).filter(s => s.video === video.id).reduce((t, s) => t + s.seg, agora);
-    return Math.max(foco, abriu ? (Date.now() - abriu) / 1000 : 0) < total / 2;
+    const noPlayer = Trechos.soma(Estado.verVideo(video).player?.vistos);   // o que você viu de verdade no player do site
+    return Math.max(foco, noPlayer, abriu ? (Date.now() - abriu) / 1000 : 0) < total / 2;
   },
 
   /* ---------- mensagem ao fechar o dia ---------- */

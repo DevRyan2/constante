@@ -36,18 +36,19 @@ const Pomodoro = {
   alternar() { this.p.status === 'rodando' ? this.pausar() : this.iniciar(); },
 
   // minutos -> sessão curta, como a de 5 minutos. completa -> vem depois de uma curta e fecha o Pomodoro.
-  iniciar({ minutos = 0, completa = false } = {}) {
-    const p = this.p, agora = Date.now();
+  // desde -> hora em que a fase começou de verdade (a pausa começa quando o foco acabou, mesmo com a aba dormindo).
+  iniciar({ minutos = 0, completa = false, desde = 0 } = {}) {
+    const p = this.p, agora = Date.now(), comeco = desde && desde < agora ? desde : agora;
     if (p.status === 'rodando') return;
     if (p.status === 'parado') {
       if (p.dia !== chaveDia()) { p.ciclo = 0; p.dia = chaveDia(); }
-      Object.assign(p, { id: String(agora), duracao: minutos ? minutos * 60000 : this.duracaoDe(p.fase), trechos: [], curta: minutos && !completa ? minutos : 0 });
-      p.fim = agora + p.duracao;
+      Object.assign(p, { id: String(comeco), duracao: minutos ? minutos * 60000 : this.duracaoDe(p.fase), trechos: [], curta: minutos && !completa ? minutos : 0 });
+      p.fim = comeco + p.duracao;
     } else {
       p.fim = agora + p.restante;
     }
     p.status = 'rodando';
-    p.inicioTrecho = agora;
+    p.inicioTrecho = comeco;
     delete p.restante;
     Som.preparar();
     this.salvar();
@@ -157,8 +158,11 @@ const Pomodoro = {
     }
     const proxima = fase !== 'foco' ? 'foco' : p.ciclo % this.config.ciclos === 0 ? 'longa' : 'curta';
     this.prepararFase(proxima);
-    const automatico = proxima === 'foco' ? this.config.autoFoco : this.config.autoPausa;
-    if (automatico && !atrasado) this.iniciar(); else this.salvar();
+    // Com "Escurecer a tela na pausa", a pausa começa sozinha, contada desde a hora em que o foco acabou.
+    const pausa = proxima !== 'foco', automatico = pausa ? this.config.autoPausa || this.config.escurecer : this.config.autoFoco;
+    if (automatico && pausa && fim + this.duracaoDe(proxima) > Date.now()) this.iniciar({ desde: fim });
+    else if (automatico && !pausa && !atrasado) this.iniciar();
+    else this.salvar();
     this.aoTerminar({ fase, proxima, atrasado, fim, segundos, id });
   },
 

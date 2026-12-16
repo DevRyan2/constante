@@ -15,11 +15,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400..700&family=JetBrains+Mono:wght@500;600&display=swap">
 
-  <link rel="stylesheet" href="css/base.css?v=26">
-  <link rel="stylesheet" href="css/telas.css?v=26">
-  <link rel="stylesheet" href="css/constancia.css?v=26">
-  <link rel="stylesheet" href="css/memoria.css?v=26">
-  <link rel="stylesheet" href="css/efeitos.css?v=26">
+  <link rel="stylesheet" href="css/base.css?v=29">
+  <link rel="stylesheet" href="css/telas.css?v=29">
+  <link rel="stylesheet" href="css/constancia.css?v=29">
+  <link rel="stylesheet" href="css/memoria.css?v=29">
+  <link rel="stylesheet" href="css/efeitos.css?v=29">
+  <link rel="stylesheet" href="css/player.css?v=29">
+  <link rel="stylesheet" href="css/pausa.css?v=29">
 </head>
 <body>
   <div id="fundo" aria-hidden="true"></div>
@@ -28,32 +30,37 @@
   <dialog id="paleta" aria-label="Ir para"></dialog>
   <div id="avisos" popover="manual" aria-live="polite"></div>
   <div id="balao" role="tooltip" hidden></div>
+  <!-- Tela de pausa do Pomodoro e o indicador do canto (js/pausa.js) -->
+  <dialog id="pausa" class="pausa-camada" aria-labelledby="pausa-titulo"></dialog>
+  <button id="pausa-mini" class="pausa-mini" type="button" aria-label="Abrir a tela da pausa" hidden></button>
 
   <!-- A ordem importa: cada arquivo usa coisas dos que vêm antes.
-       O ?v=26 obriga o navegador a buscar a versão nova depois de uma atualização grande. -->
-  <script src="js/util.js?v=26"></script>
+       O ?v=29 obriga o navegador a buscar a versão nova depois de uma atualização grande. -->
+  <script src="js/util.js?v=29"></script>
 
   <!-- CURSOS. A lista fica em cursos/lista.js, que carrega os arquivos de cada um. -->
-  <script src="js/catalogo.js?v=26"></script>
-  <script src="cursos/lista.js?v=26"></script>
+  <script src="js/catalogo.js?v=29"></script>
+  <script src="cursos/lista.js?v=29"></script>
 
   <!-- LÓGICA E TELAS -->
-  <script src="js/migracao.js?v=26"></script>
-  <script src="js/estado.js?v=26"></script>
-  <script src="js/progresso.js?v=26"></script>
-  <script src="js/constancia.js?v=26"></script>
-  <script src="js/memoria.js?v=26"></script>
-  <script src="js/recomendador.js?v=26"></script>
-  <script src="js/pomodoro.js?v=26"></script>
-  <script src="js/interface.js?v=26"></script>
-  <script src="js/telas-estudo.js?v=26"></script>
-  <script src="js/telas-mapa.js?v=26"></script>
-  <script src="js/telas-dados.js?v=26"></script>
-  <script src="js/telas-constancia.js?v=26"></script>
-  <script src="js/telas-memoria.js?v=26"></script>
-  <script src="js/telas-plataforma.js?v=26"></script>
-  <script src="js/efeitos.js?v=26"></script>
-  <script src="js/paleta.js?v=26"></script>
-  <script src="js/app.js?v=26"></script>
+  <script src="js/migracao.js?v=29"></script>
+  <script src="js/estado.js?v=29"></script>
+  <script src="js/progresso.js?v=29"></script>
+  <script src="js/constancia.js?v=29"></script>
+  <script src="js/memoria.js?v=29"></script>
+  <script src="js/recomendador.js?v=29"></script>
+  <script src="js/pomodoro.js?v=29"></script>
+  <script src="js/interface.js?v=29"></script>
+  <script src="js/telas-estudo.js?v=29"></script>
+  <script src="js/telas-mapa.js?v=29"></script>
+  <script src="js/telas-dados.js?v=29"></script>
+  <script src="js/telas-constancia.js?v=29"></script>
+  <script src="js/telas-memoria.js?v=29"></script>
+  <script src="js/telas-plataforma.js?v=29"></script>
+  <script src="js/efeitos.js?v=29"></script>
+  <script src="js/paleta.js?v=29"></script>
+  <script src="js/player.js?v=29"></script>
+  <script src="js/pausa.js?v=29"></script>
+  <script src="js/app.js?v=29"></script>
 </body>
 </html>

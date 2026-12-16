@@ -9,7 +9,7 @@ Sua plataforma de cursos. Não tem login nem servidor: é só HTML, CSS e JavaSc
 
 ## Como abrir
 
-**Jeito rápido:** dois cliques em `index.html`. Quase tudo funciona. Só não funcionam a instalação como aplicativo e o modo sem internet, e as notificações podem falhar.
+**Jeito rápido:** dois cliques em `index.html`. Quase tudo funciona. Só não funcionam a instalação como aplicativo e o modo sem internet, as notificações podem falhar, e o YouTube costuma recusar tocar o vídeo dentro do site (erro 153). Para assistir aqui, use um dos jeitos abaixo.
 
 **Jeito completo no seu computador:** abra o terminal dentro desta pasta e rode:
 
@@ -33,6 +33,29 @@ Abra **pelo mesmo endereço de sempre**. Na primeira vez, o site guarda uma cóp
 - Backups exportados nas versões anteriores podem ser importados aqui.
 
 - A versão nova só acrescenta campos. Vídeos, anotações, sessões, sequência, recorde e conquistas continuam iguais, e o XP não diminui.
+- **Versão 6 (vídeos dentro do site):** os dados ganham só a data em que o player chegou. Antes de converter, o site guarda a cópia `antes-da-v6` e confere 27 totais. O progresso do player entra em cada vídeo quando você assiste.
+
+## Assistir dentro do site
+
+O nome da aula, a miniatura, o botão *Assistir* e o *Começar* abrem a página do vídeo aqui mesmo (aula sem vídeo mostra *Abrir*, que abre a janela dela). O lápis ao lado de cada aula abre a janela com anotações e resumo; peso, duração, link e importância ficam recolhidos em *Avançado*, dentro dela. A página do vídeo usa o player oficial do YouTube (pelo domínio `youtube-nocookie.com`). A página é limpa: o vídeo grande, o título, o anel do curso, *Voltar*, *Anotações*, *Modo cinema* e *Abrir no YouTube*. No celular o vídeo ocupa a largura toda.
+
+- **Progresso de verdade:** o site guarda, por vídeo, os trechos que você viu, a última posição e se a aula foi concluída. A posição é salva a cada 5 segundos, ao pausar e ao sair da página. Ao voltar, aparece *Continuar de 12:40*.
+- **Como conta:** a cada segundo o site compara onde o vídeo estava e onde está. Se ele andou no ritmo normal (até a velocidade que você escolheu), o trecho conta. Se você pulou, para a frente ou para trás, o trecho pulado não conta. Rever um trecho não conta duas vezes. Com **90% da duração vista de verdade**, a aula é marcada sozinha, igual ao botão: soma o XP, atualiza a ofensiva e libera os exercícios. Pular para o final não conclui.
+- **Marcar à mão continua valendo.** O XP do vídeo sai da marca, que é uma só: assistir de novo, ou concluir pelo player uma aula que você já marcou, não soma XP outra vez.
+- **Pomodoro:** com ele parado, ao dar play o site pergunta uma vez *Iniciar o Pomodoro junto?*. O vídeo não mexe no contador. O tempo de vídeo **não** vira horas de foco: só o Pomodoro conta nas estatísticas.
+- **Anotações com tempo:** a gaveta ao lado do vídeo (embaixo, no celular) é a mesma área de anotações da janela do vídeo. A tecla `N` (ou *Neste minuto*) cria uma linha com o minuto atual, como `12:40 — `. Toda linha que começa com um minuto vira um atalho: clicar leva o vídeo até lá. Se o foco estiver dentro do vídeo (depois de clicar nele), o `N` vai para o YouTube: clique fora do vídeo ou use o botão.
+- **Quando não toca:** vídeo que não pode tocar fora do YouTube (erros 101 e 150), removido (100) ou sem identificação (153) mostra uma mensagem e o botão *Abrir no YouTube*. Sem internet, aparece *Sem internet agora* e o resto do site continua funcionando.
+- **O que o site não faz:** não baixa nem copia vídeos, não esconde anúncios e não mexe em bloqueador de anúncios. O modo sem internet guarda só os arquivos do site e as letras, nunca nada do YouTube. No fim do vídeo, a tela *Fim da aula* cobre as sugestões de outros vídeos que o player mostra.
+- Tudo isso pode ser desligado em *Ajustes > Vídeos dentro do site*. Desligado, *Assistir* abre o YouTube em outra aba, como antes.
+
+## Tela de pausa
+
+Quando o foco acaba, a pausa começa sozinha e o site escurece de leve, com o tempo dela grande no meio da tela (*Hora de pausar*, curta ou longa). Se um vídeo estava tocando, ele para e volta de onde estava quando a pausa acabar ou for pulada.
+
+- **Sair a qualquer momento:** `Esc`, o X, *Pular pausa*, clicar fora do cartão, deslizar o cartão para baixo ou o botão voltar do celular. Fechar não cancela a pausa: o tempo continua num indicador pequeno no canto (*Pausa 03:12*), que reabre a tela. Na página do vídeo, quem faz esse papel é o Pomodoro do topo.
+- **Quando a pausa acaba:** toca o aviso, a tela fecha sozinha e aparece *Pausa acabou. Bora voltar?*, com o botão para o próximo foco. O foco não começa sozinho (a não ser que *Iniciar o próximo foco sozinho* esteja ligado).
+- O tempo usa a hora real: com a aba escondida ou a tela do celular apagada, ao voltar o tempo está certo, ou a tela já fechou. A pausa não soma horas de foco.
+- Para desligar: *Ajustes > Pomodoro > Escurecer a tela na pausa*. Desligada, tudo volta a ser como antes.
 
 ## Para não desistir
 
@@ -76,7 +99,7 @@ Se mudar o horário, apague o evento antigo antes de importar o novo.
 | `P` / `S` | Iniciar ou pausar o Pomodoro / pular a fase |
 | `M` | Marcar a próxima aula (o aviso tem *Desfazer*) |
 | `1` a `6` | Trocar de página |
-| `N` | Outro exercício |
+| `N` | Outro exercício. Na página do vídeo: anotar o minuto atual |
 | `T` / `H` | Trocar o tema / tela inicial |
 | `?` | Ver esta lista no site |
 
@@ -118,10 +141,10 @@ Depois ligue as notificações em *Ajustes > Pomodoro*.
 
 - **LangChain, AWS, multimodal e fine-tuning** são extras e não contam em nenhuma barra.
 - Quando um módulo ganha vídeos no arquivo do curso, eles passam a contar no lugar dos tópicos. O que você marcou continua salvo.
-- Para mudar qualquer peso: *Aulas > Editar pesos*. O botão *Ajustar as somas* faz tudo voltar a somar 100%.
+- Para mudar qualquer peso: *Ajustes > Avançado > Editar pesos*. O botão *Ajustar as somas* faz tudo voltar a somar 100%.
 - **Progresso no Roadmap** é outra barra: mede só os tópicos que você marca.
 
-**Nível e XP** somam todos os cursos: 2 XP por minuto de foco, 5, 10 ou 20 por vídeo conforme a importância, 10 por tópico, 20 por dia fechado e 50 por voltar depois de uma parada (no máximo 1 vez a cada 7 dias). Cada revisão dá 3 XP, contando no máximo 5 por dia (revisões feitas antes de 16/12/2026 continuam sem XP). Dá para desligar em *Ajustes > Memória e diário*. Resumos não dão XP. O que você marcou antes desta versão mantém o valor antigo.
+**Nível e XP** somam todos os cursos: 2 XP por minuto de foco, 5, 10 ou 20 por vídeo conforme a importância, 10 por tópico, 20 por dia fechado e 50 por voltar depois de uma parada (no máximo 1 vez a cada 7 dias). Cada revisão dá 3 XP, contando no máximo 5 por dia (revisões feitas antes de 16/12/2026 continuam sem XP). Dá para desligar em *Ajustes > Memória e diário*. Resumos não dão XP, e o tempo de vídeo também não vira minutos de foco. O que você marcou antes desta versão mantém o valor antigo.
 
 ## Os arquivos
 
@@ -160,9 +183,10 @@ Depois ligue as notificações em *Ajustes > Pomodoro*.
 | `js/telas-memoria.js` | Resumo do vídeo, revisões, vitórias, carta e página Diário |
 | `js/efeitos.js` | Fundo, cartões, números e transições |
 | `js/paleta.js` | A busca do `Ctrl + K` |
+| `js/player.js`, `css/player.css` | A página do vídeo: player do YouTube, progresso de verdade e anotações com tempo |
 | `js/app.js` | Liga tudo: rotas, cliques e atalhos |
 | `css/base.css`, `css/telas.css`, `css/constancia.css`, `css/memoria.css`, `css/efeitos.css` | Visual |
-| `sw.js`, `manifest.webmanifest` | Instalação e modo sem internet |
+| `sw.js`, `manifest.webmanifest` | Instalação e modo sem internet (só arquivos do site e letras, nada do YouTube) |
 
 Para entender o código, comece por `cursos/MODELO.js`, depois `js/util.js` e `js/progresso.js`.
 
@@ -177,7 +201,7 @@ O curso está em `cursos/git.js`, com os 13 vídeos da playlist do Curso em Víd
 
 ## Preencher JavaScript
 
-Ele já aparece na tela inicial, sem nenhum vídeo. Abra `cursos/javascript.js` e preencha `modulos` como no `MODELO.js`. Não mude o `id`.
+Enquanto não tem vídeos, ele aparece na tela inicial como *Em breve* e não abre. Abra `cursos/javascript.js` e preencha `modulos` como no `MODELO.js`: com o primeiro vídeo, ele passa a abrir sozinho. Não mude o `id`.
 
 **O mesmo conteúdo em dois cursos:** um módulo com `usar: 'javascript'` mostra os vídeos do curso de JavaScript. Marcar em um conta nos dois.
 
@@ -210,7 +234,7 @@ Todo curso segue o mesmo padrão: capa, nome, duração e peso de cada vídeo, p
 5. Em `cursos/lista.js`, escreva `'fastapi.js',` na lista `ARQUIVOS`.
 6. Em `index.html`, troque todos os `?v=` pelo número seguinte, e em `sw.js` mude `CAIXA` também. Assim o navegador e o modo sem internet buscam os arquivos novos.
 
-Os pesos saem da importância de cada vídeo e já somam 100%. Para mudar: *Aulas > Editar pesos*. Se houver erro de digitação, o site avisa o arquivo e a linha, e os outros cursos continuam abrindo.
+Os pesos saem da importância de cada vídeo e já somam 100%. Para mudar: *Ajustes > Avançado > Editar pesos*. Se houver erro de digitação, o site avisa o arquivo e a linha, e os outros cursos continuam abrindo.
 
 **Depois de usar, não mude a ordem das linhas nem apague nenhuma.** Na lista de texto o progresso é salvo pela posição (Aula 1 é `a01`). Vídeo novo entra no fim. Nos cursos com linhas `[id, ...]`, como o de IA, não mude o `id` de um vídeo que você já marcou.
 
@@ -224,7 +248,7 @@ Os exercícios com a etiqueta *Com IA de verdade* usam o Ollama, que roda no seu
 
 ## Adicionar vídeos novos
 
-Em `cursos/ia/curso.js`, copie uma linha da mesma seção e mude os campos. Dê um `id` novo, começando com `a` (aula) ou `e` (exercício). O código do YouTube é o que vem depois de `watch?v=` no link: dele saem o link e a miniatura. Os pesos são refeitos sozinhos. Só os que você editou à mão ficam como estão: nesse caso, use *Aulas > Editar pesos > Ajustar as somas*.
+Em `cursos/ia/curso.js`, copie uma linha da mesma seção e mude os campos. Dê um `id` novo, começando com `a` (aula) ou `e` (exercício). O código do YouTube é o que vem depois de `watch?v=` no link: dele saem o link e a miniatura. Os pesos são refeitos sozinhos. Só os que você editou à mão ficam como estão: nesse caso, use *Ajustes > Avançado > Editar pesos > Ajustar as somas*.
 
 ## Adicionar exercícios
 
