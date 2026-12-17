@@ -52,6 +52,7 @@ const Comunidade = {
   // Envia só com perfil público (é para os outros verem) e só se mudou.
   async enviarResumo({ forcar = false } = {}) {
     if (!this.visivel() || !Conta.perfil.publico) return;
+    Visual.enviar();   // moldura e título (só se mudaram)
     Perfil.enviarExtra();   // projeto novo na vitrine, por exemplo (só envia se mudou)
     const r = this.meuResumo(), texto = JSON.stringify(r);
     if (!forcar && texto === this.ultimoResumo && Date.now() - this.enviadoEm < 60 * 60000) return;
@@ -109,7 +110,7 @@ function telaComunidade() {
     const aviso = !p.publico || !p.participa_rank ? `<p class="recado">${icone('ideia')}<span>Você não está no rank. Para entrar, ligue "Perfil público" e "Participar do rank" em <button class="link" data-acao="abaComunidade" data-id="perfil">Meu perfil</button>.</span></p>` : '';
     corpo = `<div class="grupo" role="group" aria-label="Tipo de rank">${[['xp', 'XP da semana'], ['constancia', 'Constância']].map(([id, n]) => `<button data-acao="rankTipo" data-id="${id}" aria-pressed="${tipo === id}">${n}</button>`).join('')}</div>
       <p class="suave">${tipo === 'xp' ? 'Quem mais ganhou XP estudando nesta semana.' : 'Quem estudou em mais dias nesta semana (e a sequência, no empate).'} Zera toda segunda-feira. Não existe rank de horas.</p>${aviso}
-      ${!c ? '<p class="suave">Carregando…</p>' : top.length ? `<ol class="rank">${top.map(x => `<li class="${x.sou_eu ? 'sou-eu' : ''}"><span class="rank-pos">${x.posicao}</span><button class="pessoa" data-acao="verPerfil" data-id="${esc(x.apelido)}">${bolinha(x, 'pequena')}<strong>${esc(x.apelido)}${x.sou_eu ? ' (você)' : ''}</strong></button><span class="rank-valor">${valor(x)}</span></li>`).join('')}</ol>
+      ${!c ? '<p class="suave">Carregando…</p>' : top.length ? `<ol class="rank">${top.map(x => `<li class="${x.sou_eu ? 'sou-eu' : ''}"><span class="rank-pos">${x.posicao}</span><button class="pessoa" data-acao="verPerfil" data-id="${esc(x.apelido)}">${bolinha(x, 'pequena')}<strong>${esc(x.apelido)}${x.sou_eu ? ' (você)' : ''}${Visual.tituloHtml(x.titulo_id)}</strong></button><span class="rank-valor"><span title="${esc(Fogo.estagio(x.sequencia_atual).nome)}">${fogo({ dias: x.sequencia_atual })}</span>${valor(x)}</span></li>`).join('')}</ol>
         ${eu && eu.posicao > 20 ? `<p class="rank-eu">Sua posição: <b>${eu.posicao}º</b> · ${valor(eu)}</p>` : ''}`
       : `<section class="cartao hist-vazio">${icone('trofeu')}<h2>O rank desta semana está vazio</h2><p class="suave">Ninguém entrou ainda. Ligue o seu e chame um amigo: a semana começa toda segunda.</p></section>`}
       <p class="miudo">O rank é diversão entre amigos: os números vêm de cada aparelho e o site só limita os exageros.</p>`;

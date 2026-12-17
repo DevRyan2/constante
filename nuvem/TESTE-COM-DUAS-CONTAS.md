@@ -1,6 +1,6 @@
 # Teste de verdade, com duas contas
 
-Faça isto **depois** de configurar a nuvem (`nuvem/PASSO-A-PASSO.md`, com o `esquema.sql` **e** a `migracao-perfil.sql`) e publicar o site. Leva uns 35 minutos.
+Faça isto **depois** de configurar a nuvem (`nuvem/PASSO-A-PASSO.md`, com o `esquema.sql`, a `migracao-perfil.sql` **e** a `migracao-visual.sql`) e publicar o site. Leva uns 40 minutos.
 
 Você precisa de:
 
@@ -27,7 +27,7 @@ Anote o que der errado. Se algo falhar, **não** use a chave `service_role` para
    ```js
    await Nuvem.pedir(Nuvem.rest('dados_privados', 'select=*&id=eq.ID-DA-CONTA-A'))
    ```
-   Deve voltar `dados: []` (vazio). **Se vier o conteúdo de A, PARE e não divulgue o site:** as regras não foram aplicadas (rode de novo o `esquema.sql` e, depois, a `migracao-perfil.sql`).
+   Deve voltar `dados: []` (vazio). **Se vier o conteúdo de A, PARE e não divulgue o site:** as regras não foram aplicadas (rode de novo, nesta ordem, o `esquema.sql`, a `migracao-perfil.sql` e a `migracao-visual.sql`).
 4. Ainda como **B**, tente gravar no resumo de A direto:
 
    ```js
@@ -93,7 +93,26 @@ Use **A** no navegador 1 (o seu de sempre) e entre com **A** também num navegad
 9. **A:** teste *Esconder o perfil*. Na janela anônima aparece *Este perfil não está disponível*.
 10. **B** desliga *Perfil público*: a foto some de `perfis_extra` e o link para de funcionar.
 
-## 7. Apagar a conta
+## 7. Moldura, título e fogo
+
+1. **A**, com o perfil público e no rank: *Editar perfil > Moldura e título*. Escolha uma moldura e um título liberados e espere uns 5 segundos.
+2. No Supabase, **Table Editor > perfis**: a linha de A tem `moldura_id` e `titulo_id` preenchidos.
+3. **B:** abra `#/u/APELIDO-DE-A`: aparecem a moldura em volta da foto, o título embaixo do apelido e o fogo do estágio de A. O mesmo em *Comunidade > Rank*.
+4. Na janela anônima, sem login, a ficha de A também mostra os três.
+5. **Formato inválido é recusado.** No console de **B**:
+
+   ```js
+   await Nuvem.mudarVisual({ moldura: 'A<b>', titulo: '' })
+   ```
+   Deve voltar `ok: false`.
+6. **Nome fora do catálogo é ignorado.** No console de **B**: `await Nuvem.mudarVisual({ moldura: 'nao-existe', titulo: '' })` volta `ok: true`, mas **A** vê o perfil de B sem moldura.
+7. **B não mexe no de A.** No console de **B**, com o `id` de A: `await Nuvem.pedir(Nuvem.rest('perfis', 'id=eq.ID-DA-CONTA-A'), { metodo: 'PATCH', corpo: { moldura_id: null }, prefer: 'return=representation' })` deve voltar `dados: []`, e a moldura de A continua.
+8. **Só o dono restaura.** **B**, no console: `await Nuvem.restaurarVisual('ID-DA-CONTA-A')` deve voltar `ok: false`. **A** (dono) abre `#/u/APELIDO-DE-B` e toca em *Voltar moldura e título ao padrão*: some para todos.
+9. **A:** *Personalizar > Remover moldura* e *Remover título*. Em alguns segundos, some também para B.
+
+> Conta nova: o banco limita a sequência que aceita nos primeiros dias, contra exageros. Por isso o fogo da ficha pública pode começar menor que o do seu aparelho e alcançar depois.
+
+## 8. Apagar a conta
 
 1. **B:** Ajustes > Conta > *Apagar minha conta e meus dados*. Escreva o apelido e confirme.
 2. No Supabase: B sumiu de `perfis`, `perfis_extra`, `dados_privados`, `dados_privados_versoes`, `resumos_publicos` e de **Authentication > Users**.
@@ -101,7 +120,7 @@ Use **A** no navegador 1 (o seu de sempre) e entre com **A** também num navegad
 
 > `apagar_minha_conta` nunca foi testada num banco real. Se ela falhar ao apagar de **Authentication > Users**, apague o usuário à mão pelo painel e me avise para ajustar.
 
-## 8. Nuvem fora do ar
+## 9. Nuvem fora do ar
 
 1. No Supabase, **Project Settings > General > Pause project** (ou espere o plano grátis pausar).
 2. Abra o site: tudo funciona no aparelho, e aparece *"Nuvem indisponível agora"* onde for preciso.

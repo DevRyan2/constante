@@ -21,7 +21,9 @@ const fotoValida = f => typeof f === 'string' && f.length <= 24576 && FOTO_OK.te
 
 /* ---------- a bolinha: foto, ou avatar, ou iniciais, ou o ícone de pessoa ---------- */
 const iniciais = apelido => { const p = String(apelido || '').replace(/([a-z])([A-Z])/g, '$1_$2').split(/[_\d\s]+/).filter(Boolean); return ((p[0] || String(apelido || '').replace(/_/g, ''))[0] || '') + (p[1]?.[0] || ''); };
-function bolinha({ foto, avatar: av, apelido } = {}, classe = '') {
+// Com moldura_id do catálogo, a moldura entra em volta (js/visual.js). Id que não existe é ignorado.
+const bolinha = (quem = {}, classe = '') => Visual.comMoldura(bolinhaSemMoldura(quem, classe), quem?.moldura_id, classe);
+function bolinhaSemMoldura({ foto, avatar: av, apelido } = {}, classe = '') {
   const letras = iniciais(apelido).toUpperCase(), reserva = letras ? `<b>${esc(letras)}</b>` : icone('pessoa');
   if (fotoValida(foto)) return `<span class="bolinha ${classe}" aria-hidden="true"><span class="bolinha-reserva">${reserva}</span><img src="${esc(foto)}" alt="" width="${LADO_FOTO}" height="${LADO_FOTO}"></span>`;
   if (av && AVATARES.includes(av)) return `<span class="bolinha com-avatar ${classe}" aria-hidden="true">${avatar(av)}</span>`;
@@ -80,7 +82,7 @@ const Perfil = {
   // Quem sou eu, com ou sem conta.
   eu() {
     const l = this.ler(), p = Nuvem.logado() ? Conta.perfil : null;
-    return { apelido: p?.apelido || l.apelido || '', avatar: p?.avatar || l.avatar || '', foto: fotoValida(l.foto), publico: Boolean(p?.publico), rank: Boolean(p?.publico && p?.participa_rank), conta: Boolean(p), mostrarProjetos: l.mostrarProjetos === true, mostrarConquistas: l.mostrarConquistas !== false };
+    return { apelido: p?.apelido || l.apelido || '', avatar: p?.avatar || l.avatar || '', foto: fotoValida(l.foto), publico: Boolean(p?.publico), rank: Boolean(p?.publico && p?.participa_rank), conta: Boolean(p), mostrarProjetos: l.mostrarProjetos === true, mostrarConquistas: l.mostrarConquistas !== false, moldura_id: Visual.meu('moldura'), titulo_id: Visual.meu('titulo') };
   },
 
   /* ---------- a bolinha no topo e o menu ---------- */
@@ -90,7 +92,7 @@ const Perfil = {
   },
   abrirMenu(el) {
     const eu = this.eu(), n = Progresso.nivel(), seq = Progresso.sequencia(), { curso, aba } = rota(), nuvem = Nuvem.configurada(), logado = Nuvem.logado();
-    Folha.abrir(`<a class="folha-topo" href="#/perfil">${bolinha(eu, 'media')}<span><strong>${esc(eu.apelido || 'Meu perfil')}</strong><small>${esc(Projetos.titulo().nome)} · Nível ${n.n}</small><small>${chama(seq.fechouHoje)} ${plural(seq.atual, 'dia seguido', 'dias seguidos')}</small></span></a>
+    Folha.abrir(`<a class="folha-topo" href="#/perfil">${bolinha(eu, 'media')}<span><strong>${esc(eu.apelido || 'Meu perfil')}</strong>${Visual.tituloHtml(eu.titulo_id)}<small>${esc(Projetos.titulo().nome)} · Nível ${n.n}</small><small>${Fogo.meu()} ${plural(seq.atual, 'dia seguido', 'dias seguidos')}</small></span></a>
       ${logado ? `<div class="sync-linha" data-sync-status aria-live="polite">${Sincronia.statusHtml()}</div>` : ''}
       <nav aria-label="Menu do perfil">
         ${nuvem && !logado ? itemFolha('Entrar', 'enviar', { ir: '#/ajustes/conta', extra: '<small>grátis e opcional</small>' }) : ''}
@@ -151,6 +153,7 @@ const Perfil = {
         <p class="miudo">De 3 a 20 caracteres: letras sem acento, números e _. Não use o seu nome real.</p>
         <details class="revelar" ${eu.foto ? '' : 'open'}><summary>${icone('estrela')}Desenho no lugar da foto${icone('abrir', 'giro')}</summary><div>
           <fieldset class="avatares"><legend class="so-leitor">Avatar</legend>${eu.conta ? '' : `<label class="avatar-opcao"><input type="radio" name="avatar" value="" ${eu.avatar ? '' : 'checked'}>${bolinha({ apelido: eu.apelido })}<span class="so-leitor">Só as iniciais</span></label>`}${AVATARES.map(a => `<label class="avatar-opcao"><input type="radio" name="avatar" value="${a}" ${a === eu.avatar ? 'checked' : ''}>${avatar(a)}<span class="so-leitor">${a}</span></label>`).join('')}</fieldset></div></details>
+        <button type="button" class="botao visual-abrir" id="abrir-visual">${icone('estrela')}Moldura e título</button>
         ${nuvem ? `<div class="editar-chaves"><h3>O que os outros veem</h3>
           ${eu.conta ? '' : '<p class="miudo">Para ter um perfil público, <a href="#/ajustes/conta" data-acao="fecharJanela">entre na sua conta</a>. A foto e o apelido daqui funcionam sem ela.</p>'}
           ${chave('Perfil público', 'publico', eu.publico, 'Qualquer pessoa com o link vê a ficha, mesmo sem conta. Nunca o e-mail, as anotações, o diário nem as horas.', !eu.conta)}
@@ -161,13 +164,17 @@ const Perfil = {
         <div class="acoes fim"><button type="button" class="botao" data-acao="fecharJanela">Cancelar</button><button class="botao principal">Salvar</button></div>
       </form>`, { classe: 'larga' });
     const form = $('#form-perfil', d), erro = $('.erro-form', d), arquivo = $('#foto-arquivo', d);
-    const rever = () => { $('#foto-agora', d).innerHTML = bolinha({ foto, avatar: form.elements.avatar?.value, apelido: form.elements.apelido.value }, 'grande'); $('#foto-tirar', d).hidden = !foto; };
+    const rever = () => { $('#foto-agora', d).innerHTML = bolinha({ moldura_id: eu.moldura_id, foto, avatar: form.elements.avatar?.value, apelido: form.elements.apelido.value }, 'grande'); $('#foto-tirar', d).hidden = !foto; };
     arquivo.onchange = async () => {
       erro.textContent = '';
       try { foto = await this.prepararFoto(arquivo.files[0]); } catch (e) { erro.textContent = e.message; }
       arquivo.value = '';
       rever();
     };
+    // Salva o que já foi mexido e só então abre a tela Personalizar.
+    let depois = '';
+    $('#abrir-visual', d).onclick = () => { depois = 'personalizar'; form.requestSubmit(); };
+    $('.acoes.fim .principal', d).onclick = () => { depois = ''; };
     $('#foto-tirar', d).onclick = () => { foto = ''; rever(); };
     form.onchange = e => {
       if (e.target.name === 'avatar') rever();
@@ -194,7 +201,7 @@ const Perfil = {
       Interface.fechar();
       Interface.aviso('Perfil salvo.', 'certo');
       if (eu.conta) { await this.enviarExtra({ forcar: true }); Comunidade.cache = {}; Comunidade.enviarResumo({ forcar: true }); }
-      desenhar();
+      if (depois === 'personalizar') Acoes.personalizar(); else desenhar();
     };
   },
 
@@ -229,8 +236,10 @@ const Perfil = {
     const projetos = (Array.isArray(x.projetos) ? x.projetos : []).filter(p => p && typeof p.nome === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.data));
     const num = (nome, valor) => `<div><dt>${nome}</dt><dd>${valor}</dd></div>`, atual = Number(x.sequencia_atual) || 0;
     return `<div class="ficha">
-      <div class="ficha-topo">${bolinha(x, 'enorme')}<div><h2>${esc(x.apelido || 'Você')}</h2><p class="suave">${x.titulo ? `${esc(x.titulo)} · ` : ''}Nível ${Number(x.nivel) || 1}${curso ? `<br>Estudando ${esc(curso)}` : ''}</p></div></div>
+      <div class="ficha-topo">${bolinha(x, 'enorme')}<div><h2>${esc(x.apelido || 'Você')}</h2>${Visual.tituloHtml(x.titulo_id)}<p class="suave">${x.titulo ? `${esc(x.titulo)} · ` : ''}Nível ${Number(x.nivel) || 1}${curso ? `<br>Estudando ${esc(curso)}` : ''}</p></div></div>
       <dl class="ficha-numeros">${num('XP total', decimal(Number(x.xp_total) || 0, 0))}${num('Sequência atual', plural(atual, 'dia', 'dias'))}${num('Maior sequência', plural(Math.max(Number(x.sequencia_maxima) || 0, atual), 'dia', 'dias'))}${extras}</dl>
+      <div class="ficha-fogo"><span class="ficha-chama">${x.meu ? Fogo.meu() : fogo({ dias: atual })}</span>
+        <div><b>${esc(x.meu ? Fogo.nomeAgora() : atual ? Fogo.estagio(atual).nome : 'Brasa, pronta para acender')}</b>${x.meu ? Fogo.proximoHtml(atual) : ''}</div>${Fogo.selo(x.meu ? Fogo.maior() : Fogo.indice(Math.max(Number(x.sequencia_maxima) || 0, atual)))}</div>
       ${x.conquistas ? `<div class="titulo-secao"><h3>Conquistas <small class="suave">${lista.length}</small></h3>${x.meu && lista.length > todas ? '<a class="link" href="#/conquistas">Ver todas</a>' : ''}</div>
         ${lista.length ? `<ul class="ficha-conquistas">${lista.slice(0, todas).map(c => `<li class="rar-${c.raridade}" title="${esc(c.nome)}"><span class="selo-desenho">${desenhoConquista({ ...c, ganhou: true })}</span><small>${esc(c.nome)}</small></li>`).join('')}</ul>${!x.meu && lista.length > todas ? `<details class="revelar ficha-mais"><summary>Ver todas${icone('abrir', 'giro')}</summary><div><ul class="ficha-conquistas">${lista.slice(todas).map(c => `<li class="rar-${c.raridade}"><span class="selo-desenho">${desenhoConquista({ ...c, ganhou: true })}</span><small>${esc(c.nome)}</small></li>`).join('')}</ul></div></details>` : ''}` : '<p class="suave">Nenhuma ainda.</p>'}` : ''}
       ${x.projetos ? `<h3>Projetos concluídos <small class="suave">${projetos.length}</small></h3>${projetos.length ? `<ul class="ficha-projetos">${projetos.map(p => `<li>${icone('bandeira')}<span>${esc(p.nome)}</span><small>${esc(dataCurta(p.data))} de ${esc(p.data.slice(0, 4))}</small></li>`).join('')}</ul>` : '<p class="suave">Nenhum ainda.</p>'}` : ''}
@@ -271,7 +280,7 @@ function telaPerfil() {
   const dias = Object.entries(Estado.dados.dias).filter(([dia, r]) => dia >= seg && r.fechado).length, desde = Math.max(0, diasEntre(chaveDia(new Date(Estado.dados.criadoEm)), chaveDia()));
   const tempo = desde < 1 ? 'começou hoje' : desde < 60 ? plural(desde, 'dia', 'dias') : plural(Math.floor(desde / 30), 'mês', 'meses');
   return `<div class="titulo-tela"><div><h1>Meu perfil</h1><p class="suave">${eu.publico ? 'O seu perfil está público: quem tem o link vê a ficha.' : 'Só você vê esta página.'}</p></div>
-      <div class="acoes"><button class="botao principal" data-acao="editarPerfil">${icone('lapis')}Editar perfil</button>${eu.publico ? `<button class="botao" data-acao="copiarLinkPerfil">${icone('link')}Copiar link do meu perfil</button>` : ''}</div></div>
+      <div class="acoes"><button class="botao principal" data-acao="editarPerfil">${icone('lapis')}Editar perfil</button><button class="botao" data-acao="personalizar">${icone('estrela')}Moldura e título</button>${eu.publico ? `<button class="botao" data-acao="copiarLinkPerfil">${icone('link')}Copiar link do meu perfil</button>` : ''}</div></div>
     <section class="cartao">${Perfil.ficha(f, { extras: `<div><dt>Estudei nesta semana</dt><dd>${plural(dias, 'dia', 'dias')}</dd></div><div><dt>No Constante há</dt><dd>${tempo}</dd></div>` })}</section>
     <section class="cartao"><div class="titulo-secao"><h2>O que eu já sei fazer</h2><a class="link" href="#/projetos">Ver projetos</a></div>
       ${sabe.length ? `<ul class="habilidades">${sabe.map(h => `<li class="sabe">${icone('certo')}<span>${esc(h.nome)}</span><small>${esc(h.curso.nome)}</small></li>`).join('')}</ul>` : '<p class="suave">Registre um desafio ou projeto e as suas habilidades aparecem aqui.</p>'}</section>
@@ -290,6 +299,6 @@ function telaPerfilPublico() {
   const x = g.dados, logado = Nuvem.logado();
   return `<section class="cartao">${Perfil.ficha(x)}
       <div class="acoes ficha-acoes">${meu ? `<a class="botao" href="#/perfil">Ver o meu perfil completo</a><button class="botao" data-acao="copiarLinkPerfil">${icone('link')}Copiar link</button>` : logado ? `<button class="botao pequeno" data-acao="denunciarPublico" data-id="${esc(x.apelido)}">${icone('alerta')}Denunciar</button>` : ''}
-      ${Nuvem.dono && !meu ? `<button class="botao pequeno" data-acao="donoEsconder" data-id="foto|${esc(x.apelido)}">Esconder a foto</button><button class="botao pequeno" data-acao="donoEsconder" data-id="perfil|${esc(x.apelido)}">Esconder o perfil</button>` : ''}</div></section>
+      ${Nuvem.dono && !meu ? `<button class="botao pequeno" data-acao="donoEsconder" data-id="foto|${esc(x.apelido)}">Esconder a foto</button><button class="botao pequeno" data-acao="donoEsconder" data-id="perfil|${esc(x.apelido)}">Esconder o perfil</button>${x.moldura_id || x.titulo_id ? `<button class="botao pequeno" data-acao="donoEsconder" data-id="visual|${esc(x.apelido)}">Voltar moldura e título ao padrão</button>` : ''}` : ''}</div></section>
     ${logado ? '' : '<p class="miudo convite">Também quer estudar com constância? O Constante é grátis. <a href="#/">Conhecer</a> ou <a href="#/ajustes/conta">entrar</a>.</p>'}`;
 }

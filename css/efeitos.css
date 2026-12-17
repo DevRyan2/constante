@@ -43,12 +43,12 @@
 /* ---------- foguinho: fagulhas e clarão, mais fortes em sequências maiores ---------- */
 .efeitos .brasas { display: block; position: absolute; inset: 0; pointer-events: none; }
 .brasas + .chama { position: relative; }
-.efeitos .brasas::before { content: ''; position: absolute; inset: -8%; border-radius: 50%; background: radial-gradient(circle at 50% 62%, rgb(255 122 26 / .55), transparent 64%); animation: clarear 2.4s ease-in-out infinite alternate; }
+.efeitos .brasas::before { content: ''; position: absolute; inset: -8%; border-radius: 50%; background: radial-gradient(circle at 50% 62%, color-mix(in srgb, var(--brasa, #FF7A1A) 50%, transparent), transparent 64%); animation: clarear 2.4s ease-in-out infinite alternate; }
 .efeitos .brasas.forca-1::before { opacity: .35; } .efeitos .brasas.forca-2::before { opacity: .5; }
 .efeitos .brasas.forca-4::before { inset: -16%; } .efeitos .brasas.forca-5::before { inset: -24%; }
 @keyframes clarear { from { transform: scale(.9); } to { transform: scale(1.08); } }
-.efeitos .brasas i { position: absolute; bottom: 34%; width: 5px; height: 5px; border-radius: 50%; background: #FFB347; opacity: 0; animation: subir var(--t) ease-out var(--a) infinite; }
-.efeitos .brasas i:nth-child(3n) { background: #FF6A2B; }
+.efeitos .brasas i { position: absolute; bottom: 34%; width: 5px; height: 5px; border-radius: 50%; background: var(--brasa, #FFB347); opacity: 0; animation: subir var(--t) ease-out var(--a) infinite; }
+.efeitos .brasas i:nth-child(3n) { background: var(--brasa2, #FF6A2B); }
 @keyframes subir { from { opacity: 0; transform: translate(0, 0) scale(var(--e)); } 18% { opacity: 1; } to { opacity: 0; transform: translate(var(--x), -92px) scale(.2); } }
 .efeitos .forca-3 + .chama .chama-fora, .efeitos .forca-4 + .chama .chama-fora, .efeitos .forca-5 + .chama .chama-fora { animation-duration: 1.5s; }
 .efeitos .forca-3 + .chama .chama-dentro, .efeitos .forca-4 + .chama .chama-dentro, .efeitos .forca-5 + .chama .chama-dentro { animation-duration: 1s; }

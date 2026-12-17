@@ -14,6 +14,7 @@
    'constante:nuvem-simulada-fora' = '1' imita a nuvem fora do ar.
    'constante:nuvem-simulada-quem' = e-mail de quem "entra com Google".
    'constante:nuvem-simulada-sem-migracao' = '1' imita o banco sem nuvem/migracao-perfil.sql.
+   'constante:nuvem-simulada-sem-visual' = '1' imita o banco sem nuvem/migracao-visual.sql.
    'constante:nuvem-simulada-falhas' = '503,429' responde esses erros nas próximas gravações de dados.
    NuvemSimulada.gravacoes() conta as gravações de dados aceitas e recusadas.
    ===================================================================== */
@@ -44,10 +45,10 @@ const NuvemSimulada = {
 
   /* ---------- ajudantes dos testes ---------- */
   // Cria outra pessoa já com perfil e resumo (ex.: um amigo).
-  semear({ email, apelido, avatar = 'estrela', publico = true, rank = true, resumo = null, criadoHa = 30 }) {
+  semear({ email, apelido, avatar = 'estrela', publico = true, rank = true, resumo = null, criadoHa = 30, moldura_id = null, titulo_id = null }) {
     const b = this.banco(), id = this.usuario(b, email);
     b.perfis = b.perfis.filter(p => p.id !== id);
-    b.perfis.push({ id, apelido, avatar, publico, participa_rank: rank, oculto: false, criado_em: new Date(Date.now() - criadoHa * 864e5).toISOString() });
+    b.perfis.push({ id, apelido, avatar, publico, participa_rank: rank, moldura_id, titulo_id, oculto: false, criado_em: new Date(Date.now() - criadoHa * 864e5).toISOString() });
     if (resumo) { b.resumos = b.resumos.filter(r => r.id !== id); b.resumos.push({ id, semana: this.segunda(), conquistas: [], nivel: 1, titulo: '', curso_atual: 'ia', xp_total: 0, xp_semana: 0, dias_semana: 0, sequencia_atual: 0, sequencia_maxima: 0, ...resumo, atualizado_em: new Date(Date.now() - 3600e3).toISOString() }); }
     b.dados = b.dados.filter(d => d.id !== id);
     b.dados.push({ id, conteudo: 'txt:{"segredo":"dados privados de ' + apelido + '"}', versao: 8, revisao: 1, atualizado_em: new Date().toISOString() });
@@ -60,6 +61,9 @@ const NuvemSimulada = {
   // Faz todos os logins desta nuvem vencerem (só o token curto; a renovação continua valendo).
   vencerLogins() { const b = this.banco(); for (const k of Object.keys(b.tokens)) b.tokens[k].expira = 0; this.guardar(b); },
   migrada: () => localStorage.getItem('constante:nuvem-simulada-sem-migracao') !== '1',
+  visual: () => NuvemSimulada.migrada() && localStorage.getItem('constante:nuvem-simulada-sem-visual') !== '1',
+  // Uma linha de "perfis" como o banco a mostra: as duas colunas só existem com nuvem/migracao-visual.sql.
+  linhaPerfil(p) { const { moldura_id = null, titulo_id = null, ...resto } = p; return this.visual() ? { ...resto, moldura_id, titulo_id } : resto; },
   FOTO_OK: /^data:image\/(jpeg;base64,\/9j\/|webp;base64,UklGR)[A-Za-z0-9+/]+={0,2}$/,
   // As mesmas contas de guardar_versao (nuvem/migracao-perfil.sql): sem repetir e só as 3 últimas de cada pessoa.
   guardarVersao(b, linha) {
@@ -73,7 +77,7 @@ const NuvemSimulada = {
     if (!p) return null;
     const r = b.resumos.find(x => x.id === p.id), e = b.extras.find(x => x.id === p.id);
     return { apelido: p.apelido, avatar: e?.foto_oculta ? null : p.avatar, foto: e?.foto_oculta ? null : e?.foto || null, nivel: r?.nivel || 1, titulo: r?.titulo || null, curso_atual: r?.curso_atual || null, sequencia_atual: r?.sequencia_atual || 0, sequencia_maxima: r?.sequencia_maxima || 0, xp_total: r?.xp_total || 0,
-      conquistas: e && !e.mostrar_conquistas ? null : r?.conquistas || [], projetos: e?.mostrar_projetos ? e.projetos : null };
+      ...(this.visual() ? { moldura_id: p.moldura_id || null, titulo_id: p.titulo_id || null } : {}), conquistas: e && !e.mostrar_conquistas ? null : r?.conquistas || [], projetos: e?.mostrar_projetos ? e.projetos : null };
   },
   ultimoLink() { return this.banco().ultimoLink; },
   segunda() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return chaveDia(d); },
@@ -131,6 +135,7 @@ const NuvemSimulada = {
       const nome = caminho.slice('/rest/v1/rpc/'.length);
       const daMigracao = ['ver_perfil', 'guardar_versao_atual', 'salvar_perfil_extra', 'rank_semanal_foto', 'denunciar_apelido', 'marcar_foto_oculta'].includes(nome);
       if (daMigracao && !this.migrada()) return resposta(404, { code: 'PGRST202', message: 'Could not find the function in the schema cache' });
+      if (['rank_semanal_visual', 'restaurar_visual'].includes(nome) && !this.visual()) return resposta(404, { code: 'PGRST202', message: 'Could not find the function in the schema cache' });
       if (sessao && !eu) return resposta(401, { code: 'PGRST301', message: 'JWT expired' });
       if (nome === 'ver_perfil') return resposta(200, this.verPerfil(b, corpo.p_apelido));
       if (!eu) return resposta(401, { code: '42501', message: 'permission denied for function' });
@@ -146,7 +151,12 @@ const NuvemSimulada = {
         b.extras.push({ id: eu, foto, foto_oculta: antes?.foto_oculta || false, mostrar_projetos: Boolean(corpo.p_mostrar_projetos), mostrar_conquistas: corpo.p_mostrar_conquistas !== false, projetos });
         return resposta(204);
       }
-      if (nome === 'rank_semanal_foto') return resposta(200, this.rankSemanal(b, eu, corpo.p_tipo).map(x => { const e = b.extras.find(y => y.id === x.id); return { ...x, avatar: e?.foto_oculta ? null : x.avatar, foto: e?.foto_oculta ? null : e?.foto || null }; }));
+      if (nome === 'restaurar_visual') {
+        if (!ehDono(eu)) return resposta(400, { code: 'P0001', message: 'só o dono do site pode fazer isso' });
+        b.perfis.filter(x => x.id === corpo.p_alvo).forEach(x => Object.assign(x, { moldura_id: null, titulo_id: null }));
+        return resposta(204);
+      }
+      if (nome === 'rank_semanal_foto' || nome === 'rank_semanal_visual') return resposta(200, this.rankSemanal(b, eu, corpo.p_tipo).map(x => { const e = b.extras.find(y => y.id === x.id), pf = b.perfis.find(y => y.id === x.id); return { ...x, ...(nome === 'rank_semanal_visual' ? { moldura_id: pf.moldura_id || null, titulo_id: pf.titulo_id || null } : {}), avatar: e?.foto_oculta ? null : x.avatar, foto: e?.foto_oculta ? null : e?.foto || null }; }));
       if (nome === 'marcar_foto_oculta') {
         if (!ehDono(eu)) return resposta(400, { code: 'P0001', message: 'só o dono do site pode fazer isso' });
         let e = b.extras.find(x => x.id === corpo.p_alvo);
@@ -219,7 +229,8 @@ const NuvemSimulada = {
       configuracao_curso: () => true,
     }[tabela];
 
-    if (metodo === 'GET') return resposta(200, mostrar(linhas.filter(x => pode(x) && casa(x))));
+    if (tabela === 'perfis' && !this.visual() && colunas.some(c => ['moldura_id', 'titulo_id'].includes(c))) return resposta(400, { code: '42703', message: 'column perfis.moldura_id does not exist' });
+    if (metodo === 'GET') return resposta(200, mostrar(linhas.filter(x => pode(x) && casa(x)).map(x => tabela === 'perfis' ? this.linhaPerfil(x) : x)));
 
     if (tabela === 'perfis') {
       if (!eu) return resposta(401, { message: 'JWT' });
@@ -230,14 +241,17 @@ const NuvemSimulada = {
         if (b.perfis.some(x => x.id === eu)) return resposta(409, { code: '23505', message: 'duplicate key' });
         const novo = { id: eu, apelido: corpo.apelido, avatar: corpo.avatar, publico: false, participa_rank: false, oculto: false, criado_em: new Date().toISOString(), ...{ publico: Boolean(corpo.publico), participa_rank: Boolean(corpo.participa_rank) } };
         b.perfis.push(novo);
-        return resposta(201, [novo]);
+        return resposta(201, [this.linhaPerfil(novo)]);
       }
       if (metodo === 'PATCH') {
-        if (Object.keys(corpo).some(k => !['apelido', 'avatar', 'publico', 'participa_rank'].includes(k))) return proibido();   // coluna sem permissão (ex.: oculto)
+        const doVisual = ['moldura_id', 'titulo_id'];
+        if (!this.visual() && Object.keys(corpo).some(k => doVisual.includes(k))) return resposta(400, { code: 'PGRST204', message: "Could not find the 'moldura_id' column of 'perfis' in the schema cache" });
+        if (doVisual.some(k => corpo[k] != null && !/^[a-z0-9-]{1,40}$/.test(corpo[k]))) return resposta(400, { code: '23514', message: 'violates check constraint' });
+        if (Object.keys(corpo).some(k => !['apelido', 'avatar', 'publico', 'participa_rank', ...doVisual].includes(k))) return proibido();   // coluna sem permissão (ex.: oculto)
         if (corpo.apelido !== undefined && (!/^[A-Za-z0-9_]{3,20}$/.test(corpo.apelido) || b.perfis.some(x => x.id !== eu && x.apelido.toLowerCase() === corpo.apelido.toLowerCase()))) return resposta(409, { code: '23505', message: 'duplicate key' });
         const meus = b.perfis.filter(x => x.id === eu && casa(x));
         meus.forEach(x => { if (x.publico && corpo.publico === false) b.extras.filter(e => e.id === x.id).forEach(e => Object.assign(e, { foto: null, projetos: [] })); Object.assign(x, corpo); });
-        return resposta(200, meus);
+        return resposta(200, meus.map(x => this.linhaPerfil(x)));
       }
       return proibido();
     }

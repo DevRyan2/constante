@@ -28,7 +28,7 @@ const fichaCurso = () => ({ videos: {}, pesos: {}, pesosModulos: {}, temas: {}, 
 
 function estadoInicial() {
   return {
-    versao: 8,
+    versao: 9,
     criadoEm: Date.now(),
     xpDesde: Date.now(),   // a partir daqui vale a tabela nova de XP (veja XP em progresso.js)
     regrasDesde: '',       // dia em que os dados viraram versão 5. Vazio para quem começou nela
@@ -82,6 +82,11 @@ function estadoInicial() {
     versaoVista: 0,     // a última versão do site cujas novidades você viu (js/novidades.js)
     boasVindas: null,   // boas-vindas de 3 passos (js/boas-vindas.js): 'pendente' na primeira visita, depois 'feito'
     escolhaEm: 0,       // quando você escolheu "Qual manter?" ou voltou a uma versão da nuvem: vale mais que a pontuação (js/sincronia.js)
+    // Fogo, molduras e títulos (js/fogo.js e js/visual.js). Só enfeite: nada aqui entra em conta de XP ou sequência.
+    // moldura e titulo -> o que você escolheu. liberados -> id: quando ganhou (nunca sai). fogoMaior -> o maior estágio já alcançado.
+    // fogoVisto -> até qual estágio já comemorou. calculadoEm -> quando o que você já merecia foi calculado.
+    // aviso -> quantos foram liberados nessa conta, esperando a janela. destravou -> exercícios refeitos depois de travar.
+    visual: { moldura: '', titulo: '', liberados: {}, fogoMaior: 0, fogoVisto: 0, calculadoEm: 0, aviso: 0, destravou: 0 },
     ultimoBackup: null,
     adiarBackup: null,
   };
@@ -239,6 +244,10 @@ const Estado = {
     limpo.refazer = Array.isArray(limpo.refazer) ? limpo.refazer.filter(r => r && typeof r.chave === 'string') : [];
     if (!limpo.ambiente || typeof limpo.ambiente !== 'object' || Array.isArray(limpo.ambiente)) limpo.ambiente = {};
     for (const [id, p] of Object.entries(limpo.praticas)) if (!p || !Array.isArray(p.feitos)) delete limpo.praticas[id]; else p.feitos = p.feitos.filter(f => f && typeof f.id === 'string' && Number.isFinite(f.quando));
+    const vis = limpo.visual, inteiro = n => Math.max(0, Math.floor(Number(n)) || 0);
+    for (const campo of ['fogoMaior', 'fogoVisto', 'calculadoEm', 'aviso', 'destravou']) vis[campo] = inteiro(vis[campo]);
+    vis.fogoMaior = Math.min(vis.fogoMaior, 6); vis.fogoVisto = Math.min(vis.fogoVisto, 6);
+    vis.liberados = Object.fromEntries(Object.entries(vis.liberados).filter(([id, quando]) => /^[a-z0-9-]{1,40}$/.test(id) && Number.isFinite(quando)));
     for (const ficha of Object.values(limpo.cursos)) ficha.tarefas = ficha.tarefas.filter(t => t && typeof t.id === 'string' && typeof t.tipo === 'string');
     this.dados = limpo;
     this.bloqueado = '';

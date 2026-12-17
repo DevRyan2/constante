@@ -512,6 +512,8 @@ const Progresso = {
       cel.nivel = n;
       eventos.push({ tipo: 'nivel', grande: true, icone: 'faisca', titulo: `Nível ${n}`, texto: 'Todo o seu estudo, em qualquer curso, soma aqui.' });
     }
+    eventos.push(...Visual.conferir({ silencioso }));   // molduras e títulos novos (js/visual.js). Antes do fogo: é ele quem marca a primeira conta como feita
+    Fogo.conferir();   // guarda o maior estágio do fogo e marca a comemoração de um estágio novo (js/fogo.js)
     Estado.salvar();
     return silencioso ? [] : eventos;
   },

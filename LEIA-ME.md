@@ -87,6 +87,14 @@ A página *Projetos* (menu da esquerda) mostra o seu título (sobe com os desafi
 
 Cada conquista tem um desenho em SVG (sem imagens de fora), com a moldura do nível: bronze, prata (com anel), roxo (com gemas) e dourado (com coroa e faíscas). A biblioteca fica em `js/desenhos.js`, com 40 desenhos. Para uma conquista nova escolher o seu, escreva uma linha em `DESENHO_DA_CONQUISTA`, por exemplo `'minha-conquista': 'foguete',`. O "Primeiro Vídeo" de cada curso usa o campo `desenho` do arquivo do curso.
 
+## Fogo, molduras e títulos
+
+O **fogo** muda de forma e de cor com a sequência: brasa (0), chama pequena (1), intensa (7), azul (30), roxa (100), verde-água (200) e dourada (365). Se a sequência cai, o estágio cai junto, mas o selinho *Maior fogo* do perfil fica. As regras da sequência são as mesmas de sempre.
+
+**Molduras** (24) e **títulos** (43) enfeitam o perfil. Alguns já vêm liberados; os outros se ganham estudando, e o que você ganhou nunca sai. Escolha em *Editar perfil > Moldura e título*. Nada disso dá XP.
+
+Para criar um item, escreva uma linha em `js/visual-catalogo.js` (o arquivo explica cada campo). **Nunca mude um `id` já publicado:** ele está salvo nos dados das pessoas. Os estágios do fogo ficam em `ESTAGIOS`, no `js/fogo.js`.
+
 ## Tela de pausa
 
 Quando o foco acaba, a pausa começa sozinha e o site escurece de leve, com o tempo dela grande no meio da tela (*Hora de pausar*, curta ou longa). Se um vídeo estava tocando, ele para e volta de onde estava quando a pausa acabar ou for pulada.
@@ -280,7 +288,8 @@ A janela aparece **toda vez que a página é carregada no dia da novidade**, com
 | `js/nuvem.js` | A única porta para a nuvem (API REST com `fetch`, login PKCE) |
 | `js/nuvem-simulada.js` | Nuvem de mentira, só para testes (liga com `constante:nuvem-simulada` = 1) |
 | `js/conta.js`, `js/sincronia.js`, `js/comunidade.js`, `js/config-cursos.js` | Conta e privacidade, backup na nuvem, Comunidade e rank, edições do dono para todos |
-| `nuvem/esquema.sql`, `nuvem/migracao-perfil.sql`, `nuvem/PASSO-A-PASSO.md`, `nuvem/TESTE-COM-DUAS-CONTAS.md` | O banco (tabelas e regras), como ligar e como testar com um amigo |
+| `js/fogo.js`, `js/visual.js`, `js/visual-catalogo.js`, `css/visual.css` | O fogo da sequência, as molduras, os títulos e a tela *Personalizar* |
+| `nuvem/esquema.sql`, `nuvem/migracao-perfil.sql`, `nuvem/migracao-visual.sql`, `nuvem/PASSO-A-PASSO.md`, `nuvem/TESTE-COM-DUAS-CONTAS.md` | O banco (tabelas e regras), como ligar e como testar com um amigo |
 | `js/dono.js`, `js/boas-vindas.js` | Modo dono (com *Exportar alterações dos cursos*) e as boas-vindas de 3 passos |
 | `js/travado.js`, `js/ambiente.js` | *Estou travado* e *Preparar ambiente* (com os itens comuns: Python, VS Code, Git...) |
 | `js/historico.js`, `js/desenhos.js`, `js/frases-pausa.js`, `js/sobre.js`, `js/versao.js` | Histórico, desenhos das conquistas, frases da pausa e *Sobre este site* |

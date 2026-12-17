@@ -120,9 +120,10 @@ const DonoNuvem = {
   async carregar() {
     const [d, h, o] = await Promise.all([Nuvem.denuncias(), Nuvem.pedir(Nuvem.rest('perfis_extra', 'select=id&foto_oculta=eq.true&limit=100')), Nuvem.pedir(Nuvem.rest('perfis', 'select=id,apelido,avatar,publico,oculto&oculto=eq.true&order=apelido.asc&limit=200'))]);
     if (!d.ok) { this.dados = { erro: d.erro }; return desenhar(); }
-    const ids = [...new Set([...d.dados.map(x => x.alvo), ...(h.ok ? h.dados : []).map(x => x.id)])], p = await Nuvem.perfisPorIds(ids), f = await Nuvem.fotosPorIds([...ids, ...(o.ok ? o.dados : []).map(x => x.id)]);
+    const ids = [...new Set([...d.dados.map(x => x.alvo), ...(h.ok ? h.dados : []).map(x => x.id)])], p = await Nuvem.perfisPorIds(ids), todos = [...ids, ...(o.ok ? o.dados : []).map(x => x.id)], [f, v] = await Promise.all([Nuvem.fotosPorIds(todos), Nuvem.visuaisPorIds(todos)]);
     this.dados = { denuncias: d.dados, perfis: Object.fromEntries((p.dados || []).map(x => [x.id, x])), ocultos: o.ok ? o.dados : [],
-      fotos: Object.fromEntries((f.ok ? f.dados : []).map(x => [x.id, x])), temFotos: f.ok };   // sem a migração, os botões da foto não aparecem
+      fotos: Object.fromEntries((f.ok ? f.dados : []).map(x => [x.id, x])), temFotos: f.ok,   // sem a migração, os botões da foto não aparecem
+      visuais: Object.fromEntries((v.ok ? v.dados : []).map(x => [x.id, x])) };
     if (rota().aba === 'dono') desenhar();
   },
   async ocultar(id, sim) {
@@ -136,12 +137,19 @@ const DonoNuvem = {
     Interface.aviso(r.ok ? (sim ? 'Foto escondida. No lugar dela aparecem as iniciais.' : 'Foto visível de novo.') : Nuvem.faltaMigracao(r) ? 'Falta rodar nuvem/migracao-perfil.sql no Supabase.' : r.erro, r.ok ? 'certo' : 'alerta');
     await this.carregar();
   },
+  // Moldura e título voltam ao padrão. A pessoa pode escolher outros depois.
+  async restaurarVisual(id) {
+    const r = await Nuvem.restaurarVisual(id);
+    Interface.aviso(r.ok ? 'Moldura e título voltaram ao padrão.' : Nuvem.faltaMigracao(r) ? 'Falta rodar nuvem/migracao-visual.sql no Supabase.' : r.erro, r.ok ? 'certo' : 'alerta');
+    await this.carregar();
+  },
   // Pela página pública (#/u/APELIDO).
   async esconderPorApelido(oque, apelido) {
-    if (!await Interface.confirmar(oque === 'foto' ? `Esconder a foto de ${apelido}?` : `Esconder o perfil de ${apelido}?`, 'Nada é apagado. Dá para voltar atrás na tela Dono.', 'Esconder')) return;
+    const visual = oque === 'visual';
+    if (!await Interface.confirmar(visual ? `Voltar a moldura e o título de ${apelido} ao padrão?` : oque === 'foto' ? `Esconder a foto de ${apelido}?` : `Esconder o perfil de ${apelido}?`, visual ? 'O resto do perfil continua igual. A pessoa pode escolher outros depois.' : 'Nada é apagado. Dá para voltar atrás na tela Dono.', visual ? 'Voltar ao padrão' : 'Esconder')) return;
     const id = await Nuvem.idDoApelido(apelido);
     if (!id) return Interface.aviso('Não achei este perfil.', 'alerta');
-    await (oque === 'foto' ? this.ocultarFoto(id, true) : this.ocultar(id, true));
+    await (visual ? this.restaurarVisual(id) : oque === 'foto' ? this.ocultarFoto(id, true) : this.ocultar(id, true));
     Perfil.publicos = {}; Comunidade.cache = {};
     desenhar();
   },
@@ -155,8 +163,9 @@ function telaDonoNuvem() {
   if (!Nuvem.logado() || !Nuvem.dono) return `<div class="titulo-tela"><div><h1>Dono</h1></div></div><section class="cartao hist-vazio">${icone('cadeado')}<h2>Só para o dono do site</h2><p class="suave">Com a nuvem ligada, o dono é quem está na tabela "donos" do banco. Veja nuvem/PASSO-A-PASSO.md.</p></section>`;
   const d = DonoNuvem.dados;
   if (!d) { DonoNuvem.carregar(); return `<div class="titulo-tela"><div><h1>Dono</h1></div></div><p class="suave">Carregando…</p>`; }
-  const linhaPerfil = (p, extra = '') => p ? `<span class="pessoa">${bolinha({ ...p, foto: d.fotos?.[p.id]?.foto }, 'pequena')}<strong>${esc(p.apelido)}</strong></span>${extra}${d.fotos?.[p.id]?.foto_oculta ? ' <span class="etiqueta">foto escondida</span>' : ''}` : '<span class="suave">(perfil apagado)</span>';
-  const botaoFoto = p => { const f = p && d.fotos?.[p.id]; return f && (f.foto || f.foto_oculta) ? `<button class="botao pequeno" data-acao="ocultarFoto" data-id="${esc(p.id)}|${f.foto_oculta ? '0' : '1'}">${f.foto_oculta ? 'Mostrar foto' : 'Esconder só a foto'}</button>` : ''; };
+  const linhaPerfil = (p, extra = '') => p ? `<span class="pessoa">${bolinha({ ...p, foto: d.fotos?.[p.id]?.foto, moldura_id: d.visuais?.[p.id]?.moldura_id }, 'pequena')}<strong>${esc(p.apelido)}${Visual.tituloHtml(d.visuais?.[p.id]?.titulo_id)}</strong></span>${extra}${d.fotos?.[p.id]?.foto_oculta ? ' <span class="etiqueta">foto escondida</span>' : ''}` : '<span class="suave">(perfil apagado)</span>';
+  const botaoVisual = p => { const v = d.visuais?.[p?.id]; return v && (v.moldura_id || v.titulo_id) ? `<button class="botao pequeno" data-acao="restaurarVisual" data-id="${esc(p.id)}">Tirar moldura e título</button>` : ''; };
+  const botaoFoto = p => { const f = p && d.fotos?.[p.id]; return botaoVisual(p) + (f && (f.foto || f.foto_oculta) ? `<button class="botao pequeno" data-acao="ocultarFoto" data-id="${esc(p.id)}|${f.foto_oculta ? '0' : '1'}">${f.foto_oculta ? 'Mostrar foto' : 'Esconder só a foto'}</button>` : ''); };
   const soFoto = Object.values(d.perfis || {}).filter(p => d.fotos?.[p.id]?.foto_oculta && !p.oculto && !d.denuncias.some(x => x.alvo === p.id));
   return `<div class="titulo-tela"><div><h1>Dono</h1><p class="suave">Só você vê esta tela. As ações daqui são conferidas pelo banco.</p></div><button class="botao" data-acao="recarregarDono">${icone('trocar')}Atualizar</button></div>
     ${d.erro ? `<p class="recado">${icone('alerta')}<span>${esc(d.erro)}</span></p>` : ''}

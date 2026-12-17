@@ -38,7 +38,7 @@ Pode rodar o arquivo de novo depois (por exemplo, numa versão nova do site): el
 
 ### 2.1. Rodar também a migração do perfil
 
-Ela acrescenta a foto, o perfil público e as versões anteriores da nuvem. **Se você já tinha a nuvem ligada, este é o único passo novo.**
+Ela acrescenta a foto, o perfil público e as versões anteriores da nuvem. Se você já rodou esta, vá para o passo 2.2.
 
 1. Ainda no **SQL Editor**, clique em **New query**.
 2. Abra o arquivo `nuvem/migracao-perfil.sql` deste site, copie **tudo** e cole lá.
@@ -49,6 +49,20 @@ Ela acrescenta a foto, o perfil público e as versões anteriores da nuvem. **Se
 - Pode rodar a migração quantas vezes quiser: ela não apaga dados.
 - **Se um dia rodar o `esquema.sql` de novo, rode a migração logo depois.** O `esquema.sql` devolve uma regra antiga, mais aberta.
 - Enquanto a migração não for rodada, o site funciona como antes. Só a foto para os outros, o link público e "Voltar para a versão anterior" ficam esperando.
+
+### 2.2. Rodar a migração da moldura e do título
+
+Ela faz a moldura e o título do perfil aparecerem para os outros, na ficha pública e no rank. **Se você já tinha rodado as outras duas, este é o único passo novo.**
+
+1. No **SQL Editor**, clique em **New query**.
+2. Abra o arquivo `nuvem/migracao-visual.sql` deste site, copie **tudo** e cole lá.
+3. Clique em **Run**. Deve aparecer *Success. No rows returned*. Se aparecer *Rode antes o nuvem/esquema.sql…*, falta um dos passos anteriores.
+4. Confira em **Table Editor > perfis**: agora existem as colunas `moldura_id` e `titulo_id`.
+
+- A ordem dos três é: `esquema.sql`, `migracao-perfil.sql`, `migracao-visual.sql`.
+- **Se um dia rodar um dos dois primeiros de novo, rode os que vêm depois dele, na ordem.**
+- Pode rodar quantas vezes quiser: não apaga dados.
+- Enquanto não rodar, a moldura e o título funcionam normalmente, mas só cada pessoa vê os seus.
 
 ## 3. Ligar o login por link no e-mail
 
@@ -125,11 +139,12 @@ O seu e-mail aparece só nesse comando, dentro do painel do Supabase. Ele nunca 
 ## Se algo der errado
 
 - **"permission denied for table …"** (ou *for function …* / *for schema public*): falta uma permissão (GRANT). Isso acontece porque o projeto foi criado com o acesso automático desligado, como deve ser. O que fazer:
-  1. Rode de novo o `nuvem/esquema.sql` **inteiro** (o mais novo) no SQL Editor. Ele tem todos os GRANT necessários e não apaga dados. Depois, rode de novo a `nuvem/migracao-perfil.sql`.
+  1. Rode de novo o `nuvem/esquema.sql` **inteiro** (o mais novo) no SQL Editor. Ele tem todos os GRANT necessários e não apaga dados. Depois, rode de novo a `nuvem/migracao-perfil.sql` e a `nuvem/migracao-visual.sql`, nesta ordem.
   2. Se continuar, anote o nome da tabela ou função da mensagem e me avise.
   3. **Não** "conserte" ligando o acesso automático, dando `grant all` nem desligando a RLS de nenhuma tabela: isso abriria os dados para todo mundo.
 - **O progresso não foi salvo na nuvem:** em **Ajustes > Conta**, leia o motivo e abra **Detalhes**: ali fica o código do erro. *Tentar agora* manda de novo.
 - **"Este perfil não está disponível" num perfil que é público:** a migração do passo 2.1 ainda não foi rodada.
+- **A moldura ou o título não aparecem para os outros:** a migração do passo 2.2 ainda não foi rodada, ou o perfil não está público. Depois de rodar, recarregue o site e troque a moldura uma vez.
 - **"Nuvem indisponível agora":** o projeto pode estar pausado (veja o aviso lá em cima) ou sem internet. O site segue no aparelho.
 - **O login volta com erro:** confira o passo 5 (as URLs) e, no Google, a *Callback URL*.
 - **O link do e-mail não chega:** limite de envios. Espere uma hora ou use o Google.

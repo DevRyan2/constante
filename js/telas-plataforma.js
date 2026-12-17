@@ -72,7 +72,7 @@ function menuLateral(curso, link, pct) {
       <div class="lateral-curso"><span class="curso-icone" style="view-transition-name:icone-${curso.id}">${iconeCurso(curso)}</span><div><strong>${esc(curso.nome)}</strong><span>${contar(pct, 'porcento', `lateral-${curso.id}`, true)} concluído</span></div></div>` : '';
   const atalhosDeCurso = curso ? '' : `<div class="lateral-cursos"><h2>Cursos</h2>${listaDeCursos().map(c => `<a href="#/${c.id}" style="--c1:${c.cores[escuro ? 'escuro' : 'claro'].acentoTexto}"><span class="curso-icone">${iconeCurso(c)}</span><span><strong>${esc(c.nome)}</strong><small>${c.modulos.length ? `${porcento(Progresso.percentual(c))}` : 'aguardando vídeos'}</small></span></a>`).join('')}${cursosEmBreve().map(c => `<span class="lateral-breve" style="--c1:${c.cores[escuro ? 'escuro' : 'claro'].acentoTexto}" title="Em breve: ainda sem vídeos"><span class="curso-icone">${iconeCurso(c)}</span><span><strong>${esc(c.nome)}</strong><small>em breve</small></span></span>`).join('')}</div>`;
   return `<aside class="lateral">
-      <a class="marca" href="#/">${chama(true)}<span>Constante</span></a>
+      <a class="marca" href="#/">${chamaDaMarca()}<span>Constante</span></a>
       ${cabeca}
       <nav aria-label="${curso ? 'Seções do curso' : 'Páginas'}">${(curso ? abasDo(curso) : PAGINAS).map(link).join('')}</nav>
       ${atalhosDeCurso}
@@ -92,8 +92,8 @@ function topo(curso, pct) {
   return `<header class="topo">
         ${curso ? `<a class="botao-icone so-celular" href="#/" aria-label="Todos os cursos">${icone('voltar')}</a>
         <div class="topo-progresso"><div class="linha">${rotulo}</div>${barra(pct, 'Progresso do curso', 'viva')}</div>${busca}`
-        : `<a class="marca so-celular" href="#/">${chama(true)}<span>Constante</span></a>${busca}<span class="espaco"></span>`}
-        <a class="chip-fogo ${seq.fechouHoje ? 'aceso' : ''}" href="${curso ? `#/${curso.id}/hoje` : '#/'}" data-dica="${seq.fechouHoje ? 'Dia fechado' : Progresso.descansoHoje() ? 'Dia de descanso' : 'O dia ainda está aberto'}">${chama(seq.fechouHoje)}<b>${seq.atual}</b></a>
+        : `<a class="marca so-celular" href="#/">${chamaDaMarca()}<span>Constante</span></a>${busca}<span class="espaco"></span>`}
+        <a class="chip-fogo ${seq.fechouHoje ? 'aceso' : ''}" href="${curso ? `#/${curso.id}/hoje` : '#/'}" style="--fogo:${Fogo.estagio(seq.atual).b || 'var(--linha)'}" aria-label="Sequência: ${plural(seq.atual, 'dia', 'dias')}. ${Fogo.nomeAgora()}" data-dica="${Fogo.nomeAgora()}. ${seq.fechouHoje ? 'Dia fechado' : Progresso.descansoHoje() ? 'Dia de descanso' : 'O dia ainda está aberto'}">${Fogo.meu()}<b>${seq.atual}</b></a>
         ${Perfil.botao('no-topo')}
       </header>`;
 }

@@ -141,8 +141,6 @@ pre { font: 500 .88rem/1.6 var(--mono); background: var(--fundo2); border: 1px s
 
 .chama { display: block; overflow: visible; }
 .brasas, .raios, #fundo > * { display: none; }
-.chama:not(.acesa) .chama-fora { fill: var(--linha-forte); }
-.chama:not(.acesa) .chama-dentro { fill: var(--cartao2); }
 .chama.acesa .chama-dentro { transform-origin: 50% 95%; animation: tremer 1.9s ease-in-out infinite alternate; }
 .chama.acesa .chama-fora { transform-origin: 50% 100%; animation: respirar 2.6s ease-in-out infinite alternate; }
 @keyframes tremer { from { transform: scale(1, .94) skewX(-2deg); } to { transform: scale(.94, 1.06) skewX(2deg); } }

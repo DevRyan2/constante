@@ -6,7 +6,7 @@
 
 // Telas de um curso e telas da plataforma. Estatísticas, conquistas e ajustes servem para os dois.
 const TELAS = { hoje: telaHoje, aulas: telaAulas, roadmap: telaRoadmap, exercicios: telaExercicios, estatisticas: telaEstatisticas, conquistas: telaConquistas, ajustes: telaAjustes, pesos: telaPesos, assistir: telaAssistir, ambiente: telaAmbiente };
-const TELAS_GERAIS = { inicio: telaInicio, diario: telaDiario, estatisticas: telaEstatisticas, conquistas: telaConquistas, projetos: telaProjetos, historico: telaHistorico, ajustes: telaAjustes, dono: telaDono, comunidade: telaComunidade, novidades: telaNovidades, funcoes: telaFuncoes, perfil: telaPerfil, u: telaPerfilPublico };
+const TELAS_GERAIS = { inicio: telaInicio, diario: telaDiario, estatisticas: telaEstatisticas, conquistas: telaConquistas, projetos: telaProjetos, historico: telaHistorico, ajustes: telaAjustes, dono: telaDono, comunidade: telaComunidade, novidades: telaNovidades, funcoes: telaFuncoes, perfil: telaPerfil, personalizar: telaPersonalizar, u: telaPerfilPublico };
 
 // #/ é a tela inicial, #/estatisticas é da plataforma e #/ia/aulas é de um curso.
 // #/git/assistir/a05 é a página do vídeo a05 (id é o terceiro pedaço).
@@ -308,6 +308,18 @@ const Acoes = {
   menuMais(_, el) { abrirMais(el); },
   editarPerfil() { Perfil.editar(); },
   copiarLinkPerfil() { Perfil.copiarLink(); },
+  // Molduras e títulos (js/visual.js). Tocar num liberado já usa; num bloqueado, mostra só na prévia.
+  personalizar() { Interface.fechar(); UI.visProva = null; irPara('#/personalizar'); },
+  abaVisual(id) { UI.visAba = id; UI.visProva = null; desenhar(); },
+  fimDaProva() { UI.visProva = null; desenhar(); },
+  verVisual(qual) {
+    const [tipo, id] = qual.split('|'), x = Visual.achar(tipo, id);
+    if (!x) return Interface.aviso('Este é secreto. Ele aparece quando você cumprir o desafio.');
+    UI.visProva = Visual.tem(x) ? null : { tipo, id };
+    if (Visual.tem(x)) Visual.escolher(tipo, id);
+    desenhar();
+  },
+  tirarVisual(tipo) { Visual.escolher(tipo, ''); UI.visProva = null; desenhar(); },
   recarregarPublico() { Perfil.publicos = {}; desenhar(); },
   denunciarPublico(apelido) { Conta.denunciar('', apelido, async motivo => { const r = await Nuvem.denunciarApelido(apelido, motivo); if (!Nuvem.faltaMigracao(r)) return r; const id = await Nuvem.idDoApelido(apelido); return Nuvem.denunciar(id, motivo); }); },
   donoEsconder(x) { const [oque, apelido] = x.split('|'); DonoNuvem.esconderPorApelido(oque, apelido); },
@@ -328,6 +340,7 @@ const Acoes = {
   exportarAlteracoes() { Dono.exportar(); },
   recarregarDono() { DonoNuvem.dados = null; desenhar(); },
   ocultarPerfil(id) { const [alvo, sim] = id.split('|'); DonoNuvem.ocultar(alvo, sim === '1'); },
+  restaurarVisual(id) { DonoNuvem.restaurarVisual(id); },
   ocultarFoto(id) { const [alvo, sim] = id.split('|'); DonoNuvem.ocultarFoto(alvo, sim === '1'); },
   resolverDenuncia(id) { DonoNuvem.resolver(id); },
   async removerSessao(id) {
@@ -339,7 +352,7 @@ const Acoes = {
   travado(chave) { Travado.avancar(chave); },
   travadoFechar(chave) { Travado.fechar(chave); },
   travadoVoltar(chave) { Travado.fechar(chave, 2); },
-  refeito(chave) { Travado.refeito(chave); Estado.salvar(); desenhar(); Interface.aviso('Boa! Saiu da lista para refazer.', 'certo'); },
+  refeito(chave) { Travado.refeito(chave); mudou(); Interface.aviso('Boa! Saiu da lista para refazer.', 'certo'); },
   marcarAmbiente(id) { Ambiente.marcar(id); Estado.salvar(); desenhar(); },
   async removerProjeto(id) {
     if (!await Interface.confirmar('Tirar da vitrine?', 'Só sai desta lista. Os desafios feitos e o XP continuam iguais.', 'Tirar')) return;

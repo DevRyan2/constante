@@ -126,7 +126,8 @@ const Travado = {
   },
   // Sugestões de um curso, a partir do dia seguinte ao que você viu a solução.
   sugestoes: curso => Estado.dados.refazer.filter(r => r.curso === curso.id && r.dia < chaveDia()),
-  refeito(chave) { Estado.dados.refazer = Estado.dados.refazer.filter(r => r.chave !== chave); },
+  // Travou, viu a solução e refez sozinho: conta para os títulos (js/visual-catalogo.js).
+  refeito(chave) { if (Estado.dados.refazer.some(r => r.chave === chave)) Estado.dados.visual.destravou++; Estado.dados.refazer = Estado.dados.refazer.filter(r => r.chave !== chave); },
 };
 
 // Em Exercícios: o que você viu a solução e pode refazer sozinho.

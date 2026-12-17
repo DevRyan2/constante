@@ -68,27 +68,6 @@ const ICONE_CURSO_PADRAO = 'livro';
 const iconeCurso = (curso, classe = '') => icone(ICONES[curso?.icone] ? curso.icone : ICONE_CURSO_PADRAO, classe);
 const icone = (nome, classe = '') => `<svg class="icone ${classe}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[nome] || ICONES.alvo}</svg>`;
 
-// Fagulhas que sobem da chama. Quanto maior a sequência, mais fagulhas e mais rápidas.
-const forcaDaChama = dias => dias >= 30 ? 5 : dias >= 14 ? 4 : dias >= 7 ? 3 : dias >= 3 ? 2 : 1;
-function brasas(dias) {
-  const forca = forcaDaChama(dias), r = sorteador(7);
-  return `<span class="brasas forca-${forca}" aria-hidden="true">${Array.from({ length: 3 + forca * 3 }, () => `<i style="left:${r.int(12, 88)}%;--x:${r.int(-22, 22)}px;--t:${(r.int(17, 30) / 10 - forca * 0.15).toFixed(2)}s;--a:-${(r.prox() * 3).toFixed(2)}s;--e:${(0.5 + r.prox() * 0.7).toFixed(2)}"></i>`).join('')}</span>`;
-}
-
-// A chama do foguinho. Apagada (cinza) até o dia fechar. Com "dias", ganha as fagulhas.
-let contadorChama = 0;
-function chama(acesa, classe = '', dias = 0) {
-  const id = `chama${contadorChama++}`;
-  return `${acesa && dias ? brasas(dias) : ''}<svg class="chama ${acesa ? 'acesa' : ''} ${classe}" viewBox="0 0 64 80" aria-hidden="true">
-    <defs>
-      <linearGradient id="${id}a" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FF3D2E"/><stop offset=".55" stop-color="#FF7A1A"/><stop offset="1" stop-color="#FFC247"/></linearGradient>
-      <linearGradient id="${id}b" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FFB52E"/><stop offset="1" stop-color="#FFF0B8"/></linearGradient>
-    </defs>
-    <path class="chama-fora" ${acesa ? `fill="url(#${id}a)"` : ''} d="M33 2c2 13 23 22 23 45a24 24 0 0 1-48 0c0-10 5-17 10-22 1 6 3 9 7 10C23 24 25 11 33 2z"/>
-    <path class="chama-dentro" ${acesa ? `fill="url(#${id}b)"` : ''} d="M33 38c1 7 11 11 11 21a12 12 0 0 1-24 0c0-6 3-10 6-13 1 3 2 4 4 4 0-5 1-8 3-12z"/>
-  </svg>`;
-}
-
 function anel(pct, { tamanho = 120, traco = 8, classe = '', dentro = '' } = {}) {
   const raio = (tamanho - traco) / 2, volta = 2 * Math.PI * raio;
   return `<div class="anel ${classe}" style="--tam:${tamanho}px">
@@ -211,7 +190,7 @@ const Interface = {
     if (conquistas.length > 1) {
       const nomes = conquistas.slice(0, 4).map(e => e.titulo).join(', ') + (conquistas.length > 4 ? ` e mais ${conquistas.length - 4}` : '');
       const raridade = Math.max(...conquistas.map(e => e.raridade || 0));
-      eventos = [...eventos.filter(e => e.tipo !== 'conquista'), { tipo: 'conquista', grande: true, icone: 'trofeu', conquista: { id: 'varias', ganhou: true, raridade, desenho: 'trofeu' }, titulo: `${conquistas.length} conquistas`, texto: `${nomes}.`, raridade }];
+      eventos = [...eventos.filter(e => e.tipo !== 'conquista'), { tipo: 'conquista', grande: true, icone: 'trofeu', conquista: { id: 'varias', ganhou: true, raridade, desenho: 'trofeu' }, figura: conquistas.every(e => e.visual) ? conquistas.find(e => e.raridade === raridade).figura : '', titulo: conquistas.every(e => e.visual) ? `${conquistas.length} itens novos no perfil` : `${conquistas.length} conquistas`, texto: `${nomes}.`, raridade }];
     }
     if (eventos.some(e => e.mini)) this.confete({ quantidade: 40, forca: 0.7 });
     eventos.forEach(e => { if (e.grande) this.fila.push(e); else this.aviso(`${e.titulo}${/[!?.]$/.test(e.titulo) ? '' : '.'} ${e.texto}`, 'fogo'); });
@@ -233,12 +212,12 @@ const Interface = {
     el.setAttribute('role', 'status');
     el.classList.add(`festa-${e.tipo}`);
     if (e.raridade !== undefined) el.classList.add(`rar-${e.raridade}`);
-    const figura = e.tipo === 'recorde' ? `<span class="festa-chama">${chama(true, '', Progresso.sequencia().atual)}</span>` : e.conquista ? `<span class="selo-desenho festa-desenho">${desenhoConquista({ ...e.conquista, ganhou: true })}</span>` : `<span class="selo ganhou">${icone(e.icone || 'lista')}</span>`;
+    const figura = ['recorde', 'fogo'].includes(e.tipo) ? `<span class="festa-chama">${fogo({ dias: e.dias ?? Progresso.sequencia().atual, brasas: true })}</span>` : e.figura ? `<span class="festa-figura">${e.figura}</span>` : e.conquista ? `<span class="selo-desenho festa-desenho">${desenhoConquista({ ...e.conquista, ganhou: true })}</span>` : `<span class="selo ganhou">${icone(e.icone || 'lista')}</span>`;
     el.innerHTML = `<span class="raios" aria-hidden="true"></span><div class="festa-cartao">${figura}${e.raridade !== undefined ? `<span class="raridade">${RARIDADES[e.raridade]}</span>` : ''}<h2>${esc(e.titulo)}</h2><p>${esc(e.texto)}</p>${this.fila.length ? `<small class="miudo">Tem mais ${this.fila.length}</small>` : ''}</div>`;
     document.body.append(el);
     this.confete();
     // Terminar um módulo, um curso ou bater recorde merece mais: estouros dos dois lados.
-    if (['curso', 'modulo', 'recorde'].includes(e.tipo) || e.raridade >= 2) [[0.15, 350], [0.85, 600], [0.5, 1000]].forEach(([x, espera]) => setTimeout(() => this.confete({ x: innerWidth * x, y: innerHeight * 0.7, quantidade: 70, forca: 1.2 }), espera));
+    if (['curso', 'modulo', 'recorde', 'fogo'].includes(e.tipo) || e.raridade >= 2) [[0.15, 350], [0.85, 600], [0.5, 1000]].forEach(([x, espera]) => setTimeout(() => this.confete({ x: innerWidth * x, y: innerHeight * 0.7, quantidade: 70, forca: 1.2 }), espera));
     let saiu = false;
     const sair = () => { if (saiu) return; saiu = true; el.classList.add('saindo'); setTimeout(() => { el.remove(); this.proximaFesta(); }, 300); };
     el.onclick = sair;

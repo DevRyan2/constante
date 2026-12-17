@@ -9,6 +9,7 @@
    Versão 6: os vídeos tocam dentro do site. Só acrescenta: nada antigo muda.
    Versão 7: chegou o Histórico. Os vídeos já marcados entram nele com a data salva (sem inventar hora).
    Versão 8: prática obrigatória, desafios práticos e Vitrine de projetos. Só acrescenta.
+   Versão 9: fogo evolutivo, molduras e títulos. Só acrescenta.
 
    Cada passo recebe uma cópia dos dados e devolve na versão seguinte.
    Depois de cada passo tudo é contado de novo: se algum número não bater,
@@ -18,7 +19,7 @@
 removeEventListener('error', errosDeCurso);   // os cursos já carregaram
 
 const Migracao = {
-  ATUAL: 8,
+  ATUAL: 9,
   DE: 'python', PARA: 'ia',
 
   passos: {
@@ -119,6 +120,13 @@ const Migracao = {
       d.praticas = d.praticas && typeof d.praticas === 'object' ? d.praticas : {};
       d.projetos = Array.isArray(d.projetos) ? d.projetos : [];
       d.praticaDesde = Date.now();
+      return {};
+    },
+
+    // 8 -> 9: um lugar novo para o fogo, as molduras e os títulos. O que você já merece é calculado
+    // na primeira abertura (Visual.conferir), a partir do histórico. Nada antigo muda.
+    8(d) {
+      if (!d.visual || typeof d.visual !== 'object' || Array.isArray(d.visual)) d.visual = {};
       return {};
     },
   },

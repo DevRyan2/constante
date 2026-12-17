@@ -41,11 +41,11 @@ function cartaoFoguinho() {
   const partes = cond.map(c => Math.min(1, c.feito / c.meta));
   const pequeno = Progresso.diaPequeno() ? Math.max(...Progresso.condicoesMinimas().map(c => Math.min(1, c.feito / c.meta))) : 0;
   const pct = !partes.length ? 100 * pequeno : 100 * Math.max(pequeno, Estado.dados.config.regra.modo === 'todas' ? partes.reduce((a, b) => a + b, 0) / partes.length : Math.max(...partes));
-  return `<section class="cartao foguinho ${seq.fechouHoje ? 'aceso' : ''}">
+  return `<section class="cartao foguinho ${seq.fechouHoje ? 'aceso' : ''}" style="--fogo:${Fogo.estagio(seq.atual).b || 'transparent'}">
     <div class="foguinho-topo">
-      ${anel(seq.fechouHoje ? 100 : pct, { tamanho: 148, traco: 7, classe: 'anel-fogo', dentro: chama(seq.fechouHoje, '', seq.atual) })}
+      ${anel(seq.fechouHoje ? 100 : pct, { tamanho: 148, traco: 7, classe: 'anel-fogo', dentro: Fogo.meu({ brasas: true }) })}
       <div class="foguinho-numero"><strong>${contar(seq.atual, 'inteiro', 'sequencia')}</strong><span>${seq.atual === 1 ? 'dia seguido' : 'dias seguidos'}</span>
-        <small>${seq.fechouHoje ? 'Dia fechado' : Progresso.descansoHoje() ? 'Dia de descanso' : 'O dia ainda está aberto'}</small></div>
+        <small>${seq.fechouHoje ? 'Dia fechado' : Progresso.descansoHoje() ? 'Dia de descanso' : 'O dia ainda está aberto'}</small><small class="fogo-nome">${esc(Fogo.nomeAgora(false))}</small></div>
     </div>
     ${semanaFoguinho()}
     ${linhaConsistencia()}
