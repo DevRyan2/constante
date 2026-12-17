@@ -61,6 +61,13 @@ def main():
         f"const VERSAO = {{ site: {novo_site}, cache: 'constante-v{novo_cache}', data: '{agora}' }};\n"
     ))
     print(f'Pronto: ?v={site} -> ?v={novo_site}, cache constante-v{cache} -> constante-v{novo_cache}, data {agora}.')
+    # Lembrete: as novidades aparecem para quem já usa o site (js/novidades.js, uma entrada por versão).
+    novidades = PASTA / 'js' / 'novidades.js'
+    tem = novidades.exists() and re.search(rf'versao:\s*{novo_site}\b', ler(novidades))
+    if tem:
+        print(f'Novidades: a versão {novo_site} já tem texto em js/novidades.js.')
+    else:
+        print(f'Lembrete: se esta versão tem novidades para contar, escreva em js/novidades.js uma entrada com "versao: {novo_site}" (3 a 6 itens curtos). Sem entrada, a janela de novidades não aparece.')
 
 
 if __name__ == '__main__':

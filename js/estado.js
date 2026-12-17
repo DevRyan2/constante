@@ -76,6 +76,8 @@ function estadoInicial() {
     praticaDesde: 0,    // os vídeos vistos antes disto não contam para a prática obrigatória
     refazer: [],        // "Estou travado" (js/travado.js): soluções vistas, para refazer depois: { chave, curso, tipo, id, dia }
     ambiente: {},       // "Preparar ambiente" (js/ambiente.js): id do item -> dia em que marcou "já instalei"
+    versaoVista: 0,     // a última versão do site cujas novidades você viu (js/novidades.js)
+    boasVindas: null,   // boas-vindas de 3 passos (js/boas-vindas.js): 'pendente' na primeira visita, depois 'feito'
     ultimoBackup: null,
     adiarBackup: null,
   };
@@ -103,6 +105,7 @@ const Estado = {
   carregar() {
     try {
       const texto = localStorage.getItem(CHAVE) || localStorage.getItem(CHAVE_ANTIGA);
+      this.primeiraVez = !texto;   // ninguém estudou neste navegador ainda (boas-vindas, e sem "Novidades")
       if (!texto) return;
       const dados = JSON.parse(texto);
       if (dados.versao < Migracao.ATUAL) this.migrar(dados, texto);

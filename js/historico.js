@@ -61,7 +61,9 @@ const Historico = {
   },
 };
 
-/* ---------- a tela ---------- */
+/* ---------- a página (como a do YouTube) ---------- */
+
+const HIST_POR_VEZ = 40;   // linhas desenhadas por vez; o resto vem ao rolar (rápido mesmo com 1000 linhas)
 
 // "Hoje", "Ontem" ou "Segunda, 15 dez".
 function nomeDoDia(dia) {
@@ -72,42 +74,64 @@ function nomeDoDia(dia) {
   return `${semana[0].toUpperCase()}${semana.slice(1)}, ${dataCurta(dia)}${dia.slice(0, 4) === hoje.slice(0, 4) ? '' : ` de ${dia.slice(0, 4)}`}`;
 }
 
-// Miniatura com a barrinha fina de quanto você já viu, embaixo.
+// "Assisti há 2 h", "Assisti agora há pouco", "Assisti às 14:30" (outro dia), "Marcada como assistida".
+function quandoAssisti(h) {
+  if (h.origem === 'antigo') return 'Marcada como assistida';
+  const verbo = h.origem === 'marcado' ? 'Marquei' : 'Assisti', min = Math.floor((Date.now() - (h.ate || h.quando)) / 60000);
+  if (chaveDia(new Date(h.quando)) !== chaveDia()) return `${verbo} às ${hora(h.quando)}`;
+  return min < 1 ? `${verbo} agora há pouco` : min < 60 ? `${verbo} há ${min} min` : `${verbo} há ${Math.floor(min / 60)} h`;
+}
+
+// Miniatura grande (16:9) com a duração no canto e a barra fina do quanto já viu, embaixo.
 function miniHistorico(curso, v) {
-  const { pct } = Historico.visto(curso, v);
-  return `<div class="hist-mini">${miniatura(curso, v)}<span class="hist-barra" aria-hidden="true"><i style="width:${pct}%"></i></span></div>`;
+  const { pct } = Historico.visto(curso, v), dur = Progresso.duracaoVideo(curso, v);
+  return `<div class="hist-mini">${miniatura(curso, v)}${dur ? `<span class="hist-duracao">${esc(dur)}</span>` : ''}<span class="hist-barra" aria-hidden="true"><i style="width:${pct}%"></i></span></div>`;
 }
 
 function linhaHistorico(h, a) {
-  const { curso, video: v } = a, { seg, dur } = Historico.visto(curso, v);
-  const quando = h.origem === 'antigo' ? 'marcada como assistida' : h.origem === 'marcado' ? `marcada às ${hora(h.quando)}` : `às ${hora(h.quando)}`;
+  const { curso, video: v } = a, { seg, dur } = Historico.visto(curso, v), visto = Boolean(Estado.verVideo(v).visto);
+  const modulo = curso.modulos.length > 1 ? curso.modulos[v.modulo]?.nome : '', link = linkAssistir(curso, v);
+  const tempo = visto && !seg ? 'aula assistida' : `${dur ? `${minuto(seg)} de ${minuto(dur)}` : `${minuto(seg)}`} assistidos${visto ? ' · aula assistida' : ''}`;
   return `<li class="hist-linha">
     ${miniHistorico(curso, v)}
-    <div class="hist-texto">${nomeDaAula(curso, v, `<span>${esc(v.titulo)}</span>`, 'hist-titulo')}
-      <small>${esc(curso.nome)}</small>
-      <small>${Estado.verVideo(v).visto && !seg ? `${dur ? `${minuto(dur)} · ` : ''}aula assistida` : `${dur ? `${minuto(seg)} de ${minuto(dur)}` : `${minuto(seg)} assistidos`}${Estado.verVideo(v).visto ? ' · aula assistida' : ''}`} · ${quando}</small></div>
-    <button class="botao-icone" data-acao="removerHistorico" data-id="${esc(h.id)}" aria-label="Tirar do histórico: ${esc(v.titulo)}" data-dica="Tirar do histórico">${icone('fechar')}</button>
+    <div class="hist-texto">
+      ${link ? `<a class="hist-titulo" href="${esc(link)}" ${abreFora(curso, v)}>${esc(v.titulo)}</a>` : `<span class="hist-titulo">${esc(v.titulo)}</span>`}
+      <small>${esc(curso.nome)}${modulo ? ` · ${esc(modulo)}` : ''}</small>
+      <small>${quandoAssisti(h)} · ${tempo}</small>
+    </div>
+    <button class="botao-icone hist-tirar" data-acao="removerHistorico" data-id="${esc(h.id)}" aria-label="Tirar do histórico: ${esc(v.titulo)}" data-dica="Tirar do histórico">${icone('fechar')}</button>
   </li>`;
 }
 
-// Aulas | Histórico, no topo das duas telas.
-const abasDeAulas = (curso, ativa) => `<div class="grupo" role="group" aria-label="Ver">${[['aulas', 'Aulas'], ['historico', 'Histórico']].map(([id, nome]) => `<a class="botao-grupo" href="#/${curso.id}/${id}" aria-current="${ativa === id ? 'page' : 'false'}">${nome}</a>`).join('')}</div>`;
+// Atalho de dentro do curso: leva para a página Histórico, já filtrada no curso.
+const abasDeAulas = (curso, ativa) => `<div class="grupo" role="group" aria-label="Ver">${[['aulas', 'Aulas', `#/${curso.id}/aulas`], ['historico', 'Histórico', `#/historico/${curso.id}`]].map(([id, nome, href]) => `<a class="botao-grupo" href="${href}" aria-current="${ativa === id ? 'page' : 'false'}">${nome}</a>`).join('')}</div>`;
 
-function telaHistorico(curso) {
-  UI.cursoHistorico ??= curso.id;
-  const busca = (UI.buscaHistorico || '').trim().toLowerCase();
-  const cursos = UI.cursoHistorico === 'todos' ? listaDeCursos() : [Catalogo.cursos[UI.cursoHistorico] || curso];
+function telaHistorico() {
+  const filtro = UI.cursoHistorico && UI.cursoHistorico !== 'todos' ? Catalogo.cursos[UI.cursoHistorico] : null;
+  const busca = (UI.buscaHistorico || '').trim().toLowerCase(), cursos = filtro ? [filtro] : listaDeCursos();
   const linhas = [...Historico.lista()].reverse().map(h => [h, Historico.achar(h)])
     .filter(([, a]) => a && cursos.includes(a.curso) && (!busca || a.video.titulo.toLowerCase().includes(busca)));
-  const porDia = new Map();
-  for (const [h, a] of linhas) { const d = chaveDia(new Date(h.quando)); if (!porDia.has(d)) porDia.set(d, []); porDia.get(d).push(linhaHistorico(h, a)); }
-  const continuar = busca ? [] : Historico.continuar(cursos);
-  const vazio = !Historico.lista().length;
-  return `<div class="titulo-tela"><div><h1>Histórico</h1><p class="suave">O que você assistiu, do mais recente para o mais antigo. Fica só neste navegador.</p></div>${abasDeAulas(curso, 'historico')}</div>
-    ${continuar.length ? `<section class="cartao hist-continuar"><h2>Continuar assistindo</h2><ul class="hist-cartoes">${continuar.map(({ curso: c, video: v, pos }) => `<li>${miniHistorico(c, v)}<strong>${esc(v.titulo)}</strong><small>${esc(c.nome)}</small><a class="botao principal pequeno" href="${esc(linkAssistir(c, v))}" ${abreFora(c, v)}>${icone('iniciar')}Continuar de ${minuto(pos)}</a></li>`).join('')}</ul></section>` : ''}
-    <div class="filtros"><input type="search" id="busca-historico" placeholder="Buscar no histórico" aria-label="Buscar no histórico" value="${esc(UI.buscaHistorico || '')}" data-digitou="buscaHistorico">
-      <label class="campo em-linha-curto"><span class="so-leitor">Curso</span><select data-mudou="cursoHistorico" aria-label="Curso"><option value="todos" ${UI.cursoHistorico === 'todos' ? 'selected' : ''}>Todos os cursos</option>${listaDeCursos().map(c => `<option value="${c.id}" ${UI.cursoHistorico === c.id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>
-      ${vazio ? '' : '<button class="botao" data-acao="limparHistorico">Limpar histórico</button>'}</div>
-    ${porDia.size ? [...porDia].map(([dia, itens]) => `<section class="hist-dia"><h2 class="solto">${esc(nomeDoDia(dia))}</h2><ul class="cartao hist-lista">${itens.join('')}</ul></section>`).join('')
-      : `<section class="cartao hist-vazio">${icone('play')}<h2>Nada por aqui ainda</h2><p class="suave">${vazio ? 'Os vídeos que você assistir ou marcar como assistidos aparecem aqui.' : 'Nada com essa busca ou nesse curso.'}</p></section>`}`;
+  const mostrar = linhas.slice(0, UI.histLinhas || HIST_POR_VEZ), porDia = new Map();
+  for (const [h, a] of mostrar) { const d = chaveDia(new Date(h.quando)); if (!porDia.has(d)) porDia.set(d, []); porDia.get(d).push(linhaHistorico(h, a)); }
+  const continuar = busca ? [] : Historico.continuar(cursos), vazio = !Historico.lista().length;
+  const lado = `<aside class="hist-lado" aria-label="Buscar e filtrar">
+      <label class="hist-busca">${icone('lupa')}<input type="search" id="busca-historico" placeholder="Buscar no histórico" aria-label="Buscar no histórico pelo título" value="${esc(UI.buscaHistorico || '')}" data-digitou="buscaHistorico"></label>
+      <label class="campo"><span>Curso</span><select data-mudou="cursoHistorico"><option value="todos" ${filtro ? '' : 'selected'}>Todos os cursos</option>${listaDeCursos().map(c => `<option value="${c.id}" ${filtro === c ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>
+      ${vazio ? '' : `<button class="botao" data-acao="limparHistorico">${icone('lixo')}Limpar histórico</button>`}
+      <p class="miudo">Tirar do histórico não desmarca a aula nem tira progresso ou XP. Fica só neste navegador.</p>
+    </aside>`;
+  const lista = porDia.size ? [...porDia].map(([dia, itens]) => `<section class="hist-dia"><h2 class="solto">${esc(nomeDoDia(dia))}</h2><ul class="hist-lista">${itens.join('')}</ul></section>`).join('')
+    + (linhas.length > mostrar.length ? `<div class="hist-mais"><button class="botao" data-acao="maisLinhasHistorico" id="hist-mais">Mostrar mais</button></div>` : '')
+    : `<section class="cartao hist-vazio">${icone('play')}<h2>${vazio ? 'Seu histórico está vazio' : 'Nada encontrado'}</h2><p class="suave">${vazio ? 'Os vídeos que você assistir aqui no site, ou marcar como assistidos, aparecem nesta página, do mais recente para o mais antigo.' : 'Nenhum vídeo com essa busca ou nesse curso. Tente outra palavra ou "Todos os cursos".'}</p>${vazio ? `<a class="botao principal" href="#/">${icone('iniciar')}Escolher um vídeo</a>` : ''}</section>`;
+  return `<div class="titulo-tela"><div><h1>Histórico</h1><p class="suave">O que você assistiu, do mais recente para o mais antigo.</p></div></div>
+    ${continuar.length ? `<section class="hist-continuar"><h2 class="solto">Continuar assistindo</h2><ul class="hist-cartoes">${continuar.map(({ curso: c, video: v, pos }) => `<li>${miniHistorico(c, v)}<strong>${esc(v.titulo)}</strong><small>${esc(c.nome)}</small><a class="botao principal pequeno" href="${esc(linkAssistir(c, v))}" ${abreFora(c, v)}>${icone('iniciar')}Retomar de ${minuto(pos)}</a></li>`).join('')}</ul></section>` : ''}
+    <div class="hist-corpo">${lado}<div class="hist-coluna">${lista}</div></div>`;
+}
+
+// Carrega mais linhas sozinho quando o fim da lista aparece na tela.
+function ligarHistorico() {
+  const botao = $('#hist-mais');
+  if (!botao || !('IntersectionObserver' in window)) return;
+  const olho = new IntersectionObserver(([e]) => { if (e.isIntersecting) { olho.disconnect(); Acoes.maisLinhasHistorico(); } }, { rootMargin: '400px' });
+  olho.observe(botao);
 }

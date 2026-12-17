@@ -14,6 +14,9 @@ const Sobre = {
 
   cartao() {
     const v = typeof VERSAO === 'object' ? VERSAO : { site: '?', cache: '?', data: '' };
+    // Para quem não é o dono: só a versão e as novidades. Os detalhes técnicos ficam no modo dono.
+    if (!Dono.ligado()) return `<section class="cartao sobre-site" id="sobre-site"><h2>Sobre este site</h2><p class="suave">Versão ${esc(v.site)}, de ${esc(this.dataBonita(v.data).split(',')[0])}.</p>
+      <div class="acoes"><button class="botao" data-acao="verNovidades">${icone('faisca')}Ver novidades</button></div></section>`;
     return `<details class="cartao sobre-site" id="sobre-site" data-chave="sobre-site" ${UI.aberto('sobre-site')}><summary><h2>Sobre este site</h2>${icone('abrir', 'giro')}</summary>
       <dl class="sobre-lista">
         <div><dt>Versão do site</dt><dd>${esc(v.site)}</dd></div>
@@ -21,7 +24,7 @@ const Sobre = {
         <div><dt>Modo sem internet</dt><dd id="sobre-cache">${esc(v.cache)}</dd></div>
       </dl>
       <p class="miudo">A data é de quando o código foi preparado, não de quando foi enviado ao GitHub. A prova do envio é esta versão aparecer no site publicado.</p>
-      <div class="acoes"><button class="botao" data-acao="verificarAtualizacao">${icone('trocar')}Verificar atualização</button></div>
+      <div class="acoes"><button class="botao" data-acao="verificarAtualizacao">${icone('trocar')}Verificar atualização</button><button class="botao" data-acao="verNovidades">${icone('faisca')}Ver novidades</button></div>
       <p class="sobre-resultado" role="status">${this.resultado}</p>
     </details>`;
   },

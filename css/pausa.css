@@ -47,3 +47,19 @@
   .pausa-mini { bottom: 86px; right: 12px; }   /* acima da barra de baixo */
 }
 @media (prefers-reduced-motion: reduce) { .pausa-cartao { animation: none; transition: none; } .pausa-camada::backdrop { backdrop-filter: none; } }
+
+/* Novidades depois de uma atualização (js/novidades.js): o mesmo cartão da pausa */
+.novidades-cartao { width: min(100%, 520px); justify-items: stretch; text-align: left; touch-action: auto; }
+.novidades-cartao .pausa-tipo, .novidades-cartao h2 { justify-self: center; text-align: center; }
+.novidades-lista { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 10px; }
+.novidades-lista li { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; line-height: 1.45; }
+.novidades-lista .icone { width: 18px; height: 18px; margin-top: 3px; color: var(--acento-texto); }
+
+/* Boas-vindas (js/boas-vindas.js): 3 passos no mesmo cartão das novidades */
+.boas-vindas { justify-items: center; text-align: center; }
+.bv-icone { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; background: color-mix(in oklab, var(--acento) 18%, transparent); color: var(--acento-texto); }
+.bv-icone .icone { width: 32px; height: 32px; }
+.bv-texto { max-width: 38ch; line-height: 1.5; color: var(--texto); }
+.bv-pontos { display: flex; gap: 6px; }
+.bv-pontos i { width: 8px; height: 8px; border-radius: 50%; background: var(--linha-forte); }
+.bv-pontos i.atual { width: 22px; border-radius: 99px; background: var(--acento); }

@@ -699,31 +699,58 @@ kbd { font: 600 .9rem var(--mono); padding: 4px 10px; border-radius: 8px; backgr
 .atalho-historico .link { display: inline-flex; align-items: center; gap: 6px; font-size: .92rem; }
 .atalho-historico .icone { width: 15px; height: 15px; }
 
-/* Histórico de vídeos */
-.hist-lista { display: grid; gap: 2px; padding: 8px; }
-.hist-linha { display: flex; align-items: center; gap: 14px; padding: 8px; border-radius: 12px; }
-.hist-linha:hover { background: color-mix(in oklab, var(--cartao2) 55%, transparent); }
-.hist-mini { position: relative; flex: none; width: 168px; }
-.hist-mini .mini { width: 100%; border-radius: 10px 10px 0 0; }
-.hist-barra { display: block; height: 4px; background: var(--linha-forte); border-radius: 0 0 6px 6px; overflow: hidden; }
+/* Histórico de vídeos (página própria, como a do YouTube) */
+.hist-corpo { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 28px; align-items: start; }
+.tela:has(.hist-corpo) { container-type: inline-size; container-name: historico; }
+.hist-lado { grid-column: 2; grid-row: 1; position: sticky; top: 84px; display: grid; gap: 14px; }
+.hist-coluna { grid-column: 1; grid-row: 1; min-width: 0; }
+.hist-busca { display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid var(--linha-forte); }
+.hist-busca .icone { width: 18px; height: 18px; color: var(--suave); flex: none; }
+.hist-busca input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 10px 0; color: var(--texto); font: inherit; }
+.hist-busca input:focus { outline: none; }
+.hist-busca:focus-within { border-bottom-color: var(--acento); }
+.hist-lado .botao { justify-self: start; }
+.hist-lista { display: grid; gap: 14px; }
+.hist-linha { display: grid; grid-template-columns: 246px minmax(0, 1fr) auto; gap: 16px; align-items: start; }
+.hist-mini { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--cartao2); }
+.hist-mini .mini { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; aspect-ratio: auto; }
+.hist-mini .mini img { width: 100%; height: 100%; object-fit: cover; }
+.hist-duracao { position: absolute; right: 6px; bottom: 10px; padding: 1px 5px; border-radius: 5px; background: rgb(0 0 0 / .8); color: #fff; font: 600 .78rem var(--mono); pointer-events: none; }
+.hist-barra { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgb(255 255 255 / .28); pointer-events: none; }
 .hist-barra i { display: block; height: 100%; background: #E53935; }
-.hist-texto { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.hist-titulo { color: var(--texto); font-weight: 600; text-decoration: none; text-align: left; overflow-wrap: anywhere; }
-.hist-titulo:hover span { text-decoration: underline; }
-.hist-texto small { color: var(--suave); }
-.hist-dia + .hist-dia { margin-top: 18px; }
+.hist-texto { display: grid; gap: 4px; padding-top: 2px; min-width: 0; }
+.hist-titulo { color: var(--texto); font-weight: 650; font-size: 1.05rem; line-height: 1.35; text-decoration: none; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+a.hist-titulo:hover { text-decoration: underline; }
+.hist-texto small { color: var(--suave); font-size: .86rem; }
+.hist-tirar { opacity: .7; }
+.hist-linha:hover .hist-tirar, .hist-tirar:focus-visible { opacity: 1; }
+.hist-dia + .hist-dia { margin-top: 26px; }
+.hist-dia h2 { margin-bottom: 12px; }
+.hist-mais { display: flex; justify-content: center; margin-top: 20px; }
+.hist-continuar { margin-bottom: 24px; }
 .hist-continuar h2 { margin-bottom: 12px; }
-.hist-cartoes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 240px); gap: 16px; overflow-x: auto; padding-bottom: 6px; }
+.hist-cartoes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(210px, 250px); gap: 16px; overflow-x: auto; padding-bottom: 6px; }
 .hist-cartoes li { display: grid; gap: 6px; align-content: start; }
-.hist-cartoes .hist-mini { width: 100%; }
 .hist-cartoes strong { font-size: .95rem; line-height: 1.3; }
 .hist-cartoes small { color: var(--suave); }
-.hist-vazio { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 40px 20px; }
-.hist-vazio > .icone { width: 40px; height: 40px; color: var(--suave); }
+.hist-cartoes .botao { justify-self: start; }
+.hist-vazio { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 48px 20px; }
+.hist-vazio > .icone { width: 44px; height: 44px; color: var(--suave); }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-@media (max-width: 760px) {
-  .hist-mini { width: 120px; }
-  .hist-linha { gap: 10px; padding: 6px 2px; align-items: flex-start; }
+/* Pouco espaço (painel aberto, tela média ou celular): busca e filtros vão para o topo, numa linha */
+@container historico (max-width: 900px) {
+  .hist-corpo { grid-template-columns: 1fr; gap: 18px; }
+  .hist-lado, .hist-coluna { grid-column: 1; grid-row: auto; position: static; }
+  .hist-lado { grid-template-columns: minmax(0, 1fr) minmax(0, 220px) auto; align-items: end; gap: 10px 14px; }
+  .hist-lado .miudo { grid-column: 1 / -1; margin: 0; }
+  .hist-linha { grid-template-columns: minmax(150px, 38%) minmax(0, 1fr) auto; }
+}
+@container historico (max-width: 560px) {
+  .hist-lado { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .hist-linha { grid-template-columns: 150px minmax(0, 1fr) auto; gap: 10px; }
+  .hist-titulo { font-size: .95rem; }
   .titulo-tela .grupo { margin-top: 8px; }
 }
 
@@ -790,3 +817,18 @@ kbd { font: 600 .9rem var(--mono); padding: 4px 10px; border-radius: 8px; backgr
   .ambiente-marca { position: static; margin-bottom: 8px; }
   .ambiente-dados div { grid-template-columns: 1fr; gap: 0; }
 }
+
+/* Sessões de foco de hoje (Estatísticas) */
+.sessoes-hoje { display: grid; gap: 4px; margin: 8px 0; }
+.sessoes-hoje li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--linha); }
+.sessoes-hoje small { display: block; color: var(--suave); }
+
+/* Curso "Em breve": ícone forte e desenho grande de fundo, como os outros cartões */
+.curso-cartao.breve > .curso-icone { background: var(--c1); color: var(--c2); }
+.curso-cartao.breve > .curso-fundo { opacity: .1; }
+.curso-cartao.breve > :not(.curso-fundo, .brilho) { position: relative; }
+/* No menu lateral: aparece com o ícone, mas não abre (ainda sem vídeos) */
+.lateral-breve { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 15px; color: var(--texto); opacity: .72; cursor: default; }
+
+/* Modo dono (js/dono.js) */
+.cartao.dono { border-style: dashed; }

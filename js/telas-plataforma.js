@@ -9,7 +9,7 @@ const listaDeCursos = () => Object.values(Catalogo.cursos).filter(temConteudo);
 const cursosEmBreve = () => Object.values(Catalogo.cursos).filter(c => !temConteudo(c));
 
 // Páginas da plataforma e páginas de cada curso: [endereço, nome, ícone]
-const PAGINAS = [['inicio', 'Início', 'hoje'], ['diario', 'Diário', 'nota'], ['estatisticas', 'Estatísticas', 'grafico'], ['conquistas', 'Conquistas', 'trofeu'], ['projetos', 'Projetos', 'bandeira'], ['ajustes', 'Ajustes', 'ajustes']];
+const PAGINAS = [['inicio', 'Início', 'hoje'], ['diario', 'Diário', 'nota'], ['historico', 'Histórico', 'relogio'], ['estatisticas', 'Estatísticas', 'grafico'], ['conquistas', 'Conquistas', 'trofeu'], ['projetos', 'Projetos', 'bandeira'], ['ajustes', 'Ajustes', 'ajustes']];
 // A primeira é a tela principal: o mapa, se o curso tiver roadmap, ou "Hoje".
 const abasDo = curso => [
   ...(curso.roadmap ? [['roadmap', 'Mapa', 'mapa']] : []),
@@ -47,15 +47,15 @@ function cartaoMeta() {
     <p class="miudo">${falta ? `Faltam ${duracao(falta)} de foco, em qualquer curso.` : 'Meta batida. O que vier agora é lucro.'}</p></section>`;
 }
 // Na tela Hoje o Pomodoro grande já está no centro, então o painel não repete.
-const painel = (aba, curso) => `<aside class="painel" aria-label="Resumo do dia">${['hoje', 'inicio'].includes(aba) || !mostrarPasso() ? '' : cartaoPassoCurto(curso || ultimoCurso())}${cartaoFoguinho()}${aba === 'hoje' ? '' : cartaoPomodoro({ local: 'painel' })}${cartaoMeta()}${aba === 'conquistas' ? '' : cartaoNivel()}</aside>`;
+const painel = (aba, curso) => `<aside class="painel" aria-label="Resumo do dia">${['hoje', 'inicio'].includes(aba) || !mostrarPasso() ? '' : cartaoPassoCurto(curso || cursoDoPasso())}${cartaoFoguinho()}${aba === 'hoje' ? '' : cartaoPomodoro({ local: 'painel' })}${cartaoMeta()}${aba === 'conquistas' ? '' : cartaoNivel()}</aside>`;
 
 /* ---------- moldura: menu lateral, topo e menu do celular ---------- */
 
 function menuLateral(curso, link, pct) {
   const escuro = Estado.dados.config.tema === 'escuro';
   const cabeca = curso ? `<a class="voltar" href="#/">${icone('voltar')}Todos os cursos</a>
-      <div class="lateral-curso"><span class="curso-icone" style="view-transition-name:icone-${curso.id}">${icone(curso.icone)}</span><div><strong>${esc(curso.nome)}</strong><span>${contar(pct, 'porcento', `lateral-${curso.id}`, true)} concluído</span></div></div>` : '';
-  const atalhosDeCurso = curso ? '' : `<div class="lateral-cursos"><h2>Cursos</h2>${listaDeCursos().map(c => `<a href="#/${c.id}" style="--c1:${c.cores[escuro ? 'escuro' : 'claro'].acentoTexto}"><span class="curso-icone">${icone(c.icone)}</span><span><strong>${esc(c.nome)}</strong><small>${c.modulos.length ? `${porcento(Progresso.percentual(c))}` : 'aguardando vídeos'}</small></span></a>`).join('')}</div>`;
+      <div class="lateral-curso"><span class="curso-icone" style="view-transition-name:icone-${curso.id}">${iconeCurso(curso)}</span><div><strong>${esc(curso.nome)}</strong><span>${contar(pct, 'porcento', `lateral-${curso.id}`, true)} concluído</span></div></div>` : '';
+  const atalhosDeCurso = curso ? '' : `<div class="lateral-cursos"><h2>Cursos</h2>${listaDeCursos().map(c => `<a href="#/${c.id}" style="--c1:${c.cores[escuro ? 'escuro' : 'claro'].acentoTexto}"><span class="curso-icone">${iconeCurso(c)}</span><span><strong>${esc(c.nome)}</strong><small>${c.modulos.length ? `${porcento(Progresso.percentual(c))}` : 'aguardando vídeos'}</small></span></a>`).join('')}${cursosEmBreve().map(c => `<span class="lateral-breve" style="--c1:${c.cores[escuro ? 'escuro' : 'claro'].acentoTexto}" title="Em breve: ainda sem vídeos"><span class="curso-icone">${iconeCurso(c)}</span><span><strong>${esc(c.nome)}</strong><small>em breve</small></span></span>`).join('')}</div>`;
   return `<aside class="lateral">
       <a class="marca" href="#/">${chama(true)}<span>Constante</span></a>
       ${cabeca}
@@ -80,15 +80,15 @@ function topo(curso, pct) {
         <div class="topo-progresso"><div class="linha">${rotulo}</div>${barra(pct, 'Progresso do curso', 'viva')}</div>${busca}`
         : `<a class="marca so-celular" href="#/">${chama(true)}<span>Constante</span></a>${busca}<span class="espaco"></span>`}
         <a class="chip-fogo ${seq.fechouHoje ? 'aceso' : ''}" href="${curso ? `#/${curso.id}/hoje` : '#/'}" data-dica="${seq.fechouHoje ? 'Dia fechado' : Progresso.descansoHoje() ? 'Dia de descanso' : 'O dia ainda está aberto'}">${chama(seq.fechouHoje)}<b>${seq.atual}</b></a>
-        ${curso ? `<a class="botao-icone so-celular" href="#/${curso.id}/ajustes" aria-label="Ajustes">${icone('ajustes')}</a>` : `<button class="botao-icone so-celular" data-acao="tema" aria-label="Trocar tema">${icone(escuro ? 'sol' : 'lua')}</button>`}
+        ${curso ? `<a class="botao-icone so-celular" href="#/${curso.id}/ajustes" aria-label="Ajustes">${icone('ajustes')}</a>` : `<button class="botao-icone so-celular" data-acao="tema" aria-label="Trocar tema">${icone(escuro ? 'sol' : 'lua')}</button><a class="botao-icone so-celular" href="#/ajustes" aria-label="Ajustes">${icone('ajustes')}</a>`}
       </header>`;
 }
 
 function moldura(curso, aba, conteudo) {
   // Página do vídeo: limpa, sem menus nem painel. O Pomodoro aparece no topo dela.
   if (aba === 'assistir') return `<div class="casca casca-assistir ${Estado.dados.config.player.cinema ? 'cinema' : ''}"><main class="tela tela-assistir">${conteudo}</main></div>`;
-  const p = Pomodoro.p, pct = curso ? Progresso.percentual(curso) : 0, abas = curso ? abasDo(curso) : PAGINAS;
-  const ativa = ['pesos', 'historico'].includes(aba) ? 'aulas' : aba;
+  const p = Pomodoro.p, pct = curso ? Progresso.percentual(curso) : 0, abas = curso ? abasDo(curso) : PAGINAS.filter(([id]) => id !== 'ajustes');   // no celular, Ajustes fica no topo
+  const ativa = aba === 'pesos' ? 'aulas' : aba;
   const link = ([id, nome, ic]) => `<a href="${endereco(curso, id)}" ${ativa === id ? 'aria-current="page"' : ''}>${icone(ic)}<span>${nome}</span></a>`;
   // Na pausa com a tela de pausa ligada, quem aparece no canto é o indicador "Pausa 03:12" (js/pausa.js).
   const mini = ['hoje', 'inicio'].includes(aba) || p.status === 'parado' || (Pausa.ligada() && Pausa.emPausa()) ? '' : `<div class="mini-pomo fase-${p.fase}"><a href="${curso ? `#/${curso.id}/hoje` : '#/'}"><span>${NOMES_FASE[p.fase]}</span><time class="pomo-tempo">${relogio(Pomodoro.restante())}</time></a><button class="botao-icone" data-acao="pomoAlternar" data-id="mini" aria-label="${p.status === 'rodando' ? 'Pausar' : 'Continuar'}">${icone(p.status === 'rodando' ? 'pausar' : 'iniciar')}</button></div>`;
@@ -123,15 +123,15 @@ function cartaoCurso(c) {
   const pct = Progresso.percentual(c), vistos = c.videos.filter(v => Progresso.visto(c, v)).length, foco = Progresso.totais(c.id).tudo, vazio = !c.modulos.length;
   const atual = c.modulos.length > 1 && Progresso.modulo(c, Progresso.passoAtual(c)?.modulo);
   return `<a class="curso-cartao ativo" href="#/${c.id}" style="${coresDoCartao(c)}">
-    <span class="curso-fundo" aria-hidden="true">${icone(c.icone)}</span><span class="brilho" aria-hidden="true"></span>
-    <span class="curso-icone" style="view-transition-name:icone-${c.id}">${icone(c.icone)}</span>
+    <span class="curso-fundo" aria-hidden="true">${iconeCurso(c)}</span><span class="brilho" aria-hidden="true"></span>
+    <span class="curso-icone" style="view-transition-name:icone-${c.id}">${iconeCurso(c)}</span>
     <h3>${esc(c.nome)}</h3><p>${esc(c.descricao)}</p>
     <div class="curso-base">${atual ? `<p class="curso-atual">Agora em <b>${esc(atual.nome)}: ${porcento(Progresso.percentualModulo(c, atual))}</b>${foco ? `, ${duracao(foco)} de foco` : ''}</p>` : ''}
       <div class="linha"><span>${vazio ? 'Aguardando seus vídeos' : `${vistos} de ${plural(c.videos.length, 'vídeo', 'vídeos')}`}</span><b>${contar(pct, 'porcento', `cartao-${c.id}`)}</b></div>${barra(pct, `Progresso em ${c.nome}`, 'viva')}</div>
   </a>`;
 }
 const cartaoEmBreve = c => `<div class="curso-cartao breve" style="--c1:${c.cores[0]};--c2:${c.cores[1]}">
-    <span class="brilho" aria-hidden="true"></span><span class="curso-icone">${icone(c.icone)}</span><h3>${esc(c.nome)}</h3><p>${esc(c.descricao)}</p>
+    <span class="curso-fundo" aria-hidden="true">${iconeCurso(c)}</span><span class="brilho" aria-hidden="true"></span><span class="curso-icone">${iconeCurso(c)}</span><h3>${esc(c.nome)}</h3><p>${esc(c.descricao)}</p>
     <div class="curso-base"><div class="linha"><span>Em breve</span><b>0%</b></div>${barra(0, `Progresso em ${c.nome}`)}</div></div>`;
 
 function telaInicio() {
@@ -142,7 +142,7 @@ function telaInicio() {
       <div class="inicio-texto"><p class="data">${dataLonga(chaveDia())}</p>
         <h1>${saudacao()}. <br>${seq.fechouHoje ? 'O dia de hoje está garantido.' : descanso ? 'Hoje é dia de descansar.' : seq.atual ? `Vamos para o dia ${seq.atual + 1}?` : 'Vamos acender a chama?'}</h1>
         <p class="suave">${seq.fechouHoje ? (t.hoje ? `Você já estudou ${duracao(t.hoje)} com foco hoje.` : 'Dia fechado. Que tal um Pomodoro para ir além?') : descanso ? 'Sua sequência continua amanhã.' : esc(Progresso.mensagem(ultimoCurso())) || 'Um passo de cada vez. O próximo está pronto para você.'}</p>${fraseDoPorque()}</div>
-      ${mostrarPasso() ? cartaoPasso(ultimoCurso(), { inicio: true }) : chamadaInicial()}
+      ${mostrarPasso() ? cartaoPasso(cursoDoPasso(), { inicio: true }) : chamadaInicial()}
     </section>
     ${avisoDoTopo(ultimoCurso())}${cartaoRevisoes()}${lembreteBackup()}
     <section class="inicio-cursos"><div class="titulo-secao"><h2>Seus cursos</h2></div>

@@ -7,7 +7,25 @@
 
 // O que estudar agora: { prox, titulo, detalhe, miniatura, botao }.
 // Mostra sempre o próximo vídeo, com o Pomodoro parado, rodando ou pausado. O Pomodoro aparece à parte, em focoDeAgora().
+// O vídeo começado e não concluído mais recente (menos de 90% visto de verdade): { curso, video, pos } ou null.
+// Os outros ficam em "Continuar assistindo", no Histórico.
+const continuarVideo = cursos => Historico.continuar(cursos)[0] || null;
+// Curso do Próximo passo fora de um curso: o do vídeo parado no meio, senão o último aberto.
+const cursoDoPasso = () => continuarVideo(listaDeCursos())?.curso || ultimoCurso();
+// "a Aula #07", "o Exercício #12" ou o título entre aspas.
+function nomeComArtigo(v) {
+  const r = rotuloDoVideo(v);
+  return /^Aula/.test(r) ? `a ${r}` : /^(Exercício|Desafio)/.test(r) ? `o ${r}` : `"${r}"`;
+}
+
 function passoDeAgora(curso) {
+  // Vídeo começado e não terminado: vem antes de tudo (continuar nunca é travado pela prática).
+  const parado = continuarVideo([curso]);
+  if (parado) {
+    const { video: v, pos } = parado, rotulo = rotuloDoVideo(v);
+    return { prox: { video: v, continuar: true }, titulo: `Continuar: ${rotulo}, parei em ${minuto(pos)}`, detalhe: rotulo === v.titulo ? 'Você parou no meio deste vídeo.' : v.titulo,
+      miniatura: miniatura(curso, v, 'grande'), botao: `<a class="botao principal grande" href="${esc(linkAssistir(curso, v))}" ${abreFora(curso, v)} data-dica="Abre o vídeo em ${minuto(pos)}">${icone('iniciar')}Continuar</a>` };
+  }
   // Prática pendente: o próximo passo é ela (o vídeo novo espera).
   const trava = Pratica.trava(curso);
   if (trava) return { titulo: trava.tipo === 'desafio' ? 'Antes de seguir: 1 desafio' : 'Antes de seguir: 1 prática de 10 min', detalhe: `Você concluiu ${trava.feitos} vídeos. Aulas já vistas, revisões e o Pomodoro continuam abertos.`,
@@ -49,7 +67,7 @@ const botaoDificil = () => apoio().minimo ? `<button class="botao" data-acao="di
 
 // O cartão só aparece na tela inicial depois do primeiro vídeo assistido, em qualquer curso.
 const jaAssistiu = () => Progresso.datasDeVideos().length > 0;
-const mostrarPasso = () => !apoio().passoDepois || jaAssistiu();
+const mostrarPasso = () => !apoio().passoDepois || jaAssistiu() || Boolean(continuarVideo(listaDeCursos()));   // um vídeo começado também conta
 
 // No lugar do "Próximo passo", antes do primeiro vídeo.
 const chamadaInicial = () => `<section class="cartao passo no-inicio chamada">
@@ -65,7 +83,7 @@ function cartaoPasso(curso, { inicio = false } = {}) {
     : `<button class="botao" data-acao="itemRoadmap" data-id="${prox.item.id}">${icone('certo')}Já estudei</button><button class="botao" data-acao="abrirModulo" data-id="${prox.modulo.id}">${icone('mapa')}Ver no mapa</button>`;
   const seguinte = !inicio && prox?.item && Progresso.proximoVideo(curso);
   return `<section class="cartao passo ${inicio ? 'no-inicio' : ''} ${foco ? 'com-foco' : ''}">
-    <div class="passo-topo"><h2>Próximo passo</h2>${inicio ? `<span class="continuar-curso">${icone(curso.icone)}${esc(curso.nome)}</span>` : ''}</div>
+    <div class="passo-topo"><h2>Próximo passo</h2>${inicio ? `<span class="continuar-curso">${iconeCurso(curso)}${esc(curso.nome)}</span>` : ''}</div>
     <div class="passo-corpo">${passo.miniatura || ''}<div class="passo-texto"><h3>${esc(passo.titulo)}</h3><p class="suave">${esc(passo.detalhe)}</p></div><div class="passo-botao">${passo.botao}${foco ? foco.botao : ''}</div></div>
     ${foco ? `<p class="passo-foco" role="status">${foco.linha}</p>` : ''}
     <div class="acoes">${botaoCinco()}${botaoDificil()}${inicio ? '' : detalhes}</div>

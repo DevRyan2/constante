@@ -56,7 +56,11 @@ const Pratica = {
     return null;
   },
   // Só o próximo vídeo NOVO espera. O que já foi visto nunca trava.
-  bloqueia(curso, v) { return Boolean(curso && v && !Estado.verVideo(v).visto && this.trava(curso)); },
+  // Vídeo já começado (5 s ou mais no player) também não trava: continuar é sempre livre.
+  bloqueia(curso, v) {
+    const d = curso && v && Estado.verVideo(v);
+    return Boolean(d && !d.visto && !((d.player?.pos || 0) >= 5) && this.trava(curso));
+  },
   podeAdiar(curso, s) { const a = this.ver(curso.id).adiado; return !(a && a.tipo === s.tipo && a.bloco === s.bloco); },
   adiar(curso, s) { this.dados(curso.id).adiado = { tipo: s.tipo, bloco: s.bloco, ate: somarDias(chaveDia(), 1) }; },
 

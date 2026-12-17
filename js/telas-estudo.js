@@ -65,18 +65,21 @@ function camposAssunto(local) {
   const bloco = (nome, opcoes) => `<optgroup label="${esc(nome)}">${opcoes.join('')}</optgroup>`;
   const estudos = !modulo ? '' : modulo.secoes.map(s => bloco(s.nome, s.videos.map(v => opcao(v.id, v.titulo)))).join('')
     + [...new Set(modulo.itens.map(i => i.etapa))].map(e => bloco(`Fase ${e.fase}: ${e.nome}`, modulo.itens.filter(i => i.etapa === e).map(i => opcao(i.id, i.nome)))).join('');
-  return `<label class="campo"><span>Curso</span><select data-mudou="pomoCurso" data-id="${local}">${listaDeCursos().map(c => `<option value="${c.id}" ${c === curso ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>
+  return `<label class="campo"><span>Curso</span><select data-mudou="pomoCurso" data-id="${local}">${listaDeCursos().map(c => `<option value="${c.id}" ${c === curso ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}${cursosEmBreve().map(c => `<option disabled>${esc(c.nome)} (em breve)</option>`).join('')}</select></label>
         ${curso.modulos.length > 1 ? `<label class="campo"><span>Módulo</span><select data-mudou="pomoModulo" data-id="${local}"><option value="" ${modulo ? '' : 'selected'}>Nenhum</option>${curso.modulos.map(m => `<option value="${m.id}" ${m === modulo ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select></label>` : ''}
         ${modulo ? `<label class="campo"><span>Estudando</span><select data-mudou="pomoVideo" data-id="${local}"><option value="" ${p.video ? '' : 'selected'}>Estudo livre</option>${estudos}</select></label>` : ''}`;
 }
 
 // local: 'hoje' (grande), 'painel' ou 'inicio'. Serve para diferenciar os botões repetidos.
+// Dicas curtas para quem nunca usou um Pomodoro.
+const DICA_FASE = { foco: 'Tempo de estudo sem distração. Ele vira as suas estatísticas', curta: 'Descanso curto entre um foco e outro', longa: 'Descanso maior, depois de alguns focos' };
+
 function cartaoPomodoro({ local = 'hoje' } = {}) {
   const p = Pomodoro.p, c = Pomodoro.config, parado = p.status === 'parado', rodando = p.status === 'rodando';
   const feitos = p.dia === chaveDia() ? p.ciclo : 0, noCiclo = p.fase === 'longa' ? c.ciclos : feitos % c.ciclos;
   const pct = 100 * Pomodoro.restante() / Math.max(1, Pomodoro.total());
   return `<section class="cartao pomodoro no-${local} fase-${p.fase} ${p.status}">
-    <div class="pomodoro-fases" role="group" aria-label="Fase">${Object.entries(NOMES_FASE).map(([f, nome]) => `<button data-acao="pomoFase" data-id="${f}" aria-pressed="${p.fase === f}" ${parado || p.fase === f ? '' : 'disabled'}>${nome}</button>`).join('')}
+    <div class="pomodoro-fases" role="group" aria-label="Fase">${Object.entries(NOMES_FASE).map(([f, nome]) => `<button data-acao="pomoFase" data-id="${f}" aria-pressed="${p.fase === f}" data-dica="${DICA_FASE[f]}" ${parado || p.fase === f ? '' : 'disabled'}>${nome}</button>`).join('')}
       <button class="botao-icone" data-acao="ir" data-id="ajustes" aria-label="Ajustar tempos" data-dica="Ajustar tempos">${icone('ajustes')}</button></div>
     <div class="pomodoro-corpo">
       ${anel(pct, { tamanho: 232, traco: 10, classe: 'anel-pomo', dentro: `<time class="pomo-tempo">${relogio(Pomodoro.restante())}</time><span class="pomo-estado">${parado ? `${c[p.fase]} min` : rodando ? `termina às ${hora(p.fim)}` : 'pausado'}</span>` })}
@@ -100,7 +103,7 @@ const cursoVazio = curso => `<h2>Aguardando seus vídeos</h2><p class="suave">${
 function telaHoje(curso) {
   const tarefas = Progresso.tarefas(curso), ok = tarefas.filter(t => t.ok).length;
   const t = Progresso.totais(), meta = Estado.dados.config.metaMinutos, ex = Recomendador.doDia(curso);
-  return `${avisoDoTopo(curso)}${cartaoPasso(curso)}<p class="atalho-historico"><a class="link" href="#/${curso.id}/historico">${icone('relogio')}Histórico de vídeos</a></p>${cartaoAmbiente(curso)}${cartaoRevisoes()}${lembreteBackup()}${faixaModulos(curso)}
+  return `${avisoDoTopo(curso)}${cartaoPasso(curso)}<p class="atalho-historico"><a class="link" href="#/historico/${curso.id}">${icone('relogio')}Histórico de vídeos</a></p>${cartaoAmbiente(curso)}${cartaoRevisoes()}${lembreteBackup()}${faixaModulos(curso)}
   <div class="grade">
     <div class="c7 inteiro">${cartaoPomodoro()}</div>
     <div class="c5 sem-painel">${cartaoFoguinho()}</div>
@@ -169,7 +172,9 @@ function nomeDaAula(curso, v, conteudo, classe = 'video-nome') {
     : `<button class="${classe}" data-acao="abrirVideo" data-id="${v.id}">${conteudo}<small class="abrir">Abrir</small></button>`;
 }
 // Botão pequeno de editar: abre a janela com anotações, resumo e, recolhido em "Avançado", peso, duração e link.
-const botaoEditar = v => `<button class="botao-icone editar" data-acao="abrirVideo" data-id="${v.id}" aria-label="Editar e anotar: ${esc(v.titulo)}" data-dica="Editar e anotar">${icone('lapis')}</button>`;
+// Fora do modo dono, ele é só o botão de anotações (o lápis de editar a aula é do dono).
+const botaoEditar = v => Dono.ligado() ? `<button class="botao-icone editar" data-acao="abrirVideo" data-id="${v.id}" aria-label="Editar e anotar: ${esc(v.titulo)}" data-dica="Editar e anotar">${icone('lapis')}</button>`
+  : `<button class="botao-icone editar" data-acao="abrirVideo" data-id="${v.id}" aria-label="Anotações: ${esc(v.titulo)}" data-dica="Anotações e resumo">${icone('nota')}</button>`;
 
 function telaAulas(curso) {
   const prox = Progresso.proximoVideo(curso), tempo = Object.fromEntries(Progresso.tempoPorVideo(curso.id));
@@ -206,7 +211,7 @@ function janelaVideo(curso, v) {
   const d = Estado.verVideo(v), visto = Boolean(d.visto);
   return `<p class="suave">${esc(curso.modulos[v.modulo].nome)}</p><h2>${esc(v.titulo)}</h2>
     <div>${miniatura(curso, v, 'janela')}</div>
-    ${faltaDados(v).length ? `<p class="recado">${icone('alerta')}<span>Ainda a confirmar: ${esc(faltaDados(v).join(', '))}. Complete a linha deste vídeo no arquivo do curso.${v.youtube ? '' : ' Enquanto isso, "Assistir" abre a playlist.'}</span></p>` : ''}
+    ${Dono.ligado() && faltaDados(v).length ? `<p class="recado">${icone('alerta')}<span>Ainda a confirmar: ${esc(faltaDados(v).join(', '))}. Complete a linha deste vídeo no arquivo do curso.${v.youtube ? '' : ' Enquanto isso, "Assistir" abre a playlist.'}</span></p>` : ''}
     <div class="etiquetas">${v.topicos.filter(t => !/^aula-\d+$/.test(t)).map(t => `<span class="etiqueta">${esc(curso.nomesTopicos?.[t] || t)}</span>`).join('')}${visto ? `<span class="etiqueta">visto em ${dataCurta(chaveDia(new Date(d.visto)))}</span>` : ''}</div>
     ${detalheDoVideo(curso, v)}
     ${apoio().resumo || d.resumo ? `<label class="campo"><span>O que ficou na memória</span><textarea id="resumo" rows="2" maxlength="600" data-digitou="resumo" data-id="${v.id}" placeholder="Uma ou duas frases. ${apoio().revisoes ? 'Com isso, o vídeo entra nas revisões.' : ''}">${esc(d.resumo?.texto || '')}</textarea></label>` : ''}
@@ -214,7 +219,7 @@ function janelaVideo(curso, v) {
     <div class="acoes">${botaoAssistir(curso, v)}<button class="botao" data-acao="video" data-id="${v.id}">${icone('certo')}${visto ? 'Desmarcar' : 'Marcar como assistido'}</button>
       <button class="botao" data-acao="estudarVideo" data-id="${v.id}">${icone('relogio')}Pomodoro neste vídeo</button>${botaoRevisao(v)}</div>
     ${situacaoRevisao(v)}
-    <details class="avancado" data-chave="avancado-video" ${UI.aberto('avancado-video')}><summary>${icone('ajustes')}Avançado${icone('abrir', 'giro')}</summary>
+    ${!Dono.ligado() ? '' : `<details class="avancado" data-chave="avancado-video" ${UI.aberto('avancado-video')}><summary>${icone('ajustes')}Avançado${icone('abrir', 'giro')}</summary>
       <p class="miudo">Configurações desta aula. Não mudam o que você já estudou.</p>
       ${v.falta?.includes('peso') ? `<p class="miudo">Peso provisório: a importância desta aula ainda não foi confirmada. Dá para mudar o peso aqui ou tirar o "?" da linha no arquivo do curso.</p>` : ''}
       <div class="campos">
@@ -223,7 +228,7 @@ function janelaVideo(curso, v) {
         <label class="campo"><span>Duração</span><input type="text" maxlength="12" placeholder="ex.: 24:10" value="${esc(Progresso.duracaoVideo(curso, v))}" data-mudou="duracao" data-id="${v.id}"></label>
         <label class="campo largo"><span>Link do vídeo</span><input type="url" placeholder="https://" value="${esc(d.link || Progresso.linkVideo(curso, v))}" data-mudou="link" data-id="${v.id}"></label>
       </div>
-    </details>`;
+    </details>`}`;
 }
 
 // "O que você vai aprender" e "Missão prática" (campo detalhes do arquivo do curso).

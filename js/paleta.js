@@ -16,12 +16,12 @@ const Paleta = {
       { nome: rodando ? 'Pausar o Pomodoro' : 'Iniciar o Pomodoro', icone: rodando ? 'pausar' : 'relogio', extra: 'P', fazer: () => Acoes.pomoAlternar() },
       prox && { nome: 'Marcar a próxima aula como assistida', icone: 'certo', extra: 'M', fazer: () => Acoes.marcarProxima() },
       { nome: 'Trocar tema claro ou escuro', icone: Estado.dados.config.tema === 'escuro' ? 'sol' : 'lua', extra: 'T', fazer: () => Acoes.tema() },
-      { nome: 'Exportar backup', icone: 'baixar', fazer: () => Acoes.exportar() },
+      { nome: 'Exportar cópia de segurança', icone: 'baixar', fazer: () => Acoes.exportar() },
       { nome: 'Ver atalhos de teclado', icone: 'teclado', extra: '?', fazer: () => Acoes.atalhos() },
     ].filter(Boolean).map(x => ({ grupo: 'Ações', ...x }));
     const paginas = PAGINAS.map(([id, nome, ic]) => ({ grupo: 'Plataforma', nome, icone: ic, fazer: ir(endereco(null, id)) }));
     const cursos = listaDeCursos().flatMap(c => [...abasDo(c), ['ajustes', 'Ajustes do curso', 'ajustes']]
-      .map(([aba, nome, ic], i) => ({ grupo: c.nome, nome: i ? nome : `${c.nome}: ${nome}`, icone: i ? ic : c.icone, fazer: ir(`#/${c.id}/${aba}`) })));
+      .map(([aba, nome, ic], i) => ({ grupo: c.nome, nome: i ? nome : `${c.nome}: ${nome}`, icone: i ? ic : ICONES[c.icone] ? c.icone : ICONE_CURSO_PADRAO, fazer: ir(`#/${c.id}/${aba}`) })));
     const modulos = listaDeCursos().filter(c => c.roadmap).flatMap(c => c.modulos.map(m => ({ grupo: `Módulos de ${c.nome}`, nome: m.nome, icone: m.icone, extra: `${porcento(Progresso.percentualModulo(c, m))}`, fazer: () => Acoes.abrirModulo(m.id, null, c) })));
     return [...acoes, ...paginas, ...cursos, ...modulos];
   },

@@ -47,8 +47,21 @@ function telaEstatisticas(curso) {
       ${so && so.modulos.length > 1 ? `<section class="cartao c6"><h2>Tempo por módulo</h2>${ranking(porModulo, m => Progresso.modulo(so, m)?.nome || 'Estudo livre')}</section>`
         : `<section class="cartao c6"><h2>Tempo por curso</h2>${ranking(porCurso, c => Catalogo.cursos[c]?.nome || 'Estudo livre')}</section>`}
       <section class="cartao c6"><h2>Tempo por aula ou tópico</h2>${ranking(porVideo, (c, v) => Progresso.nomeDoEstudo(Catalogo.cursos[c], v))}</section>
+      ${cartaoSessoesHoje(id)}
       <section class="cartao c12"><h2>Histórico por dia</h2>${dias.length ? `<div class="tabela-rolagem"><table><thead><tr><th>Dia</th><th>Foco</th><th>Pomodoros</th><th>Vídeos</th><th>Situação</th></tr></thead><tbody>${dias.slice(0, UI.historico).map(d => { const r = Estado.dados.dias[d] || {}; return `<tr><td>${dataCurta(d)} <small>${DIAS[dataDaChave(d).getDay()]}</small></td><td>${duracao(segundos[d] || 0)}</td><td>${Progresso.pomodorosDoDia(d, id)}</td><td>${videos[d] || 0}</td><td>${r.fechado ? (r.dificil ? 'Fechado, dia difícil' : 'Fechado') : r.congelado ? 'Congelado' : r.descanso ? 'Descanso' : d === chaveDia() ? 'Em aberto' : 'Com estudo'}</td></tr>`; }).join('')}</tbody></table></div>${dias.length > UI.historico ? '<button class="link" data-acao="maisHistorico">Mostrar mais dias</button>' : ''}` : '<p class="suave">O histórico começa no seu primeiro dia de estudo.</p>'}</section>
     </div>`;
+}
+
+// As sessões de foco de hoje, uma por linha. Uma sessão errada sai com o X (as outras ficam iguais).
+function cartaoSessoesHoje(cursoId) {
+  const hoje = chaveDia(), p = Pomodoro.p, rodando = p.status !== 'parado' && p.fase === 'foco' ? p.id : null;
+  const lista = Estado.dados.sessoes.map((s, i) => ({ s, i })).filter(({ s }) => s.dia === hoje && (!cursoId || s.curso === cursoId));
+  if (!lista.length) return '';
+  const inicio = s => { const n = Number(s.id); return n && chaveDia(new Date(n)) === hoje ? hora(n) : 'antes da meia-noite'; };
+  return `<section class="cartao c12"><div class="titulo-secao"><h2>Sessões de foco de hoje</h2><span class="suave">${plural(lista.length, 'sessão', 'sessões')}</span></div>
+    <ul class="sessoes-hoje">${[...lista].reverse().map(({ s, i }) => `<li><div><strong>${duracao(s.seg)}</strong><small>Começou ${inicio(s)} · ${esc(s.video ? Progresso.nomeDoEstudo(Catalogo.cursos[s.curso], s.video) : Catalogo.cursos[s.curso]?.nome || 'Estudo livre')}${s.completo ? ' · Pomodoro completo' : ''}</small></div>
+      ${s.id === rodando ? '<span class="etiqueta">em andamento</span>' : `<button class="botao-icone" data-acao="removerSessao" data-id="${i}" aria-label="Remover a sessão de ${duracao(s.seg)}" data-dica="Remover sessão">${icone('fechar')}</button>`}</li>`).join('')}</ul>
+    <p class="miudo">Marcou foco sem estar estudando? Remova a sessão. Isso não mexe nas outras.</p></section>`;
 }
 
 /* ---------- conquistas ---------- */
@@ -113,6 +126,7 @@ function telaAjustes(curso) {
         <div class="campos">${numero('Foco', 'pomodoro.foco', p.foco, 1, 180, 'min')}${numero('Pausa curta', 'pomodoro.curta', p.curta, 1, 60, 'min')}${numero('Pausa longa', 'pomodoro.longa', p.longa, 1, 120, 'min')}${numero('Ciclos até a pausa longa', 'pomodoro.ciclos', p.ciclos, 1, 12)}</div>
         ${chaveLiga('Escurecer a tela na pausa', 'pomodoro.escurecer', p.escurecer, 'Quando o foco acaba, a pausa começa sozinha e o tempo dela aparece no meio da tela. Dá para fechar a qualquer momento')}
         ${chaveLiga('Iniciar a pausa sozinha', 'pomodoro.autoPausa', p.autoPausa || p.escurecer, p.escurecer ? 'Já acontece com "Escurecer a tela na pausa" ligado' : '').replace('data-config="pomodoro.autoPausa"', `data-config="pomodoro.autoPausa" ${p.escurecer ? 'disabled' : ''}`)}
+        <p class="miudo">No celular, com a tela apagada, o site pode contar um pouco menos de foco: ele só sabe o tempo em que esteve aberto.</p>
         ${chaveLiga('Notificações do sistema', 'pomodoro.notificar', p.notificar && Aviso.permitido(), notificacoes)}
         <div class="campos"><label class="campo"><span>Som do alarme</span><select data-config="pomodoro.som">${[['sino', 'Sino'], ['digital', 'Digital'], ['suave', 'Suave'], ['nenhum', 'Sem som']].map(([v, n]) => `<option value="${v}" ${p.som === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="campo"><span>Volume</span><input type="range" min="0" max="100" value="${p.volume}" data-config="pomodoro.volume"></label></div>
@@ -140,7 +154,7 @@ function telaAjustes(curso) {
         <ul class="editar-tarefas">${dados.tarefas.map(t => `<li>${t.tipo === 'manual' ? `<input type="text" maxlength="80" value="${esc(t.texto)}" data-mudou="textoTarefa" data-id="${esc(t.id)}" aria-label="Texto da tarefa">` : `<span>${{ videos: 'Assistir vídeos', pomodoros: 'Completar Pomodoros', minutos: 'Minutos de foco', exercicio: 'Abrir o exercício do dia' }[t.tipo] || 'Tarefa'}</span>${t.tipo === 'exercicio' ? '' : `<input type="number" min="1" max="720" value="${Number(t.meta) || 1}" data-mudou="metaTarefa" data-id="${esc(t.id)}" aria-label="Quantidade">`}`}<button class="botao-icone" data-acao="apagarTarefa" data-id="${esc(t.id)}" aria-label="Apagar tarefa">${icone('lixo')}</button></li>`).join('')}</ul>
         <label class="campo"><span>Adicionar tarefa</span><select data-mudou="novaTarefa"><option value="">Escolha o tipo</option><option value="manual">Texto livre</option><option value="videos">Assistir vídeos</option><option value="pomodoros">Completar Pomodoros</option><option value="minutos">Minutos de foco</option><option value="exercicio">Abrir o exercício do dia</option></select></label></section>`}
 
-      <section class="cartao"><h2>Backup</h2>
+      <section class="cartao"><h2>Cópia de segurança</h2>
         <p class="data-backup">${icone(Estado.dados.ultimoBackup ? 'certo' : 'alerta')}<span>${Estado.dados.ultimoBackup ? `Última cópia de segurança: <b>${dataDoBackup()}</b>.` : 'Você ainda não exportou nenhuma cópia de segurança.'}</span></p>
         <p class="suave">O arquivo leva todos os cursos. Limpar os dados do navegador apaga o progresso, então guarde uma cópia fora dele.</p>
         <div class="acoes"><button class="botao principal" data-acao="exportar">${icone('baixar')}Exportar tudo</button><button class="botao" data-acao="importar">${icone('enviar')}Importar arquivo</button></div>
@@ -154,6 +168,7 @@ function telaAjustes(curso) {
 
       ${ajustesAvancados(curso)}
 
+      ${cartaoDono()}
       ${Sobre.cartao()}
     </div>`;
 }
@@ -161,11 +176,12 @@ function telaAjustes(curso) {
 // Ajustes > Avançado: o que é configuração do curso, e não estudo. Fica recolhido.
 // O "Canal do curso" saiu da tela: o que estava salvo continua nos dados.
 function ajustesAvancados(curso) {
+  if (!Dono.ligado()) return '';   // configuração do conteúdo: só no modo dono (js/dono.js)
   const cursos = curso ? [curso] : listaDeCursos();
   const partes = cursos.map(c => {
     const botoes = [
       c.modulos.some(m => m.conta.length) && `<a class="botao" href="#/${c.id}/pesos">${icone('ajustes')}Editar pesos${curso ? '' : ` de ${esc(c.nome)}`}</a>`,
-      c.roadmap && `<button class="botao" data-acao="verTopicos" data-id="${c.id}">${icone('mapa')}Todos os tópicos do roadmap${curso ? '' : ` de ${esc(c.nome)}`}</button>`,
+      c.roadmap && `<button class="botao" data-acao="verTopicos" data-id="${c.id}">${icone('mapa')}Todos os tópicos do mapa${curso ? '' : ` de ${esc(c.nome)}`}</button>`,
       curso && Recomendador.tem(c) && '<button class="botao" data-acao="zerarDificuldade">Zerar ajuste de dificuldade</button>',
     ].filter(Boolean).join('');
     const dificuldade = curso && Recomendador.tem(c) ? `<p class="miudo">Dificuldade atual dos exercícios: ${decimal(Recomendador.nivelAlvo(c))} de 5. Sobe com os vídeos vistos e com as suas respostas em "Como estava?".</p>` : '';
@@ -173,7 +189,7 @@ function ajustesAvancados(curso) {
   }).join('');
   if (!partes) return '';
   return `<details class="cartao ajustes-avancado" data-chave="ajustes-avancado" ${UI.aberto('ajustes-avancado')}><summary><h2>Avançado</h2>${icone('abrir', 'giro')}</summary>
-    <p class="suave">Pesos de cada aula e a lista completa do roadmap. Mexer aqui não apaga o que você já estudou.</p>${partes}</details>`;
+    <p class="suave">Pesos de cada aula e a lista completa do mapa. Mexer aqui não apaga o que você já estudou.</p>${partes}</details>`;
 }
 
 /* ---------- pesos ---------- */

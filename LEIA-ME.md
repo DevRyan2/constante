@@ -50,7 +50,14 @@ O nome da aula, a miniatura, o botão *Assistir* e o *Começar* abrem a página 
 
 ## Histórico de vídeos
 
-Em *Aulas*, a aba *Histórico* (também há um atalho na tela *Hoje*) mostra o que você assistiu, agrupado por dia, como no YouTube: miniatura com a barrinha do quanto viu, título, curso, "12:40 de 29:07" e a hora. No topo, *Continuar assistindo* traz os vídeos começados e não terminados. Dá para buscar pelo título, filtrar por curso, tirar uma linha (X) ou limpar tudo. Tirar do histórico **não** desmarca a aula nem mexe no progresso ou no XP. Os vídeos marcados antes do Histórico existir entram com a data salva, sem hora. Fica tudo só neste navegador.
+A página *Histórico* fica no menu principal (no celular, na barra de baixo). Ela mostra o que você assistiu, agrupado por dia (*Hoje*, *Ontem*, data), como no YouTube: miniatura grande com a duração no canto e uma barra fina do quanto você já viu, título, curso e módulo, "Assisti há 2 h" e o tempo assistido. Clicar no título ou na miniatura abre o vídeo.
+
+- **Continuar assistindo**, no topo: os vídeos começados e não concluídos, com o botão *Retomar*.
+- **Ao lado** (no topo, quando a tela é estreita): busca pelo título, filtro por curso e *Limpar histórico*.
+- **X** em cada linha: tira só aquela linha. Tirar do histórico **não** desmarca a aula nem mexe no progresso ou no XP; a confirmação diz isso.
+- Carrega 40 linhas por vez e mais ao rolar, para ficar rápido mesmo com muitas.
+- Dentro de um curso, *Aulas > Histórico* e o atalho da tela *Hoje* abrem a mesma página, já filtrada no curso.
+- Os vídeos marcados antes do Histórico existir entram com a data salva, sem hora. Fica tudo só neste navegador.
 
 ## Prática obrigatória e desafios práticos
 
@@ -140,6 +147,20 @@ Se mudar o horário, apague o evento antigo antes de importar o novo.
 
 Fundo animado, fagulhas e inclinação dos cartões aparecem só em tela grande com mouse. Se o Windows estiver com as animações desligadas, o site começa parado e pergunta se você quer ligar. Para mudar depois: *Ajustes > Aparência > Efeitos visuais*. Se o computador ficar lento, desligue ali.
 
+## Modo dono
+
+O site não tem servidor: tudo que uma pessoa muda fica só no navegador dela. Quem muda o site para todos é você, editando os arquivos e enviando ao GitHub.
+
+Por isso, o que é configuração do conteúdo fica escondido de quem não é o dono: peso, duração e link de cada aula (o lápis, em *Avançado*), *Editar pesos*, *Todos os tópicos do mapa*, *Zerar ajuste de dificuldade*, os detalhes técnicos de *Sobre este site* (com *Verificar atualização*) e os avisos de erro nos arquivos dos cursos. O estudo continua igual para todos: marcar aula, anotações, resumo, memória.
+
+- **Ligar ou desligar:** abra o endereço do site com `#/dono` no fim (por exemplo `https://devryan2.github.io/constante/#/dono`) e toque no botão, ou toque 7 vezes seguidas no nome *Constante* do menu. Fica guardado só neste navegador.
+- **Honestidade:** isso só esconde menus. Não é senha nem segurança de verdade, e não dá poder sobre os dados de ninguém.
+- **Exportar alterações dos cursos** (*Ajustes > Dono*): baixa um resumo (`alteracoes-dos-cursos-DATA.md`) com o que você mudou pela tela (pesos, duração e link) e a *linha nova* de cada vídeo, pronta para colar no arquivo do curso. Depois rode `python ferramentas/subir-versao.py` e envie ao GitHub: aí vale para todos.
+
+## Boas-vindas
+
+Quem abre o site pela primeira vez vê 3 passos (escolher o curso, assistir ao primeiro vídeo, usar o Pomodoro), com *Pular*. Quem já tem dados neste navegador não vê.
+
 ## Hospedar no GitHub Pages
 
 1. Crie uma conta em https://github.com, se ainda não tiver.
@@ -183,7 +204,9 @@ Depois ligue as notificações em *Ajustes > Pomodoro*.
 
 Depois de mudar qualquer arquivo do site, rode `python ferramentas/subir-versao.py` dentro desta pasta (não precisa instalar nada).
 Ela sobe o `?v=` do `index.html`, troca o cache do `sw.js` e grava a data e hora em `js/versao.js`, tudo de uma vez.
-A versão aparece em *Ajustes > Sobre este site*, com o botão *Verificar atualização*. A data é a de quando você rodou a ferramenta, não a do envio ao GitHub.
+A versão aparece em *Ajustes > Sobre este site*, com o botão *Verificar atualização*.
+
+**Novidades:** quem já usa o site vê, uma vez por versão, uma janela com o que mudou. Os textos ficam em `js/novidades.js`, uma entrada por versão (`versao: 41`, um título e de 3 a 6 itens curtos). Versão sem entrada não mostra nada. A ferramenta avisa no terminal se a versão nova ainda não tem texto. A janela espera o player, o foco e a pausa terminarem; quem abre o site pela primeira vez não a vê. Para rever: *Ajustes > Sobre este site > Ver novidades*. A data é a de quando você rodou a ferramenta, não a do envio ao GitHub.
 
 ## Os arquivos
 
@@ -218,6 +241,8 @@ A versão aparece em *Ajustes > Sobre este site*, com o botão *Verificar atuali
 | `js/recomendador.js` | Escolhe os exercícios |
 | `js/pomodoro.js` | O relógio |
 | `js/pratica.js`, `js/projetos.js` | Prática obrigatória, desafios práticos e a página Projetos |
+| `js/novidades.js` | Os textos da janela *Novidades*, um por versão |
+| `js/dono.js`, `js/boas-vindas.js` | Modo dono (com *Exportar alterações dos cursos*) e as boas-vindas de 3 passos |
 | `js/travado.js`, `js/ambiente.js` | *Estou travado* e *Preparar ambiente* (com os itens comuns: Python, VS Code, Git...) |
 | `js/historico.js`, `js/desenhos.js`, `js/frases-pausa.js`, `js/sobre.js`, `js/versao.js` | Histórico, desenhos das conquistas, frases da pausa e *Sobre este site* |
 | `js/interface.js` | Ícones, gráficos, janelas e confete |
@@ -246,7 +271,7 @@ O curso está em `cursos/git.js`, com os 13 vídeos da playlist do Curso em Víd
 
 ## Preencher JavaScript
 
-Enquanto não tem vídeos, ele aparece na tela inicial como *Em breve* e não abre. Abra `cursos/javascript.js` e preencha `modulos` como no `MODELO.js`: com o primeiro vídeo, ele passa a abrir sozinho. Não mude o `id`.
+Enquanto não tem vídeos, ele aparece como *Em breve*, com o ícone dele, na tela inicial, no menu lateral e na lista de cursos do Pomodoro, mas não abre. Abra `cursos/javascript.js` e preencha `modulos` como no `MODELO.js`: com o primeiro vídeo, ele passa a abrir sozinho. Não mude o `id`.
 
 **O mesmo conteúdo em dois cursos:** um módulo com `usar: 'javascript'` mostra os vídeos do curso de JavaScript. Marcar em um conta nos dois.
 
@@ -275,13 +300,13 @@ Todo curso segue o mesmo padrão: capa, nome, duração e peso de cada vídeo, p
    - **importância:** `alta`, `média` ou `mínima`, como no curso de IA. Com `?` no fim, o peso aparece como provisório. Sem nada, vale `média?`.
    - **tópicos:** separados por vírgula. São as etiquetas que desbloqueiam os exercícios. Toda aula também ensina a etiqueta do número dela (`aula-05`), para um exercício poder pedir aquela aula.
    - Linhas começando com `//` são comentários.
-4. Troque `id`, nome, cores e ícone. `detalhes`, `faltaAprender`, roadmap e exercícios são opcionais: apague o que não for usar.
+4. Troque `id`, nome, cores e ícone (`icone`, um nome da lista `ICONES` em `js/interface.js`; se faltar, aparece um livro). `detalhes`, `faltaAprender`, roadmap e exercícios são opcionais: apague o que não for usar.
 5. Em `cursos/lista.js`, escreva `'fastapi.js',` na lista `ARQUIVOS`.
    - **Desafios práticos (opcional):** crie também `fastapi-desafios-praticos.js`, copiando `cursos/javascript-desafios-praticos.js`, e escreva o nome dele em `ARQUIVOS`. Cada desafio tem `requer` com os tópicos das aulas (é o que libera). A prática obrigatória já vale para o curso novo sem mexer em código: com exercícios, trava a cada 5; com desafios, a cada 12.
    - **Ajuda e ambiente (opcional):** `fastapi-ajuda.js` (as 3 dicas de cada desafio) e `fastapi-ambiente.js` (o checklist do que instalar), como no fim do `MODELO.js`. Sem eles, o *Estou travado* usa a dica e a solução de cada exercício, e a página *Preparar ambiente* avisa que ainda não tem lista.
 6. Em `index.html`, troque todos os `?v=` pelo número seguinte, e em `sw.js` mude `CAIXA` também. Assim o navegador e o modo sem internet buscam os arquivos novos.
 
-Os pesos saem da importância de cada vídeo e já somam 100%. Para mudar: *Ajustes > Avançado > Editar pesos*. Se houver erro de digitação, o site avisa o arquivo e a linha, e os outros cursos continuam abrindo.
+Os pesos saem da importância de cada vídeo e já somam 100%. Para mudar: *Ajustes > Avançado > Editar pesos* (aparece com o modo dono ligado). Se houver erro de digitação, o site avisa o arquivo e a linha, e os outros cursos continuam abrindo.
 
 **Depois de usar, não mude a ordem das linhas nem apague nenhuma.** Na lista de texto o progresso é salvo pela posição (Aula 1 é `a01`). Vídeo novo entra no fim. Nos cursos com linhas `[id, ...]`, como o de IA, não mude o `id` de um vídeo que você já marcou.
 

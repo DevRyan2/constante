@@ -11,11 +11,14 @@
 
 const NOMES_FASE = { foco: 'Foco', curta: 'Pausa curta', longa: 'Pausa longa' };
 const ATRASO_MAXIMO = 90 * 1000;   // terminou há mais que isso? então você estava fora
+const BATIMENTO = 'constante:batimento';   // o último instante em que o site estava rodando (a cada ~10 s)
+const LACUNA_FECHADO = 2 * 60 * 1000;     // sem batimento há mais que isso? o site estava fechado
 
 const Pomodoro = {
   aoMudar: () => {},      // a tela se redesenha (definido em app.js)
   aoTick: () => {},       // só atualiza os números
   aoTerminar: () => {},   // recebe { fase, atrasado, fim, segundos, id }
+  aoInterromper: () => {},   // foco que acabou com o site fechado: recebe { segundos }
 
   get p() {
     return Estado.dados.pomo ??= { fase: 'foco', status: 'parado', ciclo: 0, curso: ultimoCurso().id, modulo: null, video: null };
@@ -42,7 +45,7 @@ const Pomodoro = {
     if (p.status === 'rodando') return;
     if (p.status === 'parado') {
       if (p.dia !== chaveDia()) { p.ciclo = 0; p.dia = chaveDia(); }
-      Object.assign(p, { id: String(comeco), duracao: minutos ? minutos * 60000 : this.duracaoDe(p.fase), trechos: [], curta: minutos && !completa ? minutos : 0 });
+      Object.assign(p, { id: String(comeco), duracao: minutos ? minutos * 60000 : this.duracaoDe(p.fase), curta: minutos && !completa ? minutos : 0, feito: 0, pausou: false, v2: true });
       p.fim = comeco + p.duracao;
     } else {
       p.fim = agora + p.restante;
@@ -58,21 +61,22 @@ const Pomodoro = {
     const p = this.p;
     if (p.status !== 'rodando') return;
     if (Date.now() >= p.fim) return this.tick();
+    this.salvarTrecho();   // o foco feito até aqui já entra nas estatísticas
     p.restante = p.fim - Date.now();
-    p.trechos.push([p.inicioTrecho, Date.now()]);
     p.status = 'pausado';
+    p.pausou = true;
     this.salvar();
   },
 
-  // Para agora. O foco feito até aqui é salvo, mas não conta como Pomodoro completo.
+  // Para agora. O foco feito até aqui fica salvo, mas não conta como Pomodoro completo.
   encerrar() {
-    this.guardarParcial();
+    this.fecharSessao();
     this.prepararFase('foco');
     this.salvar();
   },
   pular() {
     const era = this.p.fase;
-    this.guardarParcial();
+    this.fecharSessao();
     this.prepararFase(era === 'foco' ? 'curta' : 'foco');
     this.salvar();
   },
@@ -82,7 +86,9 @@ const Pomodoro = {
     this.salvar();
   },
   // video -> id de um vídeo ou de um item do roadmap. Vazio quer dizer estudo livre.
+  // Trocar de assunto no meio do foco: o que passou fica com o assunto antigo.
   escolherAssunto(curso, modulo, video) {
+    this.salvarTrecho();
     Object.assign(this.p, { curso, modulo, video });
     this.salvar();
   },
@@ -92,50 +98,112 @@ const Pomodoro = {
   prepararFase(fase) {
     const p = this.p;
     Object.assign(p, { fase, status: 'parado' });
-    delete p.fim; delete p.restante; delete p.trechos; delete p.inicioTrecho; delete p.curta;
+    for (const k of ['fim', 'restante', 'trechos', 'inicioTrecho', 'curta', 'feito', 'pausou']) delete p[k];
   },
   salvar() { Estado.salvar(); this.aoMudar(); },
 
-  guardarParcial() {
-    const p = this.p;
-    if (p.status === 'parado' || p.fase !== 'foco') return;
-    if (p.status === 'rodando') p.trechos.push([p.inicioTrecho, Math.min(Date.now(), p.fim)]);
-    this.registrar(p.trechos, false);
-  },
-
-  // Guarda o tempo de foco. Se passar da meia-noite, divide entre os dois dias.
-  registrar(trechos, completo) {
-    const p = this.p, porDia = {};
-    for (let [ini, fim] of trechos) {
-      while (ini < fim) {
-        const meiaNoite = new Date(ini); meiaNoite.setHours(24, 0, 0, 0);
-        const corte = Math.min(fim, meiaNoite.getTime()), dia = chaveDia(new Date(ini));
-        porDia[dia] = (porDia[dia] || 0) + (corte - ini) / 1000;
-        ini = corte;
-      }
+  // Põe nas estatísticas o foco de [ini, fim). Passou da meia-noite? Divide entre os dois dias.
+  // Soma na linha da mesma sessão, do mesmo dia e do mesmo assunto: nada é contado duas vezes.
+  creditar(ini, fim) {
+    const p = this.p, dias = new Set();
+    if (!(fim > ini)) return;
+    p.feito = (p.feito || 0) + (fim - ini);
+    while (ini < fim) {
+      const meiaNoite = new Date(ini); meiaNoite.setHours(24, 0, 0, 0);
+      const corte = Math.min(fim, meiaNoite.getTime()), dia = chaveDia(new Date(ini));
+      let s = Estado.dados.sessoes.find(x => x.id === p.id && x.dia === dia && x.curso === p.curso && (x.modulo ?? null) === (p.modulo ?? null) && (x.video ?? null) === (p.video ?? null));
+      if (!s) Estado.dados.sessoes.push(s = { id: p.id, dia, seg: 0, curso: p.curso, modulo: p.modulo, video: p.video, completo: false });
+      s.seg = Math.round(s.seg + (corte - ini) / 1000);
+      dias.add(dia);
+      ini = corte;
     }
-    const dias = Object.keys(porDia).sort(), total = Math.round(Object.values(porDia).reduce((a, b) => a + b, 0));
-    if (total < 60 && !completo) return 0;   // menos de 1 minuto não conta
-    if (Estado.dados.sessoes.some(s => s.id === p.id)) return 0;   // outra aba já registrou
-    dias.forEach((dia, i) => {
-      const seg = Math.round(porDia[dia]);
-      if (seg > 0) Estado.dados.sessoes.push({ id: p.id, dia, seg, curso: p.curso, modulo: p.modulo, video: p.video, completo: completo && !p.curta && i === dias.length - 1, ...(completo && !p.curta && trechos.length === 1 ? { direto: true } : {}) });
-      Progresso.avaliarDia(dia);
-    });
-    if (total >= 300) Progresso.conferirPlano(Number(p.id));
-    return total;
+    dias.forEach(dia => Progresso.avaliarDia(dia));
   },
-  descartar(id) {
+  // Salva o trecho de foco que está rodando até "ate" e começa um trecho novo dali.
+  salvarTrecho(ate = Date.now()) {
+    const p = this.p;
+    if (p.status !== 'rodando' || p.fase !== 'foco') return;
+    ate = Math.min(ate, p.fim);
+    if (ate > p.inicioTrecho) { this.creditar(p.inicioTrecho, ate); p.inicioTrecho = ate; }
+  },
+  // Fim antes da hora (parar, pular, interromper). Menos de 1 minuto no total não fica.
+  fecharSessao(ate) {
+    const p = this.p;
+    if (p.status === 'parado' || p.fase !== 'foco') return 0;
+    this.salvarTrecho(ate);
+    if ((p.feito || 0) < 60000) { this.apagarSessao(p.id); return 0; }
+    if (p.feito >= 300000) Progresso.conferirPlano(Number(p.id));
+    return p.feito / 1000;
+  },
+  apagarSessao(id) {
     const dias = new Set(Estado.dados.sessoes.filter(s => s.id === id).map(s => s.dia));
     Estado.dados.sessoes = Estado.dados.sessoes.filter(s => s.id !== id);
     dias.forEach(dia => { delete Estado.dia(dia).fechado; Progresso.avaliarDia(dia); });
+  },
+  descartar(id) { this.apagarSessao(id); this.salvar(); },
+  // Tira uma linha da lista de sessões (Estatísticas). As outras ficam como estão.
+  removerSessao(indice) {
+    const s = Estado.dados.sessoes[indice];
+    if (!s) return;
+    Estado.dados.sessoes.splice(indice, 1);
+    delete Estado.dia(s.dia).fechado;
+    Progresso.avaliarDia(s.dia);
     this.salvar();
   },
 
-  // Chamado pelo Worker. Também roda uma vez ao abrir o site, para recuperar o que ficou no meio.
+  /* ---------- batimento: o último instante em que o site estava aberto ---------- */
+  ultimoBatimento() { try { return Number(localStorage.getItem(BATIMENTO)) || 0; } catch { return 0; } },
+  bater(forcar = false) {
+    const agora = Date.now();
+    if (!forcar && agora - (this.batido || 0) < 10000) return;
+    this.batido = agora;
+    try { localStorage.setItem(BATIMENTO, String(agora)); } catch { /* sem espaço */ }
+  },
+
+  // O site ficou fechado (ou a tela apagada) e a fase terminou nesse meio tempo.
+  // O foco vale só até o último batimento; a pausa termina em silêncio. Nada de som nem de tela de pausa.
+  interromper(batimento) {
+    const p = this.p, fase = p.fase;
+    let segundos = 0;
+    if (fase === 'foco') segundos = this.fecharSessao(Math.max(p.inicioTrecho || 0, Math.min(batimento || 0, p.fim)));
+    this.prepararFase('foco');
+    Estado.salvar();
+    return fase === 'foco' ? { interrompido: true, segundos } : null;
+  },
+
+  // Roda uma vez ao abrir o site, antes do relógio.
+  aoAbrir() {
+    const p = this.p, agora = Date.now(), bat = this.ultimoBatimento(), fechado = agora - bat > LACUNA_FECHADO;
+    let resultado = null;
+    // Um Pomodoro da versão anterior: os trechos já pausados ainda não estavam nas estatísticas.
+    if (p.status !== 'parado' && !p.v2) {
+      if (p.fase === 'foco') for (const [ini, fim] of p.trechos || []) this.creditar(ini, fim);
+      delete p.trechos;
+      p.v2 = true;
+    }
+    if (p.status === 'rodando') {
+      const acabou = agora >= p.fim, deOntem = chaveDia(new Date(Number(p.id) || p.fim)) !== chaveDia();
+      if (acabou && (fechado || deOntem)) resultado = this.interromper(bat);
+      else if (p.fase !== 'foco' && deOntem) this.prepararFase('foco');   // pausa de ontem: descarta
+    } else if (p.status === 'pausado' && p.fase !== 'foco' && chaveDia(new Date(Number(p.id) || 0)) !== chaveDia()) this.prepararFase('foco');
+    this.bater(true);
+    Estado.salvar();
+    return resultado;
+  },
+
+  // Chamado pelo Worker. Também roda uma vez ao abrir o site.
   tick() {
+    const bat = this.ultimoBatimento();
+    this.bater();
     if (this.p.status !== 'rodando') return;
     if (Date.now() < this.p.fim) return this.aoTick();
+    // A fase acabou enquanto o site estava parado (aba fechada, tela apagada): só um aviso discreto.
+    if (bat && Date.now() - bat > LACUNA_FECHADO) {
+      const r = this.interromper(bat);
+      this.aoMudar();
+      if (r) this.aoInterromper(r);
+      return;
+    }
 
     // Relê o que está salvo: se outra aba já terminou esta fase, não conta duas vezes.
     const { id, fase } = this.p;
@@ -146,8 +214,13 @@ const Pomodoro = {
     const fim = p.fim, atrasado = Date.now() - fim > ATRASO_MAXIMO, curta = p.curta || 0;
     let segundos = 0;
     if (fase === 'foco') {
-      p.trechos.push([p.inicioTrecho, fim]);
-      segundos = this.registrar(p.trechos, true);
+      this.salvarTrecho(fim);
+      segundos = Math.round((p.feito || 0) / 1000);
+      // A linha do último dia, com o assunto atual, fecha o Pomodoro.
+      const ultima = Estado.dados.sessoes.filter(s => s.id === p.id).at(-1);
+      if (ultima && !curta) { ultima.completo = true; if (!p.pausou) ultima.direto = true; }
+      if (segundos >= 300) Progresso.conferirPlano(Number(p.id));
+      Progresso.avaliarDia(chaveDia(new Date(fim)));
       if (!curta) p.ciclo++;
     }
     // Uma sessão curta não leva à pausa: a tela pergunta se você quer continuar.
@@ -162,7 +235,6 @@ const Pomodoro = {
     // Depois de uma pausa, o foco nunca começa sozinho: você pode não estar no computador.
     const pausa = proxima !== 'foco', automatico = pausa ? this.config.autoPausa || this.config.escurecer : false;
     if (automatico && pausa && fim + this.duracaoDe(proxima) > Date.now()) this.iniciar({ desde: fim });
-    else if (automatico && !pausa && !atrasado) this.iniciar();
     else this.salvar();
     this.aoTerminar({ fase, proxima, atrasado, fim, segundos, id });
   },
@@ -175,7 +247,10 @@ const Pomodoro = {
     } catch {
       setInterval(() => this.tick(), 500);   // navegador sem Worker: usa o relógio comum
     }
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.tick(); });
+    // Ao esconder ou fechar a página, o foco feito até ali já vai para as estatísticas.
+    const guardar = () => { this.salvarTrecho(); this.bater(true); Estado.salvar(); };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) guardar(); else this.tick(); });
+    addEventListener('pagehide', guardar);
   },
 };
 

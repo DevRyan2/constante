@@ -51,12 +51,16 @@ const ICONES = {
   banco: '<ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.500 3.1 2.8 7 2.800s7-1.3 7-2.8V6"/><path d="M5 12c0 1.500 3.1 2.8 7 2.800s7-1.3 7-2.8"/>',
   faisca: '<path d="M12 3.5 13.8 10l6.7 2-6.7 2L12 20.5 10.2 14l-6.7-2 6.7-2z"/>',
   ia: '<rect x="6" y="6" width="12" height="12" rx="3"/><path d="M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3"/><path d="m12 9 .9 2.1 2.1.9-2.1.9L12 15l-.9-2.1L9 12l2.1-.9z" fill="currentColor" stroke-width="1"/>',
+  livro: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M9 7.5h7M9 11h5"/>',
   javascript: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M11 10.5v4.7a1.6 1.6 0 0 1-3.1.5"/><path d="M17 11.9c-.2-.9-.8-1.4-1.7-1.4s-1.700.5-1.7 1.4c0 2 3.5 1.2 3.5 3.3 0 1-.8 1.6-1.8 1.6s-1.700-.5-1.9-1.4"/>',
   lupa: '<circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 4 4"/>',
   lapis: '<path d="M4.5 19.5h4l10-10-4-4-10 10z"/><path d="m13 7 4 4"/>',
   ferramenta: '<path d="M14.500 4a5 5 0 0 0-4.600 7L4 16.900A1.900 1.900 0 0 0 6.700 19.600l5.900-5.900A5 5 0 0 0 19 9l-2.800 1-1.900-1.900 1-2.800z"/>',
   python: '<path d="M8.5 12H6a2.5 2.5 0 0 1-2.5-2.500v-1A2.5 2.5 0 0 1 6 6h2.500V5.500A2.5 2.5 0 0 1 11 3h2a2.5 2.5 0 0 1 2.5 2.500V9a3 3 0 0 1-3 3h-4z"/><path d="M15.5 12H18a2.5 2.5 0 0 1 2.5 2.500v1A2.5 2.5 0 0 1 18 18h-2.500v.5A2.5 2.5 0 0 1 13 21h-2a2.5 2.5 0 0 1-2.5-2.500V15a3 3 0 0 1 3-3h4z"/><path d="M11.5 6h.01M12.5 18h.01" stroke-width="2.2"/>',
 };
+// Ícone de um curso: o que o arquivo do curso escolheu, ou o livro quando faltar (nunca um espaço vazio).
+const ICONE_CURSO_PADRAO = 'livro';
+const iconeCurso = (curso, classe = '') => icone(ICONES[curso?.icone] ? curso.icone : ICONE_CURSO_PADRAO, classe);
 const icone = (nome, classe = '') => `<svg class="icone ${classe}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[nome] || ICONES.alvo}</svg>`;
 
 // Fagulhas que sobem da chama. Quanto maior a sequência, mais fagulhas e mais rápidas.

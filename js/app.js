@@ -5,8 +5,8 @@
 /* ---------- qual tela mostrar ---------- */
 
 // Telas de um curso e telas da plataforma. Estatísticas, conquistas e ajustes servem para os dois.
-const TELAS = { hoje: telaHoje, aulas: telaAulas, roadmap: telaRoadmap, exercicios: telaExercicios, estatisticas: telaEstatisticas, conquistas: telaConquistas, ajustes: telaAjustes, pesos: telaPesos, assistir: telaAssistir, historico: telaHistorico, ambiente: telaAmbiente };
-const TELAS_GERAIS = { inicio: telaInicio, diario: telaDiario, estatisticas: telaEstatisticas, conquistas: telaConquistas, projetos: telaProjetos, ajustes: telaAjustes };
+const TELAS = { hoje: telaHoje, aulas: telaAulas, roadmap: telaRoadmap, exercicios: telaExercicios, estatisticas: telaEstatisticas, conquistas: telaConquistas, ajustes: telaAjustes, pesos: telaPesos, assistir: telaAssistir, ambiente: telaAmbiente };
+const TELAS_GERAIS = { inicio: telaInicio, diario: telaDiario, estatisticas: telaEstatisticas, conquistas: telaConquistas, projetos: telaProjetos, historico: telaHistorico, ajustes: telaAjustes, dono: telaDono };
 
 // #/ é a tela inicial, #/estatisticas é da plataforma e #/ia/aulas é de um curso.
 // #/git/assistir/a05 é a página do vídeo a05 (id é o terceiro pedaço).
@@ -17,7 +17,7 @@ function rota() {
   // Curso "em breve" (sem vídeos ainda) não abre: volta para a tela inicial.
   const curso = listaDeCursos().find(c => c.id === primeiro) || null;
   if (!curso) return { curso, aba: TELAS_GERAIS[primeiro] ? primeiro : 'inicio' };
-  const existe = TELAS[aba] && (['ajustes', 'pesos', 'assistir', 'historico', 'ambiente'].includes(aba) || abasDo(curso).some(([nome]) => nome === aba));
+  const existe = TELAS[aba] && ((['ajustes', 'assistir', 'ambiente'].includes(aba) || (aba === 'pesos' && Dono.ligado())) || abasDo(curso).some(([nome]) => nome === aba));
   return { curso, aba: existe ? aba : abasDo(curso)[0][0], id: aba === 'assistir' ? decodeURIComponent(id || '') : '' };   // sem aba, abre a tela principal do curso
 }
 
@@ -35,12 +35,18 @@ function aplicarTema(curso) {
 let rotaAnterior = '';
 function desenhar() {
   if (Estado.bloqueado || !Object.keys(Catalogo.cursos).length) return;   // a tela de erro já está aparecendo
+  // Endereço antigo do Histórico, dentro do curso (#/ia/historico): vai para a página própria, já filtrada.
+  const [, p1, p2] = location.hash.split('/');
+  if (p2 === 'historico' && Catalogo.cursos[p1]) return location.replace(`#/historico/${p1}`);
   const { curso, aba, id } = rota(), app = $('#app'), nova = `${curso?.id}/${aba}/${id}`, trocou = nova !== rotaAnterior;
   // Na página do vídeo, redesenhar não pode recriar o player: só as partes de volta dele mudam.
   const video = aba === 'assistir' && curso.porId[id];
   if (video && !trocou && Assistir.ativo(curso, video) && $('.assistir', app)) { aplicarTema(curso); Assistir.atualizar(); atualizarTitulo(); Pausa.sincronizar(); return; }
   if (Assistir.video) Assistir.sair();   // saiu da página do vídeo (ou trocou de vídeo): guarda a posição
   if (trocou) UI.recorte = null;   // cada página abre com o filtro de curso dela
+  // Histórico: #/historico/ia já abre filtrado no curso. O filtro muda quando o endereço muda.
+  if (aba === 'historico' && UI.histEndereco !== location.hash) { const alvo = location.hash.split('/')[2]; UI.histEndereco = location.hash; UI.cursoHistorico = Catalogo.cursos[alvo] ? alvo : 'todos'; UI.histLinhas = HIST_POR_VEZ; }
+  if (aba !== 'historico') UI.histEndereco = '';
   if (curso?.modulos.length && Estado.dados.ultimoCurso !== curso.id) { Estado.dados.ultimoCurso = curso.id; Estado.salvar(); }
   linguagemDoCodigo = (curso || ultimoCurso()).linguagem || 'python';
   // Guarda onde estava o foco e a rolagem, para a tela não "pular" ao se redesenhar.
@@ -51,6 +57,7 @@ function desenhar() {
   aplicarTema(curso);
   app.innerHTML = moldura(curso, aba, curso ? TELAS[aba](curso) : TELAS_GERAIS[aba](null));
   atualizarTitulo();
+  if (aba === 'historico') ligarHistorico();   // carrega mais linhas ao rolar
 
   const cal = $('.calendario-rolagem');
   if (cal) cal.scrollLeft = trocou || calendarioX === undefined ? cal.scrollWidth : calendarioX;
@@ -285,6 +292,14 @@ const Acoes = {
     Interface.aviso('Exercício registrado como feito. Conta como prática.', 'certo');
   },
   registrarProjeto(id) { janelaProjeto(id || ''); },
+  verNovidades() { Novidades.verTodas(); },
+  alternarDono() { Dono.ligar(!Dono.ligado()); Interface.aviso(Dono.ligado() ? 'Modo dono ligado neste navegador.' : 'Modo dono desligado.', 'certo'); desenhar(); },
+  exportarAlteracoes() { Dono.exportar(); },
+  async removerSessao(id) {
+    const s = Estado.dados.sessoes[Number(id)];
+    if (!s || !await Interface.confirmar('Remover esta sessão?', `${duracao(s.seg)} de foco saem das estatísticas. As outras sessões continuam iguais.`, 'Remover')) return;
+    Pomodoro.removerSessao(Number(id));
+  },
   // "Estou travado" (js/travado.js) e "Preparar ambiente" (js/ambiente.js). Nada disso mexe em XP ou ofensiva.
   travado(chave) { Travado.avancar(chave); },
   travadoFechar(chave) { Travado.fechar(chave); },
@@ -360,7 +375,11 @@ const Acoes = {
   verificarAtualizacao() { Sobre.verificar(); },
   atualizarAgora() { Sobre.atualizarAgora(); },
   // Histórico de vídeos. Tirar daqui não desmarca a aula nem mexe em progresso ou XP.
-  removerHistorico(id) { Historico.remover(id); Estado.salvar(); desenhar(); },
+  async removerHistorico(id) {
+    if (!await Interface.confirmar('Tirar do histórico?', 'Só sai desta lista. A aula não é desmarcada e o progresso e o XP continuam iguais.', 'Tirar')) return;
+    Historico.remover(id); Estado.salvar(); desenhar();
+  },
+  maisLinhasHistorico() { UI.histLinhas += HIST_POR_VEZ; desenhar(); },
   async limparHistorico() {
     if (!await Interface.confirmar('Limpar o histórico?', 'Isso só limpa esta lista. As aulas marcadas, o progresso e o XP continuam iguais.', 'Limpar')) return;
     Historico.limpar(); Estado.salvar(); desenhar();
@@ -405,7 +424,7 @@ const Acoes = {
     campo.onchange = async () => {
       if (!campo.files[0]) return;
       const texto = await campo.files[0].text();
-      if (await Interface.confirmar('Importar este backup?', 'O progresso atual de todos os cursos neste navegador será substituído pelo do arquivo.', 'Importar')) trocarDados(() => Estado.importar(texto));
+      if (await Interface.confirmar('Importar esta cópia de segurança?', 'O progresso atual de todos os cursos neste navegador será substituído pelo do arquivo.', 'Importar')) trocarDados(() => Estado.importar(texto));
     };
     campo.click();
   },
@@ -586,6 +605,7 @@ async function mudarConfig(campo) {
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-acao]');
   if (e.target === $('#janela')) return Interface.fechar();   // clique fora da janela
+  if (e.target.closest('.marca')) Dono.tocouNaMarca();   // 7 toques no nome do site: modo dono
   if (!el || el.disabled) return;
   Acoes[el.dataset.acao]?.(el.dataset.id, el);
 });
@@ -626,7 +646,7 @@ document.addEventListener('keydown', e => {
   else if (/^[1-9]$/.test(tecla) && abas[tecla - 1]) location.hash = endereco(curso, abas[tecla - 1][0]);
 });
 
-addEventListener('hashchange', () => { abrirExercicioConta(); Efeitos.trocarPagina(desenhar); });
+addEventListener('hashchange', () => { Pomodoro.salvarTrecho(); Estado.salvar(); abrirExercicioConta(); Efeitos.trocarPagina(desenhar); setTimeout(() => Novidades.talvezMostrar(), 600); });   // ao mudar de tela, o foco até aqui já aparece nas estatísticas
 // Outra aba mudou o progresso: recarrega daqui para as duas ficarem iguais.
 addEventListener('storage', e => { if (e.key === CHAVE && e.newValue) { Estado.carregar(); if (!$('#janela').open) desenhar(); } });
 // Garante que a última anotação digitada seja salva ao sair.
@@ -645,7 +665,7 @@ function abrirExercicioConta() {
 
 /* ---------- pomodoro -> tela ---------- */
 
-Pomodoro.aoMudar = () => { sugerirAssunto(); desenhar(); };
+Pomodoro.aoMudar = () => { sugerirAssunto(); desenhar(); Novidades.talvezMostrar(); };
 Pomodoro.aoTick = () => {
   const texto = relogio(Pomodoro.restante());
   $$('.pomo-tempo').forEach(el => { if (el.textContent !== texto) el.textContent = texto; });
@@ -663,8 +683,8 @@ Pomodoro.aoTerminar = ({ fase, proxima, atrasado, fim, segundos, id, curta }) =>
     Aviso.mostrar('Fim da pausa', 'A pausa acabou. Hora de voltar ao foco.');
     return Interface.aviso('A pausa acabou. Hora de voltar ao foco.', 'certo', { tempo: 10000 });
   }
-  if (atrasado) {
-    Interface.aviso(`Seu foco terminou às ${hora(fim)} enquanto o site estava fechado. Salvei ${duracao(segundos)}.`, 'certo', { tempo: 0, acoes: [{ texto: 'Não estudei, descartar', fazer: () => { Pomodoro.descartar(id); mudou(); } }, { texto: 'Certo' }] });
+  if (atrasado) {   // acabou há pouco mais de 1 minuto, com o site aberto (aba em segundo plano)
+    Interface.aviso(`Seu foco terminou às ${hora(fim)}. Salvei ${duracao(segundos)}.`, 'certo', { tempo: 12000 });
     return Pausa.comecou();   // se a pausa ainda não acabou, a tela mostra o tempo que falta
   }
   Som.tocar();
@@ -674,6 +694,12 @@ Pomodoro.aoTerminar = ({ fase, proxima, atrasado, fim, segundos, id, curta }) =>
   Aviso.mostrar('Foco concluído', texto);
   Interface.aviso(texto, 'certo', { tempo: 10000 });
   Pausa.comecou();   // escurece a tela e mostra o tempo da pausa no meio
+};
+
+// O foco acabou com o site fechado: aviso discreto, sem som e sem tela de pausa.
+Pomodoro.aoInterromper = ({ segundos }) => {
+  const texto = segundos ? `Seu foco foi interrompido. Salvei ${duracao(segundos)}.` : 'Seu foco foi interrompido.';
+  Interface.aviso(texto, '', { tempo: 15000, acoes: [{ texto: 'Começar novo foco', fazer: () => { Pomodoro.escolherFase('foco'); Pomodoro.iniciar(); } }] });
 };
 
 // Acabou uma sessão curta: continuar é um convite, e parar também está certo.
@@ -719,10 +745,14 @@ function iniciarSite() {
   ligarCursos();
   Estado.carregar();
   if (Estado.bloqueado) return telaBloqueada();
+  // Primeira visita: boas-vindas, e as novidades desta versão já contam como vistas (são para quem já usava).
+  if (Estado.primeiraVez && Estado.dados.boasVindas == null) Object.assign(Estado.dados, { boasVindas: 'pendente', versaoVista: VERSAO.site });
   Estado.copiaDoDia();
   Efeitos.ligar();
 
-  // Recupera um Pomodoro que terminou com o site fechado. A mensagem espera a tela existir.
+  // Foco que acabou com o site fechado (ou de outro dia): vale só até o último batimento, sem som nem tela de pausa.
+  const interrompido = Pomodoro.aoAbrir();
+  // Recupera um Pomodoro que terminou há pouco (site recarregado). A mensagem espera a tela existir.
   const { aoMudar, aoTerminar } = Pomodoro;
   let recuperado = null;
   Pomodoro.aoMudar = () => {};
@@ -739,8 +769,9 @@ function iniciarSite() {
   Interface.ligarDicas();
   Pausa.ligar();
   if (recuperado) Pomodoro.aoTerminar(recuperado);
+  if (interrompido) Pomodoro.aoInterromper(interrompido);
   Efeitos.perguntar();
-  Catalogo.problemas.forEach(p => Interface.aviso(p, 'alerta', { tempo: 0, acoes: [{ texto: 'Entendi' }] }));
+  if (Dono.ligado()) Catalogo.problemas.forEach(p => Interface.aviso(p, 'alerta', { tempo: 0, acoes: [{ texto: 'Entendi' }] }));   // erro num arquivo de curso: só o dono pode consertar
   // Depois de uma atualização dos dados: um aviso curto. A cópia do original fica em Ajustes > Backup.
   if (Estado.migrou) Interface.aviso('Tudo certo com seu progresso.', 'certo', { tempo: 8000 });
   // Conquistas que o seu histórico já merecia aparecem juntas, em um resumo só.
@@ -748,8 +779,13 @@ function iniciarSite() {
   if (novas.length) Interface.comemorar([{ tipo: 'conquista', grande: true, icone: 'trofeu', conquista: novas.length === 1 ? novas[0] : { id: 'varias', ganhou: true, raridade: Math.max(...novas.map(c => c.raridade)), desenho: 'trofeu' }, raridade: Math.max(...novas.map(c => c.raridade)), titulo: novas.length === 1 ? novas[0].nome : `${novas.length} conquistas que você já merecia`, texto: novas.length === 1 ? `${novas[0].texto}.` : `${novas.slice(0, 4).map(c => c.nome).join(', ')}${novas.length > 4 ? ` e mais ${novas.length - 4}` : ''}.` }]);
   // Entrou por outra tela depois de uma falta? Mostra o caminho para a recepção.
   if (!['hoje', 'inicio'].includes(rota().aba) && avisoVolta()) Interface.aviso('Que bom ver você. Tem um recado na página inicial.', '', { tempo: 9000, acoes: [{ texto: 'Ver', fazer: () => { location.hash = '#/'; } }] });
+  // Vídeo parado no meio: um aviso discreto por abertura do site. Nunca trava nada.
+  const parado = continuarVideo(listaDeCursos());
+  if (parado && rota().aba !== 'assistir') Interface.aviso(`Você parou ${nomeComArtigo(parado.video)} em ${minuto(parado.pos)}. Continuar?`, '', { tempo: 15000, acoes: [{ texto: 'Continuar', fazer: () => { location.hash = linkAssistir(parado.curso, parado.video); } }, { texto: 'Agora não' }] });
   Pomodoro.ligarRelogio();
   conferirLembrete();
+  if (BoasVindas.pendente()) setTimeout(() => BoasVindas.abrir(), 900);
+  else setTimeout(() => Novidades.talvezMostrar(), 1200);   // depois de uma atualização, uma vez (espera o player, o foco e a pausa)
 
   // De minuto em minuto: confere o lembrete e percebe a virada do dia.
   let diaAberto = chaveDia();

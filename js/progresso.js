@@ -455,8 +455,8 @@ const Progresso = {
       ...[[25, 1], [50, 2], [75, 2], [100, 3]].map(([n, r]) => c(`${curso.id}-pct-${n}`, curso.nome, n === 100 ? 'Curso completo' : `${n}% do curso`, 'bandeira', pct, n, '% concluído', r)),
       ...(curso.modulos.length > 1 ? curso.modulos.filter(m => m.conta.length).map(m => c(`${curso.id}-mod-${m.id}`, curso.nome, `${m.nome}: completo`, m.icone || 'bandeira', this.percentualModulo(curso, m), 100, '% do módulo', 1)) : []),
       ...(curso.roadmap ? [
-        c(`${curso.id}-trilha-25`, curso.nome, 'Além do curso', 'mapa', mapa, 25, '% do Roadmap', 1),
-        c(`${curso.id}-trilha-100`, curso.nome, 'Roadmap completo', 'mapa', mapa, 100, '% do Roadmap', 3),
+        c(`${curso.id}-trilha-25`, curso.nome, 'Além do curso', 'mapa', mapa, 25, '% do mapa', 1),
+        c(`${curso.id}-trilha-100`, curso.nome, 'Mapa completo', 'mapa', mapa, 100, '% do mapa', 3),
       ] : []),
       c(`${curso.id}-notas-10`, curso.nome, 'Caderno cheio', 'nota', notas, 10, 'vídeos com anotação'),
     ];

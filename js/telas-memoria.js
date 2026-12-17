@@ -154,7 +154,7 @@ function cartaoCarta() {
 const janelaCarta = () => `<h2>Carta para o futuro</h2><p class="suave">O que você quer lembrar? O que espera já ter conseguido?</p>
   <form id="carta-form" class="plano-form"><label class="campo"><span>Sua carta</span><textarea name="texto" rows="8" maxlength="4000" required placeholder="Oi, sou eu, daqui de trás…">${esc(UI.rascunhoCarta || '')}</textarea></label>
     <label class="campo"><span>Entregar daqui a</span><select name="prazo">${PRAZOS_CARTA.map(([n, nome]) => `<option value="${n}" ${n === 90 ? 'selected' : ''}>${nome}</option>`).join('')}</select></label>
-    <p class="miudo">Ela fica neste navegador e entra nos seus backups. Depois de guardar, só dá para ler no dia da entrega.</p>
+    <p class="miudo">Ela fica neste navegador e entra nas suas cópias de segurança. Depois de guardar, só dá para ler no dia da entrega.</p>
     <div class="acoes fim"><button type="button" class="botao" data-acao="fecharJanela">Agora não</button><button class="botao principal">Guardar a carta</button></div></form>`;
 
 /* ---------- página Diário ---------- */
