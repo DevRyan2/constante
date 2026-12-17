@@ -34,7 +34,9 @@ function estadoInicial() {
     regrasDesde: '',       // dia em que os dados viraram versão 5. Vazio para quem começou nela
     playerDesde: '',       // dia em que os dados viraram versão 6 (player dentro do site). Vazio para quem começou nela
     config: {
-      nuvemBackup: false,   // backup na nuvem (js/sincronia.js): só com conta, e começa desligado
+      nuvemBackup: false,
+      mostrarNovidades: true,   // a janela de Novidades ao abrir o site (js/novidades.js)
+      dicaDoDia: true,          // a Dica do dia na tela Hoje (js/funcoes.js)   // backup na nuvem (js/sincronia.js): só com conta, e começa desligado
       tema: 'escuro',
       efeitos: 'auto',   // 'auto' segue o sistema, 'ligados' ou 'desligados'
       metaMinutos: 45,

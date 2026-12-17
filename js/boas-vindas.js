@@ -26,6 +26,7 @@ const BoasVindas = {
       <p class="bv-texto">${esc(p.texto)}</p>
       <div class="bv-pontos" aria-label="Passo ${i + 1} de ${PASSOS_BOAS_VINDAS.length}">${PASSOS_BOAS_VINDAS.map((_, k) => `<i class="${k === i ? 'atual' : ''}"></i>`).join('')}</div>
       <div class="acoes"><button class="botao" data-bv="pular">Pular</button><button class="botao principal" data-bv="${ultimo ? 'fim' : 'proximo'}">${ultimo ? 'Começar' : 'Próximo'}</button></div>
+      <p class="miudo"><a href="#/funcoes" data-bv="funcoes">Ver tudo o que o Constante faz</a></p>
     </div>`;
     d.onclick = e => {
       const b = e.target.closest('[data-bv]');

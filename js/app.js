@@ -6,7 +6,7 @@
 
 // Telas de um curso e telas da plataforma. Estatísticas, conquistas e ajustes servem para os dois.
 const TELAS = { hoje: telaHoje, aulas: telaAulas, roadmap: telaRoadmap, exercicios: telaExercicios, estatisticas: telaEstatisticas, conquistas: telaConquistas, ajustes: telaAjustes, pesos: telaPesos, assistir: telaAssistir, ambiente: telaAmbiente };
-const TELAS_GERAIS = { inicio: telaInicio, diario: telaDiario, estatisticas: telaEstatisticas, conquistas: telaConquistas, projetos: telaProjetos, historico: telaHistorico, ajustes: telaAjustes, dono: telaDono, comunidade: telaComunidade };
+const TELAS_GERAIS = { inicio: telaInicio, diario: telaDiario, estatisticas: telaEstatisticas, conquistas: telaConquistas, projetos: telaProjetos, historico: telaHistorico, ajustes: telaAjustes, dono: telaDono, comunidade: telaComunidade, novidades: telaNovidades, funcoes: telaFuncoes };
 
 // #/ é a tela inicial, #/estatisticas é da plataforma e #/ia/aulas é de um curso.
 // #/git/assistir/a05 é a página do vídeo a05 (id é o terceiro pedaço).
@@ -294,6 +294,9 @@ const Acoes = {
   },
   registrarProjeto(id) { janelaProjeto(id || ''); },
   verNovidades() { Novidades.verTodas(); },
+  // "Experimentar": f:id = uma função (js/funcoes.js); n:dia:título = uma novidade (js/novidades.js)
+  experimentar(id) { experimentar(id.startsWith('f:') ? FUNCOES.find(f => f.id === id.slice(2)) : Novidades.acharItem(id)); },
+  fecharDica() { try { localStorage.setItem(CHAVE_DICA, chaveDia()); } catch { /* sem espaço */ } desenhar(); },
   // Conta na nuvem (js/conta.js)
   entrarGoogle() { Conta.entrarGoogle(); },
   criarPerfil() { Conta.abrirCadastro(); },
@@ -797,7 +800,7 @@ function iniciarSite() {
   Estado.carregar();
   if (Estado.bloqueado) return telaBloqueada();
   // Primeira visita: boas-vindas, e as novidades desta versão já contam como vistas (são para quem já usava).
-  if (Estado.primeiraVez && Estado.dados.boasVindas == null) Object.assign(Estado.dados, { boasVindas: 'pendente', versaoVista: VERSAO.site });
+  if (Estado.primeiraVez && Estado.dados.boasVindas == null) { Object.assign(Estado.dados, { boasVindas: 'pendente', versaoVista: VERSAO.site }); Novidades.primeiraVisita(); }
   Estado.copiaDoDia();
   Efeitos.ligar();
 

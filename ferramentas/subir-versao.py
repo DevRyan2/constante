@@ -61,13 +61,38 @@ def main():
         f"const VERSAO = {{ site: {novo_site}, cache: 'constante-v{novo_cache}', data: '{agora}' }};\n"
     ))
     print(f'Pronto: ?v={site} -> ?v={novo_site}, cache constante-v{cache} -> constante-v{novo_cache}, data {agora}.')
-    # Lembrete: as novidades aparecem para quem já usa o site (js/novidades.js, uma entrada por versão).
-    novidades = PASTA / 'js' / 'novidades.js'
-    tem = novidades.exists() and re.search(rf'versao:\s*{novo_site}\b', ler(novidades))
-    if tem:
-        print(f'Novidades: a versão {novo_site} já tem texto em js/novidades.js.')
+    carimbar_novidades(novo_site)
+
+
+# Novidades por DIA (js/novidades.js). As novidades escritas no dia de hoje SEM "versao"
+# são as desta atualização: ganham "versao: N". Se o dia de hoje não existe, ele é criado
+# (vazio) e a ferramenta avisa. O dia é o de Brasília (UTC-3: o Brasil não tem mais horário de verão).
+def carimbar_novidades(novo_site):
+    arquivo = PASTA / 'js' / 'novidades.js'
+    if not arquivo.exists():
+        return
+    texto = ler(arquivo)
+    hoje = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))).strftime('%Y-%m-%d')
+    marca = f"dia: '{hoje}'"
+    if marca not in texto:
+        novo_dia = f"  {{\n    dia: '{hoje}', itens: [\n    ],\n  }},\n"
+        texto = texto.replace('const NOVIDADES = [\n', 'const NOVIDADES = [\n' + novo_dia, 1)
+        gravar(arquivo, texto)
+        print(f'AVISO: não há novidade escrita para hoje ({hoje}). Criei o dia vazio em js/novidades.js: escreva lá')
+        print("  { titulo: '...', texto: 'Uma frase: o que é e o que você ganha.', ir: '#/tela' },")
+        print('  e rode de novo, se quiser que a janela de Novidades conte o que mudou.')
+        return
+    inicio = texto.index(marca)
+    fim = texto.find("dia: '", inicio + len(marca))
+    fim = len(texto) if fim < 0 else fim
+    bloco = texto[inicio:fim]
+    novo_bloco, quantas = re.subn(r'^(\s*)\{ titulo:', rf'\1{{ versao: {novo_site}, titulo:', bloco, flags=re.M)
+    if quantas:
+        gravar(arquivo, texto[:inicio] + novo_bloco + texto[fim:])
+        print(f'Novidades: {quantas} novidade(s) de hoje ({hoje}) entraram nesta atualização (versao {novo_site}).')
     else:
-        print(f'Lembrete: se esta versão tem novidades para contar, escreva em js/novidades.js uma entrada com "versao: {novo_site}" (3 a 6 itens curtos). Sem entrada, a janela de novidades não aparece.')
+        print(f'AVISO: nenhuma novidade nova para hoje ({hoje}) nesta atualização. Para contar o que mudou, escreva no dia de hoje')
+        print("  em js/novidades.js uma linha { titulo: '...', texto: '...', ir: '#/tela' }, (sem \"versao\") antes de rodar esta ferramenta.")
 
 
 if __name__ == '__main__':

@@ -900,3 +900,22 @@ a.hist-titulo:hover { text-decoration: underline; }
 .denuncias li { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--linha); }
 .denuncias li > div:first-child { min-width: 0; flex: 1 1 260px; }
 .denuncias p { margin: 4px 0; }
+
+/* Novidades no menu, "O que o Constante faz" e Dica do dia (js/novidades.js, js/funcoes.js) */
+.ponto-novo { width: 9px; height: 9px; border-radius: 50%; background: #E5484D; box-shadow: 0 0 0 2px var(--fundo); flex: none; margin-left: auto; }
+.lateral nav a .ponto-novo { margin-left: auto; }
+.inferior a { position: relative; }
+.com-ponto { position: relative; }
+.com-ponto .ponto-novo { position: absolute; top: 7px; right: 7px; margin: 0; }
+.funcoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 14px; }
+.funcoes li { display: flex; gap: 14px; align-items: flex-start; }
+.funcoes h2 { font-size: 1.08rem; margin: 0 0 4px; }
+.funcoes p { margin: 0 0 10px; }
+.funcao-icone { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 14px; background: color-mix(in oklab, var(--acento) 16%, transparent); color: var(--acento-texto); }
+.funcao-icone .icone { width: 24px; height: 24px; }
+.dica-dia { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 18px; }
+.dica-dia > div { flex: 1; min-width: 0; }
+.dica-dia h3 { margin: 2px 0 4px; font-size: 1.05rem; }
+.dica-dia p.suave { margin: 0 0 10px; }
+.dica-dia .miudo { margin: 0; color: var(--acento-texto); font-weight: 650; }
+.novidades-dia h2 { margin-bottom: 8px; }

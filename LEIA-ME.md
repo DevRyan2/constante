@@ -213,7 +213,16 @@ Depois de mudar qualquer arquivo do site, rode `python ferramentas/subir-versao.
 Ela sobe o `?v=` do `index.html`, troca o cache do `sw.js` e grava a data e hora em `js/versao.js`, tudo de uma vez.
 A versão aparece em *Ajustes > Sobre este site*, com o botão *Verificar atualização*.
 
-**Novidades:** quem já usa o site vê, uma vez por versão, uma janela com o que mudou. Os textos ficam em `js/novidades.js`, uma entrada por versão (`versao: 41`, um título e de 3 a 6 itens curtos). Versão sem entrada não mostra nada. A ferramenta avisa no terminal se a versão nova ainda não tem texto. A janela espera o player, o foco e a pausa terminarem; quem abre o site pela primeira vez não a vê. Para rever: *Ajustes > Sobre este site > Ver novidades*. A data é a de quando você rodou a ferramenta, não a do envio ao GitHub.
+**Novidades (por dia):** as novidades ficam em `js/novidades.js`, agrupadas por **dia** (fuso de Brasília). Para contar o que mudou numa atualização:
+
+1. No bloco do dia de hoje (`dia: 'AAAA-MM-DD'`), escreva uma linha por novidade, **sem** `versao`:
+   `{ titulo: 'Histórico novo', texto: 'Uma frase: o que é e o que você ganha.', ir: '#/historico' },`
+   - `titulo` curto; `texto` com UMA frase simples, para quem não conhece o site; `ir` é a tela do botão *Experimentar* (`{curso}` vira o último curso aberto; em vez de `ir`, dá para usar `acao: 'paleta'` ou `acao: 'tema'`). `soComNuvem: true` mostra só com a nuvem configurada.
+2. Rode `python ferramentas/subir-versao.py`. Ela cria o dia de hoje se faltar, carimba `versao` nas novidades novas (várias atualizações no mesmo dia ficam juntas no mesmo dia) e avisa quando não há texto para hoje.
+
+A janela aparece em **toda abertura do site no dia da novidade**, com todas as novidades de hoje e, para quem ficou dias sem abrir, *Desde a sua última visita* (5 por vez, com *Ver mais*). *Fechar* (ou Esc, X, clicar fora) fecha agora e volta na próxima abertura; *Não mostrar mais hoje* some até o fim do dia, mas uma atualização nova no mesmo dia aparece de novo (só ela). Espera o player, o foco e a pausa terminarem; quem abre pela primeira vez vê só as boas-vindas. O menu *Novidades* (com um pontinho quando há algo não visto) mostra todos os dias. Desligar: *Ajustes > Novidades e dicas*.
+
+**O que o Constante faz:** uma página (menu *O que ele faz*, link nas Novidades e nas boas-vindas) com todas as funções do site em cartões, cada um com *Experimentar*. A lista fica em `js/funcoes.js` (`FUNCOES`, uma linha por função: `icone`, `titulo`, `texto`, `ir` ou `acao`). A mesma lista alimenta a **Dica do dia** da tela *Hoje*: uma função por dia, sem repetir em dias seguidos; fecha no X (volta amanhã) e desliga em *Ajustes > Novidades e dicas*.
 
 ## Os arquivos
 
@@ -248,7 +257,7 @@ A versão aparece em *Ajustes > Sobre este site*, com o botão *Verificar atuali
 | `js/recomendador.js` | Escolhe os exercícios |
 | `js/pomodoro.js` | O relógio |
 | `js/pratica.js`, `js/projetos.js` | Prática obrigatória, desafios práticos e a página Projetos |
-| `js/novidades.js` | Os textos da janela *Novidades*, um por versão |
+| `js/novidades.js`, `js/funcoes.js` | As novidades por dia (janela e página *Novidades*) e a lista de funções (*O que o Constante faz* e a Dica do dia) |
 | `js/nuvem-config.js` | A URL e a chave **pública** do Supabase (vazias = sem nuvem). Nunca a `service_role` |
 | `js/nuvem.js` | A única porta para a nuvem (API REST com `fetch`, login PKCE) |
 | `js/nuvem-simulada.js` | Nuvem de mentira, só para testes (liga com `constante:nuvem-simulada` = 1) |

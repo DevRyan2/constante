@@ -63,3 +63,12 @@
 .bv-pontos { display: flex; gap: 6px; }
 .bv-pontos i { width: 8px; height: 8px; border-radius: 50%; background: var(--linha-forte); }
 .bv-pontos i.atual { width: 22px; border-radius: 99px; background: var(--acento); }
+
+/* Novidades do dia: cada uma com título, frase e "Experimentar" */
+.novidades-lista li.novidade { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--linha); }
+.novidades-lista li.novidade:first-child { border-top: 0; }
+.novidades-lista li.novidade p { margin: 2px 0 0; color: var(--suave); line-height: 1.4; }
+.novidades-lista li.novidade .botao { flex: none; }
+.novidades-sub { margin: 14px 0 0; font-size: 1rem; color: var(--suave); }
+.novidades-cartao .miudo { justify-self: center; margin: 4px 0 0; }
+@media (max-width: 600px) { .novidades-lista li.novidade { flex-direction: column; align-items: flex-start; } }

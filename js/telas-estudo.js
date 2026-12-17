@@ -103,7 +103,7 @@ const cursoVazio = curso => `<h2>Aguardando seus vídeos</h2><p class="suave">${
 function telaHoje(curso) {
   const tarefas = Progresso.tarefas(curso), ok = tarefas.filter(t => t.ok).length;
   const t = Progresso.totais(), meta = Estado.dados.config.metaMinutos, ex = Recomendador.doDia(curso);
-  return `${avisoDoTopo(curso)}${cartaoPasso(curso)}<p class="atalho-historico"><a class="link" href="#/historico/${curso.id}">${icone('relogio')}Histórico de vídeos</a></p>${cartaoAmbiente(curso)}${cartaoRevisoes()}${lembreteBackup()}${faixaModulos(curso)}
+  return `${avisoDoTopo(curso)}${cartaoPasso(curso)}<p class="atalho-historico"><a class="link" href="#/historico/${curso.id}">${icone('relogio')}Histórico de vídeos</a></p>${cartaoDicaDoDia()}${cartaoAmbiente(curso)}${cartaoRevisoes()}${lembreteBackup()}${faixaModulos(curso)}
   <div class="grade">
     <div class="c7 inteiro">${cartaoPomodoro()}</div>
     <div class="c5 sem-painel">${cartaoFoguinho()}</div>

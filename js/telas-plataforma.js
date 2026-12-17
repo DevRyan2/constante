@@ -11,7 +11,9 @@ const cursosEmBreve = () => Object.values(Catalogo.cursos).filter(c => !temConte
 // Páginas da plataforma e páginas de cada curso: [endereço, nome, ícone]
 // Páginas do menu. A Comunidade só aparece com a nuvem configurada e login feito (js/comunidade.js).
 const paginas = () => typeof Comunidade === 'object' && Comunidade.visivel() ? [...PAGINAS.filter(([id]) => id !== 'ajustes'), ['comunidade', 'Comunidade', 'pessoas'], ...(Nuvem.dono ? [['dono', 'Dono', 'cadeado']] : []), ...PAGINAS.filter(([id]) => id === 'ajustes')] : PAGINAS;
-const PAGINAS = [['inicio', 'Início', 'hoje'], ['diario', 'Diário', 'nota'], ['historico', 'Histórico', 'relogio'], ['estatisticas', 'Estatísticas', 'grafico'], ['conquistas', 'Conquistas', 'trofeu'], ['projetos', 'Projetos', 'bandeira'], ['ajustes', 'Ajustes', 'ajustes']];
+const PAGINAS = [['inicio', 'Início', 'hoje'], ['diario', 'Diário', 'nota'], ['historico', 'Histórico', 'relogio'], ['estatisticas', 'Estatísticas', 'grafico'], ['conquistas', 'Conquistas', 'trofeu'], ['projetos', 'Projetos', 'bandeira'], ['novidades', 'Novidades', 'faisca'], ['funcoes', 'O que ele faz', 'ideia'], ['ajustes', 'Ajustes', 'ajustes']];
+// Barra de baixo do celular: no máximo 6 itens (Novidades e Ajustes ficam no topo; "O que ele faz", em Novidades).
+const NA_BARRA_DE_BAIXO = ['inicio', 'diario', 'historico', 'estatisticas', 'conquistas', 'projetos'];
 // A primeira é a tela principal: o mapa, se o curso tiver roadmap, ou "Hoje".
 const abasDo = curso => [
   ...(curso.roadmap ? [['roadmap', 'Mapa', 'mapa']] : []),
@@ -82,16 +84,18 @@ function topo(curso, pct) {
         <div class="topo-progresso"><div class="linha">${rotulo}</div>${barra(pct, 'Progresso do curso', 'viva')}</div>${busca}`
         : `<a class="marca so-celular" href="#/">${chama(true)}<span>Constante</span></a>${busca}<span class="espaco"></span>`}
         <a class="chip-fogo ${seq.fechouHoje ? 'aceso' : ''}" href="${curso ? `#/${curso.id}/hoje` : '#/'}" data-dica="${seq.fechouHoje ? 'Dia fechado' : Progresso.descansoHoje() ? 'Dia de descanso' : 'O dia ainda está aberto'}">${chama(seq.fechouHoje)}<b>${seq.atual}</b></a>
-        ${curso ? `<a class="botao-icone so-celular" href="#/${curso.id}/ajustes" aria-label="Ajustes">${icone('ajustes')}</a>` : `<button class="botao-icone so-celular" data-acao="tema" aria-label="Trocar tema">${icone(escuro ? 'sol' : 'lua')}</button>${typeof Comunidade === 'object' && Comunidade.visivel() ? `<a class="botao-icone so-celular" href="#/comunidade" aria-label="Comunidade">${icone('pessoas')}</a>` : ''}<a class="botao-icone so-celular" href="#/ajustes" aria-label="Ajustes">${icone('ajustes')}</a>`}
+        ${curso ? `<a class="botao-icone so-celular" href="#/${curso.id}/ajustes" aria-label="Ajustes">${icone('ajustes')}</a>` : `<button class="botao-icone so-celular" data-acao="tema" aria-label="Trocar tema">${icone(escuro ? 'sol' : 'lua')}</button><a class="botao-icone so-celular com-ponto" href="#/novidades" aria-label="Novidades">${icone('faisca')}${Novidades.temNova() ? '<i class="ponto-novo"></i>' : ''}</a>${typeof Comunidade === 'object' && Comunidade.visivel() ? `<a class="botao-icone so-celular" href="#/comunidade" aria-label="Comunidade">${icone('pessoas')}</a>` : ''}<a class="botao-icone so-celular" href="#/ajustes" aria-label="Ajustes">${icone('ajustes')}</a>`}
       </header>`;
 }
 
 function moldura(curso, aba, conteudo) {
   // Página do vídeo: limpa, sem menus nem painel. O Pomodoro aparece no topo dela.
   if (aba === 'assistir') return `<div class="casca casca-assistir ${Estado.dados.config.player.cinema ? 'cinema' : ''}"><main class="tela tela-assistir">${conteudo}</main></div>`;
-  const p = Pomodoro.p, pct = curso ? Progresso.percentual(curso) : 0, abas = curso ? abasDo(curso) : PAGINAS.filter(([id]) => id !== 'ajustes');   // no celular, Ajustes fica no topo
+  const p = Pomodoro.p, pct = curso ? Progresso.percentual(curso) : 0, abas = curso ? abasDo(curso) : PAGINAS.filter(([id]) => NA_BARRA_DE_BAIXO.includes(id));   // no celular, Ajustes fica no topo
   const ativa = aba === 'pesos' ? 'aulas' : aba;
-  const link = ([id, nome, ic]) => `<a href="${endereco(curso, id)}" ${ativa === id ? 'aria-current="page"' : ''}>${icone(ic)}<span>${nome}</span></a>`;
+  // Novidades: um pontinho colorido quando há novidade ainda não vista.
+  const ponto = id => id === 'novidades' && Novidades.temNova() ? '<i class="ponto-novo" aria-label="tem novidade"></i>' : '';
+  const link = ([id, nome, ic]) => `<a href="${endereco(curso, id)}" ${ativa === id ? 'aria-current="page"' : ''}>${icone(ic)}<span>${nome}</span>${ponto(id)}</a>`;
   // Na pausa com a tela de pausa ligada, quem aparece no canto é o indicador "Pausa 03:12" (js/pausa.js).
   const mini = ['hoje', 'inicio'].includes(aba) || p.status === 'parado' || (Pausa.ligada() && Pausa.emPausa()) ? '' : `<div class="mini-pomo fase-${p.fase}"><a href="${curso ? `#/${curso.id}/hoje` : '#/'}"><span>${NOMES_FASE[p.fase]}</span><time class="pomo-tempo">${relogio(Pomodoro.restante())}</time></a><button class="botao-icone" data-acao="pomoAlternar" data-id="mini" aria-label="${p.status === 'rodando' ? 'Pausar' : 'Continuar'}">${icone(p.status === 'rodando' ? 'pausar' : 'iniciar')}</button></div>`;
   return `<div class="casca aba-${aba}">

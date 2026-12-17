@@ -1,0 +1,74 @@
+/* =====================================================================
+   O QUE O CONSTANTE FAZ (e a Dica do dia)
+   ---------------------------------------------------------------------
+   Todas as funções do site, uma por cartão, com um botão "Experimentar"
+   que leva direto para a tela dela. A Dica do dia (tela Hoje) mostra
+   uma destas por dia, sem repetir a mesma em dias seguidos.
+
+   Para acrescentar uma função: uma linha nova em FUNCOES.
+     icone  -> um nome de ICONES (js/interface.js)
+     ir     -> o endereço ('{curso}' vira o último curso aberto)
+     acao   -> em vez de ir: 'paleta' (Ctrl + K) ou 'tema'
+     soComNuvem -> só aparece com a nuvem configurada
+   ===================================================================== */
+
+const FUNCOES = [
+  { id: 'cursos', icone: 'mapa', titulo: 'Cursos com caminho certo', texto: 'Cada curso mostra as aulas na ordem e quanto você já andou, para você nunca se perder.', ir: '#/' },
+  { id: 'assistir', icone: 'play', titulo: 'Assistir aqui mesmo', texto: 'Os vídeos tocam dentro do site e a aula se marca sozinha quando você vê 90% dela.', ir: '#/{curso}/aulas' },
+  { id: 'continuar', icone: 'iniciar', titulo: 'Continuar de onde parou', texto: 'Parou um vídeo no meio? O Próximo passo leva você de volta ao minuto exato.', ir: '#/{curso}/hoje' },
+  { id: 'pomodoro', icone: 'relogio', titulo: 'Pomodoro', texto: 'Um relógio de foco: 25 minutos estudando e uma pausa curta, para render sem cansar.', ir: '#/{curso}/hoje' },
+  { id: 'pausa', icone: 'lua', titulo: 'Pausa de verdade', texto: 'Na pausa, a tela escurece e mostra uma frase para descansar, e nada recomeça sozinho.', ir: '#/{curso}/hoje' },
+  { id: 'foguinho', icone: 'fogo', titulo: 'Foguinho e dia mínimo', texto: 'Estude um pouco por dia para manter a sequência; dias difíceis e descansos não quebram tudo.', ir: '#/' },
+  { id: 'estatisticas', icone: 'grafico', titulo: 'Estatísticas', texto: 'Veja quanto você focou por dia, por curso e por aula, e apague uma sessão marcada sem querer.', ir: '#/estatisticas' },
+  { id: 'historico', icone: 'lista', titulo: 'Histórico', texto: 'Tudo o que você assistiu, dia a dia, com busca e o quanto viu de cada vídeo.', ir: '#/historico' },
+  { id: 'conquistas', icone: 'trofeu', titulo: 'Conquistas', texto: 'Medalhas com cor e desenho por nível, que você ganha conforme estuda.', ir: '#/conquistas' },
+  { id: 'exercicios', icone: 'codigo', titulo: 'Exercício do dia', texto: 'Um exercício escolhido pelo que você já estudou, com dica e gabarito para conferir.', ir: '#/{curso}/exercicios' },
+  { id: 'pratica', icone: 'alvo', titulo: 'Prática obrigatória', texto: 'A cada 5 vídeos novos, 1 exercício rápido para fixar; a cada 12, um mini-projeto.', ir: '#/{curso}/exercicios' },
+  { id: 'travado', icone: 'ideia', titulo: 'Estou travado', texto: 'Ajuda em 3 degraus, do empurrãozinho à solução comentada, sem perder XP.', ir: '#/{curso}/exercicios' },
+  { id: 'projetos', icone: 'bandeira', titulo: 'Projetos', texto: 'A sua vitrine com o que você já construiu e a lista do que você já sabe fazer.', ir: '#/projetos' },
+  { id: 'ambiente', icone: 'ferramenta', titulo: 'Preparar ambiente', texto: 'O que instalar em cada curso, com o link oficial e como conferir que deu certo.', ir: '#/{curso}/ambiente' },
+  { id: 'revisoes', icone: 'certo', titulo: 'Resumo e revisões', texto: 'Escreva o que ficou de cada aula, e o site lembra você de revisar na hora certa.', ir: '#/{curso}/aulas' },
+  { id: 'diario', icone: 'nota', titulo: 'Diário', texto: 'Anote o que aprendeu a cada dia e escreva uma carta para você ler no futuro.', ir: '#/diario' },
+  { id: 'plano', icone: 'agenda', titulo: 'Plano se-então', texto: 'Decida antes a hora e o lugar de estudar: isso ajuda muito a começar.', ir: '#/' },
+  { id: 'busca', icone: 'lupa', titulo: 'Busca rápida', texto: 'Aperte Ctrl + K para ir a qualquer curso, página ou aula sem procurar no menu.', acao: 'paleta' },
+  { id: 'copia', icone: 'baixar', titulo: 'Cópia de segurança', texto: 'Baixe um arquivo com todo o seu progresso, para guardar ou levar para outro aparelho.', ir: '#/ajustes' },
+  { id: 'tema', icone: 'sol', titulo: 'Tema claro ou escuro', texto: 'Escolha o visual que cansa menos os seus olhos.', acao: 'tema' },
+  { id: 'conta', icone: 'pessoas', titulo: 'Conta grátis', texto: 'Guarde o progresso na nuvem e continue em outro aparelho. É opcional.', ir: '#/ajustes', soComNuvem: true },
+  { id: 'comunidade', icone: 'pessoas', titulo: 'Comunidade e rank', texto: 'Veja perfis de amigos e o rank da semana, só se você quiser participar.', ir: '#/comunidade', soComNuvem: true },
+  { id: 'novidades', icone: 'faisca', titulo: 'Novidades', texto: 'O que mudou no site, dia a dia, com um botão para experimentar cada coisa.', ir: '#/novidades' },
+];
+
+const funcoesVisiveis = () => FUNCOES.filter(f => !f.soComNuvem || Nuvem.configurada());
+
+// Vai para a tela de uma função ou novidade. '{curso}' vira o último curso aberto.
+function experimentar(x) {
+  if (!x) return;
+  if ($('#janela')?.open) Interface.fechar();
+  if ($('#novidades')?.open) $('#novidades').close();
+  if (x.acao === 'paleta') return Acoes.paleta();
+  if (x.acao === 'tema') return Acoes.tema();
+  if (x.ir) location.hash = x.ir.replace('{curso}', ultimoCurso()?.id || '');
+}
+const botaoExperimentar = id => `<button class="botao pequeno" data-acao="experimentar" data-id="${esc(id)}">${icone('iniciar')}Experimentar</button>`;
+
+function telaFuncoes() {
+  return `<div class="titulo-tela"><div><h1>O que o Constante faz</h1><p class="suave">Tudo o que dá para fazer no site, em poucas palavras. Toque em "Experimentar" para ir direto.</p></div>
+      <a class="botao" href="#/novidades">${icone('faisca')}Novidades</a></div>
+    <ul class="funcoes">${funcoesVisiveis().map(f => `<li class="cartao"><span class="funcao-icone">${icone(f.icone)}</span><div><h2>${esc(f.titulo)}</h2><p class="suave">${esc(f.texto)}</p>${botaoExperimentar('f:' + f.id)}</div></li>`).join('')}</ul>`;
+}
+
+/* ---------- Dica do dia (tela Hoje) ---------- */
+const CHAVE_DICA = 'constante:dica-fechada';
+// Uma função por dia: dias seguidos nunca repetem a mesma (o número do dia muda de 1 em 1).
+function dicaDoDia() {
+  const lista = funcoesVisiveis().filter(f => f.id !== 'novidades'), dia = Math.floor(dataDaChave(chaveDia()).getTime() / 864e5);
+  return lista.length ? lista[((dia % lista.length) + lista.length) % lista.length] : null;
+}
+function cartaoDicaDoDia() {
+  if (Estado.dados.config.dicaDoDia === false) return '';
+  try { if (localStorage.getItem(CHAVE_DICA) === chaveDia()) return ''; } catch { /* segue */ }
+  const f = dicaDoDia();
+  if (!f) return '';
+  return `<section class="cartao dica-dia"><span class="funcao-icone">${icone(f.icone)}</span><div><p class="miudo">Dica do dia</p><h3>${esc(f.titulo)}</h3><p class="suave">${esc(f.texto)}</p>${botaoExperimentar('f:' + f.id)}</div>
+    <button class="botao-icone" data-acao="fecharDica" aria-label="Fechar a dica de hoje" data-dica="Fechar (volta amanhã)">${icone('fechar')}</button></section>`;
+}

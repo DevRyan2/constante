@@ -134,6 +134,10 @@ function telaAjustes(curso) {
         <button class="botao" data-acao="testarSom">Testar som</button>
         <p class="miudo">Mudanças de tempo valem a partir da próxima fase.</p></section>
 
+      ${curso ? '' : `<section class="cartao"><h2>Novidades e dicas</h2>
+        ${chaveLiga('Mostrar novidades ao abrir o site', 'mostrarNovidades', c.mostrarNovidades !== false, 'No dia de uma atualização, uma janela conta o que mudou. Dá para fechar ou esconder até o fim do dia.')}
+        ${chaveLiga('Dica do dia na tela Hoje', 'dicaDoDia', c.dicaDoDia !== false, 'Uma função do site por dia, com um botão para experimentar.')}
+        <div class="acoes"><button class="botao" data-acao="verNovidades">${icone('faisca')}Ver novidades</button><a class="botao" href="#/funcoes">${icone('ideia')}O que o Constante faz</a></div></section>`}
       <section class="cartao"><h2>Aparência</h2>
         <div class="campos"><label class="campo"><span>Tema</span><select data-config="tema"><option value="escuro" ${c.tema === 'escuro' ? 'selected' : ''}>Escuro</option><option value="claro" ${c.tema === 'claro' ? 'selected' : ''}>Claro</option></select></label>
         <label class="campo"><span>Efeitos visuais</span><select data-config="efeitos">${[['auto', 'Seguir o sistema'], ['ligados', 'Ligados'], ['desligados', 'Desligados']].map(([v, n]) => `<option value="${v}" ${c.efeitos === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
