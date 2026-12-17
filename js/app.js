@@ -6,19 +6,21 @@
 
 // Telas de um curso e telas da plataforma. Estatísticas, conquistas e ajustes servem para os dois.
 const TELAS = { hoje: telaHoje, aulas: telaAulas, roadmap: telaRoadmap, exercicios: telaExercicios, estatisticas: telaEstatisticas, conquistas: telaConquistas, ajustes: telaAjustes, pesos: telaPesos, assistir: telaAssistir, ambiente: telaAmbiente };
-const TELAS_GERAIS = { inicio: telaInicio, diario: telaDiario, estatisticas: telaEstatisticas, conquistas: telaConquistas, projetos: telaProjetos, historico: telaHistorico, ajustes: telaAjustes, dono: telaDono, comunidade: telaComunidade, novidades: telaNovidades, funcoes: telaFuncoes };
+const TELAS_GERAIS = { inicio: telaInicio, diario: telaDiario, estatisticas: telaEstatisticas, conquistas: telaConquistas, projetos: telaProjetos, historico: telaHistorico, ajustes: telaAjustes, dono: telaDono, comunidade: telaComunidade, novidades: telaNovidades, funcoes: telaFuncoes, perfil: telaPerfil, u: telaPerfilPublico };
 
 // #/ é a tela inicial, #/estatisticas é da plataforma e #/ia/aulas é de um curso.
 // #/git/assistir/a05 é a página do vídeo a05 (id é o terceiro pedaço).
+const textoDoEndereco = t => { try { return decodeURIComponent(t || ''); } catch { return ''; } };
 function rota() {
   let [, primeiro, aba, id] = location.hash.split('/');
   if (primeiro === Migracao.DE) primeiro = Migracao.PARA;   // endereços antigos: #/python/...
   if (aba === 'trilha') aba = 'roadmap';
   // Curso "em breve" (sem vídeos ainda) não abre: volta para a tela inicial.
   const curso = listaDeCursos().find(c => c.id === primeiro) || null;
-  if (!curso) return { curso, aba: TELAS_GERAIS[primeiro] ? primeiro : 'inicio' };
+  // #/u/APELIDO é o perfil público de alguém, e #/ajustes/conta abre os Ajustes já nessa seção.
+  if (!curso) return { curso, aba: TELAS_GERAIS[primeiro] ? primeiro : 'inicio', id: ['u', 'ajustes'].includes(primeiro) ? textoDoEndereco(aba) : '' };
   const existe = TELAS[aba] && ((['ajustes', 'assistir', 'ambiente'].includes(aba) || (aba === 'pesos' && Dono.ligado())) || abasDo(curso).some(([nome]) => nome === aba));
-  return { curso, aba: existe ? aba : abasDo(curso)[0][0], id: aba === 'assistir' ? decodeURIComponent(id || '') : '' };   // sem aba, abre a tela principal do curso
+  return { curso, aba: existe ? aba : abasDo(curso)[0][0], id: ['assistir', 'ajustes'].includes(aba) ? textoDoEndereco(id) : '' };   // sem aba, abre a tela principal do curso
 }
 
 function aplicarTema(curso) {
@@ -57,6 +59,7 @@ function desenhar() {
   aplicarTema(curso);
   app.innerHTML = moldura(curso, aba, curso ? TELAS[aba](curso) : TELAS_GERAIS[aba](null));
   atualizarTitulo();
+  if (aba === 'ajustes' && trocou && id) abrirAjuste(id);   // #/ajustes/conta
   if (aba === 'historico') ligarHistorico();   // carrega mais linhas ao rolar
   if (aba === 'comunidade' && trocou) Comunidade.atualizar();   // rank e pessoas: busca ao abrir (com cache)
 
@@ -65,7 +68,7 @@ function desenhar() {
   if (trocou) {
     rotaAnterior = nova;
     $('.tela', app).classList.add('entrando');
-    scrollTo(0, 0);
+    if (aba !== 'ajustes' || !id) scrollTo(0, 0);
   } else {
     scrollTo(0, rolagem);
     if (seletor) {
@@ -301,7 +304,14 @@ const Acoes = {
   entrarGoogle() { Conta.entrarGoogle(); },
   criarPerfil() { Conta.abrirCadastro(); },
   sairConta() { Interface.fechar(); Conta.sair(); },
-  mudarApelido() { Conta.abrirMudarApelido(); },
+  menuPerfil(_, el) { Perfil.abrirMenu(el); },
+  menuMais(_, el) { abrirMais(el); },
+  editarPerfil() { Perfil.editar(); },
+  copiarLinkPerfil() { Perfil.copiarLink(); },
+  recarregarPublico() { Perfil.publicos = {}; desenhar(); },
+  denunciarPublico(apelido) { Conta.denunciar('', apelido, async motivo => { const r = await Nuvem.denunciarApelido(apelido, motivo); if (!Nuvem.faltaMigracao(r)) return r; const id = await Nuvem.idDoApelido(apelido); return Nuvem.denunciar(id, motivo); }); },
+  donoEsconder(x) { const [oque, apelido] = x.split('|'); DonoNuvem.esconderPorApelido(oque, apelido); },
+  abrirAjuste(id) { abrirAjuste(id); },
   exportarConta() { Conta.exportar(); },
   apagarConta() { Conta.abrirApagar(); },
   backupNuvem(_, el) { Sincronia.ligar(el.checked); },
@@ -309,15 +319,16 @@ const Acoes = {
   abaComunidade(id) { UI.comunidade = id; desenhar(); Comunidade.atualizar(); },
   rankTipo(id) { UI.rankTipo = id; desenhar(); Comunidade.atualizar(); },
   verPerfil(id) { Comunidade.abrirPerfil(id); },
-  denunciarPerfil(id) { const apelido = $('#janela').dataset.apelido || 'este perfil'; Interface.fechar(); Conta.denunciar(id, apelido); },
-  async perfilPublico(_, el) { await Conta.mudar(el.checked ? { publico: true } : { publico: false, participa_rank: false }); Comunidade.enviarResumo({ forcar: true }); },
+  async perfilPublico(_, el) { await Conta.mudar(el.checked ? { publico: true } : { publico: false, participa_rank: false }); await Perfil.enviarExtra({ forcar: true }); Comunidade.enviarResumo({ forcar: true }); },
   async participarRank(_, el) { await Conta.mudar({ participa_rank: el.checked }); Comunidade.cache = {}; Comunidade.enviarResumo({ forcar: true }); },
-  enviarBackup() { Sincronia.enviarAgora().then(() => Interface.aviso(Sincronia.ler().pendente ? 'Ainda não deu: sem conexão.' : 'Backup na nuvem em dia.', Sincronia.ler().pendente ? 'alerta' : 'certo')); },
-  resolverBackup() { Sincronia.conferir(); },
+  versoesNuvem() { Sincronia.abrirVersoes(); },
+  enviarBackup() { Sincronia.enviarAgora().then(() => { const s = Sincronia.ler(); Interface.aviso(s.erro ? `Ainda não deu. ${s.erro.motivo}` : 'Backup na nuvem em dia.', s.erro ? 'alerta' : 'certo'); }); },
+  resolverBackup() { Sincronia.abrirPergunta(); },
   alternarDono() { if (Dono.porNuvem()) return; Dono.ligar(!Dono.ligado()); Interface.aviso(Dono.ligado() ? 'Modo dono ligado neste navegador.' : 'Modo dono desligado.', 'certo'); desenhar(); },
   exportarAlteracoes() { Dono.exportar(); },
   recarregarDono() { DonoNuvem.dados = null; desenhar(); },
   ocultarPerfil(id) { const [alvo, sim] = id.split('|'); DonoNuvem.ocultar(alvo, sim === '1'); },
+  ocultarFoto(id) { const [alvo, sim] = id.split('|'); DonoNuvem.ocultarFoto(alvo, sim === '1'); },
   resolverDenuncia(id) { DonoNuvem.resolver(id); },
   async removerSessao(id) {
     const s = Estado.dados.sessoes[Number(id)];
@@ -529,12 +540,12 @@ function mudarDescanso(dia) {
   if (dia !== Estado.dados.config.descanso.dia) Estado.dados.config.descanso = { dia, desde: chaveDia() };
 }
 
-function trocarDados(fazer) {
+function trocarDados(fazer, aviso = 'Progresso restaurado.') {
   try { fazer(); } catch (erro) { return Interface.aviso(erro.message, 'alerta', { tempo: 8000 }); }
   Progresso.verificar({ silencioso: true });
   sugerirAssunto();
   desenhar();
-  Interface.aviso('Progresso restaurado.', 'certo');
+  Interface.aviso(aviso, 'certo');
 }
 
 /* ---------- campos que mudam (data-mudou e data-digitou) ---------- */
@@ -659,16 +670,24 @@ document.addEventListener('change', e => {
 document.addEventListener('input', e => { if (e.target.dataset.digitou) Digitacao[e.target.dataset.digitou](e.target.value, e.target.dataset.id); });
 // Miniatura que não carregou (sem internet, por exemplo): esconde a imagem quebrada e mostra a reserva de mesmo tamanho.
 document.addEventListener('error', e => { if (e.target.matches?.('.mini img')) { e.target.classList.add('falhou'); e.target.closest('.mini').classList.add('sem-imagem'); } }, true);
-document.addEventListener('toggle', e => { if (e.target.dataset?.chave) UI.abertos.set(e.target.dataset.chave, e.target.open); }, true);
+// Foto de perfil que não abriu: fica a reserva (as iniciais), que já está atrás dela.
+document.addEventListener('error', e => { if (e.target.matches?.('.bolinha img')) e.target.remove(); }, true);
+document.addEventListener('toggle', e => {
+  const d = e.target;
+  if (!d.dataset?.chave) return;
+  UI.abertos.set(d.dataset.chave, d.open);
+  // Ajustes: uma seção aberta por vez.
+  if (d.open && d.matches('.ajuste')) $$('.ajuste[open]').forEach(x => { if (x !== d) x.open = false; });
+}, true);
 
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
     e.preventDefault();   // senão o navegador abre a busca dele
-    if (!e.repeat && !$('#janela').open) Paleta.abrir();
+    if (!e.repeat && !$('#janela').open) { Folha.fechar(); Paleta.abrir(); }
     return;
   }
   if (e.key === 'Enter' && e.target.id === 'aprendi') return e.target.blur();
-  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || $('#janela').open || $('#paleta').open || $('#pausa').open) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || $('dialog[open]')) return;
   if (e.target.closest('input, textarea, select')) return;
   const tecla = e.key.toLowerCase(), curso = rota().curso, abas = curso ? abasDo(curso) : PAGINAS;
   if (tecla === 'p') Acoes.pomoAlternar();
@@ -683,7 +702,13 @@ document.addEventListener('keydown', e => {
   else if (/^[1-9]$/.test(tecla) && abas[tecla - 1]) location.hash = endereco(curso, abas[tecla - 1][0]);
 });
 
-addEventListener('hashchange', () => { Pomodoro.salvarTrecho(); Estado.salvar(); abrirExercicioConta(); Efeitos.trocarPagina(desenhar); setTimeout(() => Novidades.talvezMostrar(), 600); });   // ao mudar de tela, o foco até aqui já aparece nas estatísticas
+// Boas-vindas de quem nunca usou o site. Quem chegou pelo link de um perfil (#/u/...) vê o perfil primeiro.
+function boasVindasDepois() {
+  if (BoasVindas.pendente() && rota().aba !== 'u') setTimeout(() => { if (BoasVindas.pendente() && rota().aba !== 'u' && !$('dialog[open]')) BoasVindas.abrir(); }, 900);
+}
+// Aba que o navegador guardou inteira na memória (voltar, reabrir): também conta como abrir o site.
+addEventListener('pageshow', e => { if (e.persisted) { Novidades.mostradaNestaAbertura = false; setTimeout(() => Novidades.talvezMostrar(), 800); } });
+addEventListener('hashchange', () => { Pomodoro.salvarTrecho(); Estado.salvar(); abrirExercicioConta(); Efeitos.trocarPagina(desenhar); boasVindasDepois(); });   // ao mudar de tela, o foco até aqui já aparece nas estatísticas
 // Outra aba mudou o progresso: recarrega daqui para as duas ficarem iguais.
 addEventListener('storage', e => { if (e.key === CHAVE && e.newValue) { Estado.carregar(); if (!$('#janela').open) desenhar(); } });
 // Garante que a última anotação digitada seja salva ao sair.
@@ -702,7 +727,7 @@ function abrirExercicioConta() {
 
 /* ---------- pomodoro -> tela ---------- */
 
-Pomodoro.aoMudar = () => { sugerirAssunto(); desenhar(); Novidades.talvezMostrar(); };
+Pomodoro.aoMudar = () => { sugerirAssunto(); desenhar(); };
 Pomodoro.aoTick = () => {
   const texto = relogio(Pomodoro.restante());
   $$('.pomo-tempo').forEach(el => { if (el.textContent !== texto) el.textContent = texto; });
@@ -840,8 +865,8 @@ function iniciarSite() {
   conferirLembrete();
   // Nuvem (opcional): só faz algo se js/nuvem-config.js estiver preenchido. Nunca trava o site.
   if (Nuvem.configurada()) { Sincronia.ligarEventos(); Comunidade.ligarEventos(); setInterval(() => { if (rota().aba === 'comunidade') Comunidade.atualizar(); }, CACHE_COMUNIDADE); Nuvem.iniciar().then(r => depoisDaNuvem(r)).catch(() => {}); ConfigCursos.atualizar().catch(() => {}); }
-  if (BoasVindas.pendente()) setTimeout(() => BoasVindas.abrir(), 900);
-  else setTimeout(() => Novidades.talvezMostrar(), 1200);   // depois de uma atualização, uma vez (espera o player, o foco e a pausa)
+  if (BoasVindas.pendente()) boasVindasDepois();
+  else setTimeout(() => Novidades.talvezMostrar(), 1200);   // em toda abertura, se há novidade de hoje
 
   // De minuto em minuto: confere o lembrete e percebe a virada do dia.
   let diaAberto = chaveDia();

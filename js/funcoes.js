@@ -8,7 +8,7 @@
    Para acrescentar uma função: uma linha nova em FUNCOES.
      icone  -> um nome de ICONES (js/interface.js)
      ir     -> o endereço ('{curso}' vira o último curso aberto)
-     acao   -> em vez de ir: 'paleta' (Ctrl + K) ou 'tema'
+     acao   -> em vez de ir: 'paleta' (Ctrl + K), 'tema', 'perfil' (o menu da bolinha) ou 'editarPerfil'
      soComNuvem -> só aparece com a nuvem configurada
    ===================================================================== */
 
@@ -31,9 +31,12 @@ const FUNCOES = [
   { id: 'diario', icone: 'nota', titulo: 'Diário', texto: 'Anote o que aprendeu a cada dia e escreva uma carta para você ler no futuro.', ir: '#/diario' },
   { id: 'plano', icone: 'agenda', titulo: 'Plano se-então', texto: 'Decida antes a hora e o lugar de estudar: isso ajuda muito a começar.', ir: '#/' },
   { id: 'busca', icone: 'lupa', titulo: 'Busca rápida', texto: 'Aperte Ctrl + K para ir a qualquer curso, página ou aula sem procurar no menu.', acao: 'paleta' },
-  { id: 'copia', icone: 'baixar', titulo: 'Cópia de segurança', texto: 'Baixe um arquivo com todo o seu progresso, para guardar ou levar para outro aparelho.', ir: '#/ajustes' },
+  { id: 'copia', icone: 'baixar', titulo: 'Cópia de segurança', texto: 'Baixe um arquivo com todo o seu progresso, para guardar ou levar para outro aparelho.', ir: '#/ajustes/copia' },
   { id: 'tema', icone: 'sol', titulo: 'Tema claro ou escuro', texto: 'Escolha o visual que cansa menos os seus olhos.', acao: 'tema' },
-  { id: 'conta', icone: 'pessoas', titulo: 'Conta grátis', texto: 'Guarde o progresso na nuvem e continue em outro aparelho. É opcional.', ir: '#/ajustes', soComNuvem: true },
+  { id: 'perfil', icone: 'pessoa', titulo: 'Meu perfil', texto: 'Seu nível, XP, conquistas e projetos numa página só, com o que você já sabe fazer.', ir: '#/perfil' },
+  { id: 'foto', icone: 'lapis', titulo: 'Foto ou desenho', texto: 'Escolha uma imagem do aparelho ou um desenho pronto. Sem conta, ela nunca sai daqui.', acao: 'editarPerfil' },
+  { id: 'conta', icone: 'cadeado', titulo: 'Conta e nuvem', texto: 'O progresso vai sozinho para a nuvem, e você continua em outro aparelho. É grátis e opcional.', ir: '#/ajustes/conta', soComNuvem: true },
+  { id: 'publico', icone: 'link', titulo: 'Perfil público', texto: 'Se você ligar, qualquer pessoa com o link vê a sua ficha, sem precisar de conta.', ir: '#/perfil', soComNuvem: true },
   { id: 'comunidade', icone: 'pessoas', titulo: 'Comunidade e rank', texto: 'Veja perfis de amigos e o rank da semana, só se você quiser participar.', ir: '#/comunidade', soComNuvem: true },
   { id: 'novidades', icone: 'faisca', titulo: 'Novidades', texto: 'O que mudou no site, dia a dia, com um botão para experimentar cada coisa.', ir: '#/novidades' },
 ];
@@ -47,6 +50,8 @@ function experimentar(x) {
   if ($('#novidades')?.open) $('#novidades').close();
   if (x.acao === 'paleta') return Acoes.paleta();
   if (x.acao === 'tema') return Acoes.tema();
+  if (x.acao === 'editarPerfil') return Acoes.editarPerfil();
+  if (x.acao === 'perfil') return Acoes.menuPerfil('', $$('.botao-perfil').find(b => b.offsetParent));
   if (x.ir) location.hash = x.ir.replace('{curso}', ultimoCurso()?.id || '');
 }
 const botaoExperimentar = id => `<button class="botao pequeno" data-acao="experimentar" data-id="${esc(id)}">${icone('iniciar')}Experimentar</button>`;

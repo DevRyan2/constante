@@ -2,163 +2,462 @@
    BACKUP NA NUVEM (opcional, liga em Ajustes > Conta)
    ---------------------------------------------------------------------
    Grava o progresso (o mesmo formato do arquivo exportado, comprimido)
-   em dados_privados: alguns segundos depois de cada mudança, no máximo
-   1 vez por minuto, e ao esconder ou fechar a página.
+   em dados_privados, sozinho, sempre que algo muda de verdade.
 
-   Nunca sobrescreve sem perguntar: o banco guarda uma "revisão" que
-   sobe a cada gravação. O site só grava por cima da revisão que ele
-   viu. Se outro aparelho gravou antes (ou se é a primeira vez neste
-   aparelho e os dois são diferentes), aparece "Qual manter?".
-   Antes de qualquer troca, o que vai ser substituído fica guardado.
+   QUANDO ENVIA
+   - Uma mudança agenda o envio para dali a 4 s; as próximas entram na
+     mesma gravação. Com mudança contínua (vídeo tocando), 1 gravação a
+     cada 10 s (20 ou 30 s se o bloco for grande). O que sobrar vai no fim.
+   - Parado não envia: compara uma impressão (hash) do conteúdo.
+   - Também ao esconder ou fechar a aba, ao voltar a internet e ao abrir.
+   - Uma fila só: nunca duas gravações ao mesmo tempo (nem em duas abas).
 
-   Sem internet: marca "pendente" e envia quando a conexão voltar.
+   QUANDO FALHA
+   - Erro passageiro (rede, 429, 5xx): tenta de novo com espera crescente,
+     calado. Só avisa quando as tentativas acabam, com a causa real.
+     O detalhe técnico fica em "Detalhes".
+
+   QUAL VERSÃO VALE (aparelho x nuvem)
+   - O banco guarda uma "revisão" que sobe a cada gravação; o site só
+     grava por cima da revisão que ele viu. Se ela mudou (outro aparelho):
+       nada mudou aqui desde o último envio -> baixa;
+       um lado tem tudo o que o outro tem, e mais -> vale o mais avançado;
+       cada lado tem algo que falta no outro -> pergunta "Qual manter?".
+   - Antes de qualquer troca, o que sai fica guardado: o do aparelho, em
+     Ajustes > Cópias; o da nuvem, nas 3 versões anteriores dela
+     (precisa de nuvem/migracao-perfil.sql; sem ela, fica uma cópia aqui).
+
    Estado deste aparelho em 'constante:nuvem-sync' (fora dos dados).
    ===================================================================== */
 
 const CHAVE_SYNC = 'constante:nuvem-sync';
-const CHAVE_ANTES_DA_NUVEM = 'constante:antes-da-nuvem:';   // cópia local antes de trazer a da nuvem (aparece em Ajustes > Cópias)
-const ESPERA_ENVIO = 8000, INTERVALO_MINIMO = 60000, LIMITE_BLOCO = 1500000;
+const CHAVE_ANTES_DA_NUVEM = 'constante:antes-da-nuvem:';   // cópias locais de antes de trazer a da nuvem (aparecem em Ajustes > Cópias)
+const LIMITE_BLOCO = 1500000;      // o mesmo do banco
+const LIMITE_SAINDO = 60000;       // ao fechar a página o navegador só deixa passar 64 KB
+const TRAVA_DO_BANCO = 5500;       // o banco recusa duas gravações em menos de 5 s
+
+/* ---------- comparar dois progressos ---------- */
+const Comparar = {
+  // O texto do progresso em ordem fixa e sem o que muda sozinho (cronômetro e último curso aberto).
+  normal(dados) {
+    const ordenar = v => Array.isArray(v) ? v.map(ordenar) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => [k, ordenar(v[k])])) : v;
+    const { app, pomo, ultimoCurso: u, ...resto } = dados;
+    return JSON.stringify(ordenar(resto));
+  },
+  // Tudo o que conta como progresso: números (quanto maior, mais avançado) e textos escritos.
+  medidas(d) {
+    const numeros = new Map(), textos = new Map();
+    const num = (k, v) => { if (v > 0) numeros.set(k, Math.max(numeros.get(k) || 0, v)); };
+    const txt = (k, v) => { const t = typeof v === 'string' ? v.trim() : ''; if (t) textos.set(k, t); };
+    for (const [c, ficha] of Object.entries(d.cursos)) {
+      for (const [id, v] of Object.entries(ficha.videos)) {
+        num(`video:${c}:${id}`, v.visto ? 1 : 0);
+        num(`assistido:${c}:${id}`, Math.round(Trechos.soma(v.player?.vistos)));
+        num(`revisao:${c}:${id}`, v.rev?.feitas?.length || 0);
+        txt(`nota:${c}:${id}`, v.nota); txt(`resumo:${c}:${id}`, v.resumo?.texto);
+      }
+      for (const [id, q] of Object.entries(ficha.temas)) num(`tema:${c}:${id}`, q ? 1 : 0);
+    }
+    for (const s of d.sessoes) num(`foco:${s.id}`, s.seg);
+    for (const [dia, r] of Object.entries(d.dias)) {
+      num(`dia:${dia}`, r.fechado ? 3 : r.descanso ? 2 : r.congelado ? 1 : 0);   // um dia estudado vale mais que um congelado
+      txt(`aprendi:${dia}`, r.aprendi);
+      for (const [c, l] of Object.entries(r.listas || {})) num(`lista:${dia}:${c}`, JSON.stringify(l).split('true').length - 1);
+    }
+    for (const id of Object.keys(d.conquistas)) num(`conquista:${id}`, 1);
+    for (const [c, p] of Object.entries(d.praticas)) for (const f of p?.feitos || []) num(`pratica:${c}:${f.tipo}:${f.id}:${f.quando}`, 1);
+    for (const p of d.projetos) { num(`projeto:${p.id}`, 1); txt(`projeto:${p.id}`, p.nome); }
+    for (const c of d.cartas) { num(`carta:${c.id}`, 1); txt(`carta:${c.id}`, c.texto); }
+    for (const [s, x] of Object.entries(d.semanas)) txt(`semana:${s}`, x?.texto);
+    for (const h of d.historico) num(`historico:${h.id}`, 1 + (h.seg || 0));
+    for (const id of Object.keys(d.ambiente || {})) num(`ambiente:${id}`, d.ambiente[id] ? 1 : 0);
+    txt('porque', d.porque.texto);
+    for (const k of ['gatilho', 'local', 'obstaculo', 'saida']) txt(`plano:${k}`, d.plano[k]);
+    return { numeros, textos };
+  },
+  vazio(d) { const m = this.medidas(d); return !m.numeros.size && !m.textos.size; },
+  // { a, b }: o que cada lado tem e falta no outro. Só a -> a está à frente em tudo. Os dois -> misturado.
+  lados(dA, dB) {
+    const A = this.medidas(dA), B = this.medidas(dB), r = { a: false, b: false };
+    // O histórico guarda as 1000 linhas mais novas: o que já saiu de um lado pelo limite não conta como falta.
+    const inicio = d => d.historico.length >= LIMITE_HISTORICO ? Math.min(...d.historico.map(h => h.quando)) : 0, corte = Math.max(inicio(dA), inicio(dB));
+    const velhas = new Set(corte ? [...dA.historico, ...dB.historico].filter(h => h.quando < corte).map(h => `historico:${h.id}`) : []);
+    for (const k of new Set([...A.numeros.keys(), ...B.numeros.keys()])) {
+      if (velhas.has(k)) continue;
+      const x = A.numeros.get(k) || 0, y = B.numeros.get(k) || 0;
+      if (x > y) r.a = true; else if (y > x) r.b = true;
+    }
+    for (const k of new Set([...A.textos.keys(), ...B.textos.keys()])) {
+      const x = A.textos.get(k) || '', y = B.textos.get(k) || '';
+      if (x === y) continue;
+      if (x.includes(y)) r.a = true; else if (y.includes(x)) r.b = true; else r.a = r.b = true;   // dois textos diferentes: cada lado tem algo
+    }
+    return r;
+  },
+};
 
 const Sincronia = {
+  // Tempos em ms (os testes encurtam).
+  tempos: { espera: 4000, intervalo: 10000, preparo: 1200, tentativas: [5000, 15000, 45000, 120000], desistiu: 300000, conferir: 60000, ocupado: 20000 },
   pausado: false,      // há uma diferença esperando a pessoa decidir
-  espera: ESPERA_ENVIO, intervalo: INTERVALO_MINIMO,   // (os testes encurtam)
   enviando: false,
-  avisouFalha: false,
-  relogio: null,
+  toques: 0,           // sobe a cada mudança salva
+  tentativas: 0,
+  esperarAte: 0,       // depois de uma falha: não tenta antes disto
+  avisou: false,
+  relogio: null, relogioHora: 0, preparo: null,
+  pronto: null,        // o bloco já comprimido, para sair rápido quando a página fecha
+  corrente: Promise.resolve(),
 
   ler() { try { return JSON.parse(localStorage.getItem(CHAVE_SYNC) || '{}'); } catch { return {}; } },
   gravar(mais) { try { localStorage.setItem(CHAVE_SYNC, JSON.stringify({ ...this.ler(), ...mais })); } catch { /* sem espaço */ } },
-  ligado: () => Boolean(Estado.dados.config.nuvemBackup && Nuvem.logado() && Conta.perfil),
+  ligado: () => Boolean(Estado.dados.config.nuvemBackup && Nuvem.logado() && !Estado.bloqueado),
   textoLocal: () => JSON.stringify({ app: 'constante', ...Estado.dados }),
-  async resumoHash(t) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), x => x.toString(16).padStart(2, '0')).join('').slice(0, 32); },
+  abrirDados(texto) { const d = JSON.parse(texto); delete d.app; return Estado.ajeitar(Migracao.executar(d)); },
+  async impressao(t) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), x => x.toString(16).padStart(2, '0')).join('').slice(0, 32); },
+  hashDe(dados) { return this.impressao(Comparar.normal(dados)); },
+  // Bloco grande sai com menos frequência, para poupar a internet de quem usa dados móveis.
+  intervaloAgora() { const t = this.ler().tamanho || 0; return this.tempos.intervalo * (t > 300000 ? 3 : t > 100000 ? 2 : 1); },
 
-  // Chamado por Estado.salvar: marca a mudança e agenda o envio.
+  /* ---------- fila: uma coisa por vez, também entre abas ---------- */
+  naFila(fazer) {
+    const tarefa = async () => { this.enviando = true; try { return await fazer(); } finally { this.enviando = false; this.mostrar(); } };
+    this.corrente = this.corrente.then(() => navigator.locks ? navigator.locks.request('constante-nuvem', tarefa) : tarefa()).catch(e => console.error('Sincronia:', e));
+    return this.corrente;
+  },
+
+  /* ---------- perceber mudança e agendar ---------- */
+  // Chamado por Estado.salvar.
   mudou() {
-    this.gravar({ mudouEm: Date.now() });
-    if (!this.ligado() || this.pausado) return;
-    this.gravar({ pendente: true });
-    this.agendar(this.espera);
+    this.toques++;
+    if (!this.ligado()) return;
+    this.gravar({ mudouEm: Date.now(), pendente: true });
+    this.mostrar();
+    if (this.pausado) return;
+    clearTimeout(this.preparo);
+    this.preparo = setTimeout(() => this.preparar(), this.tempos.preparo);
+    this.agendar(this.tempos.espera);
   },
+  // Se já há um envio marcado para antes, as mudanças novas entram nele.
   agendar(ms) {
+    const agora = Date.now(), hora = Math.max(agora + ms, (this.ler().enviadoEm || 0) + this.intervaloAgora(), this.esperarAte);
+    if (this.relogio && this.relogioHora <= hora) return;
     clearTimeout(this.relogio);
-    const s = this.ler(), espera = Math.max(ms, (s.enviadoEm || 0) + this.intervalo - Date.now());
-    this.relogio = setTimeout(() => this.enviar(), espera);
+    this.relogioHora = hora;
+    this.relogio = setTimeout(() => { this.relogio = null; if (Date.now() < this.esperarAte) this.agendar(0); else this.enviar(); }, hora - agora);   // em espera depois de uma falha: não insiste
+  },
+  async preparar() {
+    const texto = this.textoLocal(), normal = Comparar.normal(Estado.dados);
+    this.pronto = { normal, hash: await this.impressao(normal), bloco: await Compactar.texto(texto) };
+    return this.pronto;
   },
 
-  async enviar({ keepalive = false } = {}) {
-    if (!this.ligado() || this.pausado || this.enviando) return;
-    const s = this.ler();
-    if (s.uid && s.uid !== Nuvem.usuarioId()) return this.conferir();   // outra conta neste aparelho: confere antes
-    this.enviando = true;
-    try {
-      const texto = this.textoLocal(), hash = await this.resumoHash(texto);
-      if (s.revisao && hash === s.hash) { this.gravar({ pendente: false }); return; }
-      const bloco = await Compactar.texto(texto);
-      if (bloco.length > LIMITE_BLOCO) { Interface.aviso('Seu progresso ficou grande demais para o backup na nuvem. Use "Exportar tudo" em Ajustes.', 'alerta', { tempo: 12000 }); return; }
-      const r = await Nuvem.gravarDados(bloco, Estado.dados.versao, s.uid === Nuvem.usuarioId() ? s.revisao : 0, { keepalive });
-      if (r.ok) { this.gravar({ uid: Nuvem.usuarioId(), revisao: r.dados.revisao, hash, enviadoEm: Date.now(), pendente: false, falhou: false }); this.avisouFalha = false; desenharSeAjustes(); return; }
-      if (r.conflito) return void this.conferir();
-      this.gravar({ pendente: true, falhou: true });
-      if (!this.avisouFalha) { this.avisouFalha = true; Interface.aviso('Backup na nuvem: sem conexão agora. Envio depois, sozinho.', '', { tempo: 7000 }); }
-      this.agendar(5 * 60000);
-    } finally { this.enviando = false; }
+  /* ---------- enviar ---------- */
+  enviar({ conferir = false } = {}) {
+    if (!this.ligado() || this.pausado) return Promise.resolve();
+    return this.naFila(async () => {
+      if (!this.ligado() || this.pausado) return;
+      const s = this.ler(), conhecida = s.uid === Nuvem.usuarioId() && s.revisao;
+      if ((!conhecida || conferir) && await this.conferirNuvem() !== 'enviar') return;
+      await this.gravarNaNuvem();
+    });
   },
-  async enviarAgora() { clearTimeout(this.relogio); await this.enviar(); },
+  // Botão "Tentar agora" e o "Sair": sem esperar o relógio.
+  async enviarAgora() {
+    clearTimeout(this.relogio); this.relogio = null;
+    Object.assign(this, { tentativas: 0, esperarAte: 0, avisou: false });
+    const falta = (this.ler().enviadoEm || 0) + TRAVA_DO_BANCO - Date.now();
+    if (falta > 0 && this.ler().pendente) await new Promise(r => setTimeout(r, falta));
+    await this.enviar({ conferir: Boolean(this.ler().erro) });
+  },
+  async gravarNaNuvem() {
+    const s = this.ler(), eu = Nuvem.usuarioId(), toques = this.toques;
+    const p = await this.preparar();
+    if (s.revisao && p.hash === s.hash) { this.deuCerto({}, toques); return; }   // nada mudou de verdade
+    const falta = (s.enviadoEm || 0) + TRAVA_DO_BANCO - Date.now();
+    if (falta > 0) return this.agendar(falta);
+    if (p.bloco.length > LIMITE_BLOCO) return this.falhou({ status: 413, erro: `o bloco tem ${Math.round(p.bloco.length / 1024)} KB` });
+    this.gravar({ emVoo: p.hash });   // se a resposta se perder, reconhece depois que aquela versão é a nossa
+    this.mostrar('salvando');
+    const r = await Nuvem.gravarDados(p.bloco, Estado.dados.versao, s.revisao || 0);
+    if (r.ok) return this.deuCerto({ uid: eu, revisao: r.dados.revisao, hash: p.hash, enviadoEm: Date.now(), tamanho: p.bloco.length, emVoo: '' }, toques);
+    if (r.conflito) {
+      // Outro aparelho (ou outra aba) gravou antes: compara e, se este estiver à frente, envia na próxima volta.
+      if (await this.conferirNuvem() === 'enviar') this.agendar(0);
+      return;
+    }
+    if (/espere alguns segundos/i.test(r.dados?.message || '')) return this.agendar(TRAVA_DO_BANCO);   // o limite do banco não é erro: só espera
+    this.falhou(r);
+  },
+  deuCerto(mais, toques) {
+    const sobrou = this.toques !== toques;
+    this.gravar({ ...mais, pendente: sobrou, erro: null, ...(mais.revisao ? {} : { emVoo: '' }) });
+    Object.assign(this, { tentativas: 0, esperarAte: 0, avisou: false });
+    if (sobrou) this.agendar(this.tempos.espera);
+  },
 
-  // Ao entrar ou ao ligar o backup: compara a nuvem com o aparelho.
-  async conferir() {
-    if (!Nuvem.logado() || !Conta.perfil || !Estado.dados.config.nuvemBackup) return;
+  /* ---------- falhas ---------- */
+  motivoDe(r) {
+    const s = r.status || 0;
+    if (s === 0) return r.tipo === 'sem-conexao' ? 'Este aparelho está sem internet.' : r.tipo === 'tempo' ? 'A nuvem demorou demais para responder.' : 'O pedido não chegou à nuvem. Pode ser a rede, um bloqueador do navegador ou a nuvem fora do ar.';
+    if (s === 401) return 'O seu login venceu. Entre de novo para continuar salvando na nuvem.';
+    if (s === 403) return 'A nuvem não deu permissão para gravar.';
+    if (s === 404) return 'A nuvem não achou a tabela dos dados. Confira se o esquema.sql foi rodado.';
+    if (s === 413) return 'O seu progresso ficou grande demais para a nuvem. Use "Exportar tudo" em Ajustes.';
+    if (s === 429) return 'A nuvem recebeu pedidos demais agora.';
+    if (s >= 500) return 'A nuvem está com problema agora (não é a sua internet).';
+    return 'A nuvem recusou a gravação.';
+  },
+  falhou(r) {
+    const s = r.status || 0, semInternet = r.tipo === 'sem-conexao', passageiro = s === 0 || s === 408 || s === 429 || s >= 500, t = this.tempos;
+    this.gravar({ pendente: true, erro: { motivo: this.motivoDe(r), http: s, detalhe: String(r.detalhe || r.dados?.message || r.erro || '').slice(0, 200), em: Date.now(), semInternet } });
+    if (semInternet) { this.esperarAte = Date.now() + 30000; return this.agendar(30000); }   // o evento "online" tenta antes
+    this.tentativas++;
+    const espera = passageiro ? t.tentativas[this.tentativas - 1] : undefined;
+    this.esperarAte = Date.now() + (espera ?? t.desistiu);
+    this.agendar(0);
+    if (espera === undefined && !this.avisou) { this.avisou = true; Interface.aviso(`Backup na nuvem: ${this.motivoDe(r)} O seu progresso está salvo neste aparelho.`, 'alerta', { tempo: 9000, acoes: s === 401 ? [{ texto: 'Entrar', fazer: () => { location.hash = '#/ajustes/conta'; } }] : [{ texto: 'Tentar agora', fazer: () => this.enviarAgora() }] }); }
+  },
+
+  /* ---------- comparar com a nuvem ---------- */
+  // Devolve 'enviar' quando este aparelho pode gravar por cima da nuvem. Nos outros casos já resolveu (ou perguntou).
+  async conferirNuvem() {
+    const s = this.ler(), eu = Nuvem.usuarioId(), mesma = s.uid === eu, toques = this.toques;
+    const leve = await Nuvem.lerRevisao();
+    if (!leve.ok) { this.falhou(leve); return 'erro'; }
+    this.conferidoEm = Date.now();
+    if (!leve.dados) { this.gravar({ uid: eu, revisao: 0, hash: '' }); this.pausado = false; return 'enviar'; }   // nuvem vazia
+    if (mesma && s.revisao === leve.dados.revisao) { this.pausado = false; return 'enviar'; }                       // ninguém gravou lá
     const r = await Nuvem.lerDados();
-    if (!r.ok) { this.gravar({ pendente: true }); return; }
-    const nuvem = r.dados, s = this.ler(), eu = Nuvem.usuarioId(), texto = this.textoLocal(), hash = await this.resumoHash(texto);
-    if (!nuvem) { this.gravar({ uid: eu, revisao: 0, hash: '' }); this.pausado = false; return this.enviar(); }   // nuvem vazia: só envia
-    if (s.uid === eu && s.revisao === nuvem.revisao) { this.pausado = false; return hash !== s.hash ? this.enviar() : undefined; }   // nada mudou lá
-    let textoNuvem;
-    try { textoNuvem = await Compactar.abrir(nuvem.conteudo); } catch { return Interface.aviso('Não consegui abrir a cópia da nuvem.', 'alerta'); }
-    const hashNuvem = await this.resumoHash(textoNuvem);
-    if (hashNuvem === hash) { this.gravar({ uid: eu, revisao: nuvem.revisao, hash, pendente: false }); this.pausado = false; return; }
-    this.pausado = true;   // diferentes: pergunta
-    this.perguntar(textoNuvem, nuvem);
+    if (!r.ok || !r.dados) { this.falhou(r.ok ? { status: 404, erro: 'sem dados' } : r); return 'erro'; }
+    const nuvem = r.dados;
+    let texto, la;
+    try { texto = await Compactar.abrir(nuvem.conteudo); la = this.abrirDados(texto); } catch (e) { this.falhou({ status: 422, detalhe: `não abri a cópia da nuvem: ${e.message}` }); return 'erro'; }
+    const aqui = Estado.dados, hash = await this.hashDe(aqui), hashLa = await this.hashDe(la), remoto = { texto, nuvem, hash: hashLa };
+    if (hashLa === hash) { this.gravar({ uid: eu, revisao: nuvem.revisao, hash }); this.pausado = false; return 'enviar'; }   // iguais: o envio vê que não há nada a mandar
+    if (mesma && hashLa && (hashLa === s.hash || hashLa === s.emVoo)) { this.gravar({ revisao: nuvem.revisao, hash: hashLa }); this.pausado = false; return 'enviar'; }   // foi este aparelho que gravou
+    const outraConta = s.uid && !mesma, parado = mesma && s.hash && hash === s.hash;
+    if (Comparar.vazio(aqui) || (parado && !outraConta)) return this.trazer(remoto, { toques });
+    const l = Comparar.lados(aqui, la), escolheramLa = (la.escolhaEm || 0) > (aqui.escolhaEm || 0);
+    if (outraConta || escolheramLa || (l.a && l.b)) { this.perguntar(remoto); return 'pergunta'; }
+    const local = l.a || (!l.b && (s.mudouEm || 0) > Date.parse(nuvem.atualizado_em));   // empate: vale o mais recente
+    if (!local) return this.trazer(remoto, { toques });
+    await this.guardarDaNuvem(remoto);
+    this.gravar({ uid: eu, revisao: nuvem.revisao, hash: '' });
+    this.pausado = false;
+    return 'enviar';
+  },
+  // A versão da nuvem que vai sair: fica nas versões anteriores dela e numa cópia neste aparelho.
+  async guardarDaNuvem(remoto) {
+    this.guardarTexto('constante:nuvem-substituida', remoto.texto);
+    await Nuvem.guardarVersaoAtual();   // sem a migração, responde "não existe" e vale só a cópia daqui
+  },
+  guardarTexto(chave, texto) { try { localStorage.setItem(chave, texto); return true; } catch { return false; } },
+  // Cópia do que está neste aparelho, antes de trocar (ficam as 3 últimas). Aparece em Ajustes > Cópias.
+  guardarDaqui() {
+    const hora = new Date().toTimeString().slice(0, 8).replace(/:/g, ''), novas = () => Object.keys(localStorage).filter(k => /^constante:antes-da-nuvem:\d{6}:/.test(k)).sort((a, b) => (a.slice(-10) + a).localeCompare(b.slice(-10) + b));
+    const velhas = novas();
+    if (!this.guardarTexto(`${CHAVE_ANTES_DA_NUVEM}${hora}:${chaveDia()}`, this.textoLocal())) return false;
+    velhas.slice(0, Math.max(0, velhas.length - 2)).forEach(k => localStorage.removeItem(k));
+    return true;
+  },
+  // Não troca a tela no meio do que a pessoa está fazendo.
+  ocupado: () => rota().aba === 'assistir' || Estado.dados.pomo?.status === 'rodando' || Boolean($('dialog[open]')) || Boolean(document.activeElement?.matches('input:not([type=checkbox]), textarea')),
+
+  // A nuvem está à frente: guarda uma cópia do que está aqui e troca.
+  trazer(remoto, { toques = this.toques, pediu = false, aviso = 'Progresso atualizado com o da nuvem. O que estava aqui ficou em Ajustes > Cópias.' } = {}) {
+    if (!pediu && (this.ocupado() || toques !== this.toques)) {   // espera uma boa hora e confere de novo
+      clearTimeout(this.depois);
+      this.depois = setTimeout(() => this.enviar({ conferir: true }), this.tempos.ocupado);
+      return 'esperar';
+    }
+    const novo = Comparar.vazio(Estado.dados);
+    if (!novo && !this.guardarDaqui() && !pediu) { this.perguntar(remoto); return 'pergunta'; }   // sem espaço para a cópia: não troca sozinho
+    const { pomo } = Estado.dados;
+    let trocou = false;
+    this.pausado = true;   // não envia nada durante a troca
+    trocarDados(() => { Estado.importar(remoto.texto); Estado.dados.pomo = pomo; Estado.dados.config.nuvemBackup = true; Estado.dados.boasVindas = 'feito'; Estado.primeiraVez = false; Estado.salvar(); trocou = true; }, novo ? 'Pronto: o seu progresso veio da nuvem.' : aviso);
+    this.pausado = false;
+    if (!trocou) return 'erro';
+    this.gravar({ uid: Nuvem.usuarioId(), revisao: remoto.nuvem.revisao, hash: remoto.hash, baixadoEm: Date.now(), erro: null, emVoo: '' });
+    return 'enviar';   // se abrir aqui gerou algo novo (ex.: uma conquista), vai junto; senão, não envia nada
   },
 
-  // Resumo de um progresso (XP, vídeos assistidos e última atividade), sem mexer no atual.
-  resumoDe(texto) {
+  /* ---------- "Qual manter?" ---------- */
+  // Resumo de um progresso, sem mexer no atual.
+  resumoDe(dados) {
     const atual = Estado.dados;
     try {
-      const d = JSON.parse(texto); delete d.app;
-      Estado.dados = Estado.ajeitar(Migracao.executar(d));
-      const videos = Object.values(Estado.dados.cursos).reduce((t, f) => t + Object.values(f.videos).filter(v => v.visto).length, 0);
-      const dias = [...Object.keys(Estado.dados.dias), ...Estado.dados.sessoes.map(s => s.dia), ...Estado.dados.historico.map(h => chaveDia(new Date(h.quando)))].sort();
-      return { xp: Progresso.xp(), videos, ultima: dias.at(-1) || '' };
-    } catch { return { xp: 0, videos: 0, ultima: '' }; } finally { Estado.dados = atual; }
+      Estado.dados = dados;
+      const videos = Object.values(dados.cursos).flatMap(f => Object.values(f.videos));
+      const dias = [...Object.keys(dados.dias), ...dados.sessoes.map(s => s.dia), ...dados.historico.map(h => chaveDia(new Date(h.quando)))].sort();
+      return { xp: Progresso.xp(), videos: videos.filter(v => v.visto).length, notas: videos.filter(v => v.nota?.trim() || v.resumo?.texto?.trim()).length, conquistas: Object.keys(dados.conquistas).length, ultima: dias.at(-1) || '' };
+    } catch { return { xp: 0, videos: 0, notas: 0, conquistas: 0, ultima: '' }; } finally { Estado.dados = atual; }
   },
-  perguntar(textoNuvem, nuvem) {
-    const aqui = this.resumoDe(this.textoLocal()), la = this.resumoDe(textoNuvem), s = this.ler();
+  perguntar(remoto) {
+    this.pausado = true;
+    this.diferenca = remoto;
+    this.mostrar();
+    if ($('dialog[open]') || rota().aba === 'assistir') return Interface.aviso('Este aparelho e a nuvem têm progressos diferentes.', '', { tempo: 12000, acoes: [{ texto: 'Escolher', fazer: () => this.abrirPergunta() }, { texto: 'Depois' }] });
+    this.abrirPergunta();
+  },
+  abrirPergunta() {
+    const remoto = this.diferenca;
+    if (!remoto) { this.pausado = false; return this.enviar({ conferir: true }); }
+    const aqui = this.resumoDe(Estado.dados), la = this.resumoDe(this.abrirDados(remoto.texto)), s = this.ler();
     const data = ms => ms ? new Date(ms).toLocaleString('pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'sem data';
     const cartao = (titulo, ic, r, quando, id) => `<button class="opcao-sync" data-sync="${id}">${icone(ic)}<strong>${titulo}</strong>
-      <small>Mudou em ${data(quando)}</small><span>${decimal(r.xp, 0)} XP · ${plural(r.videos, 'vídeo assistido', 'vídeos assistidos')}</span><small>Última atividade: ${r.ultima ? dataCurta(r.ultima) : 'nenhuma'}</small></button>`;
+      <small>Mudou em ${data(quando)}</small><span>${decimal(r.xp, 0)} XP · ${plural(r.videos, 'vídeo assistido', 'vídeos assistidos')}</span><span>${plural(r.notas, 'anotação', 'anotações')} · ${plural(r.conquistas, 'conquista', 'conquistas')}</span><small>Última atividade: ${r.ultima ? dataCurta(r.ultima) : 'nenhuma'}</small></button>`;
     const d = Interface.janela(`<h2>Qual manter?</h2>
-      <p class="suave">O progresso deste aparelho é diferente do que está na nuvem. Escolha qual fica. Nada é apagado sem você escolher.</p>
-      <div class="sync-escolha">${cartao('Neste aparelho', 'hoje', aqui, s.mudouEm, 'local')}${cartao('Na nuvem', 'enviar', la, Date.parse(nuvem.atualizado_em), 'nuvem')}</div>
+      <p class="suave">Cada lado tem algo que falta no outro. Escolha qual fica. Nada é apagado sem você escolher.</p>
+      <div class="sync-escolha">${cartao('Neste aparelho', 'hoje', aqui, s.mudouEm, 'local')}${cartao('Na nuvem', 'enviar', la, Date.parse(remoto.nuvem.atualizado_em), 'nuvem')}</div>
       <label class="liga"><span>Baixar também o outro como arquivo (recomendado)<small>Assim você fica com os dois.</small></span><input type="checkbox" id="sync-baixar" checked></label>
       <p class="miudo">Antes de trocar, o site guarda uma cópia do que vai ser substituído.</p>
       <div class="acoes fim"><button class="botao" data-sync="depois">Decidir depois</button></div>`, { classe: 'larga' });
-    d.onclick = async e => {
+    d.onclick = e => {
       const b = e.target.closest('[data-sync]');
       if (!b) return;
       const baixar = $('#sync-baixar', d)?.checked;
+      d.onclick = null;
       Interface.fechar();
-      if (b.dataset.sync === 'depois') { Interface.aviso('Backup na nuvem pausado até você escolher (Ajustes > Conta).', '', { tempo: 8000 }); return desenharSeAjustes(); }
-      if (b.dataset.sync === 'local') return this.ficarComLocal(textoNuvem, nuvem, baixar);
-      this.ficarComNuvem(textoNuvem, nuvem, baixar);
+      if (b.dataset.sync === 'depois') { Interface.aviso('Backup na nuvem pausado até você escolher (bolinha do perfil ou Ajustes > Conta).', '', { tempo: 8000 }); return this.mostrar(); }
+      this.escolher(b.dataset.sync, baixar);
     };
   },
-  guardarCopia(chave, texto) { try { localStorage.setItem(chave, texto); } catch { /* sem espaço: o arquivo baixado cobre */ } },
-  async ficarComLocal(textoNuvem, nuvem, baixar) {
-    this.guardarCopia('constante:nuvem-substituida', textoNuvem);   // a da nuvem, guardada aqui antes de ser trocada
-    if (baixar) baixarTexto(textoNuvem, `constante-da-nuvem-${chaveDia()}.json`);
-    this.gravar({ uid: Nuvem.usuarioId(), revisao: nuvem.revisao, hash: '' });
-    this.pausado = false;
-    await this.enviar();
-    Interface.aviso('Pronto: a nuvem agora tem o progresso deste aparelho.', 'certo');
-  },
-  ficarComNuvem(textoNuvem, nuvem, baixar) {
-    const local = this.textoLocal();
-    this.guardarCopia(CHAVE_ANTES_DA_NUVEM + chaveDia(), local);   // aparece em Ajustes > Cópias, para restaurar
-    if (baixar) baixarTexto(local, `constante-deste-aparelho-${chaveDia()}.json`);
-    this.pausado = true;   // não envia nada durante a troca
-    trocarDados(() => Estado.importar(textoNuvem));
-    this.pausado = false;
-    this.resumoHash(this.textoLocal()).then(hash => this.gravar({ uid: Nuvem.usuarioId(), revisao: nuvem.revisao, hash, pendente: false }));
+  // A escolha da pessoa vale mais que a pontuação: "escolhaEm" avisa os outros aparelhos.
+  escolher(lado, baixar) {
+    const remoto = this.diferenca;
+    return this.naFila(async () => {
+      this.diferenca = null;
+      if (lado === 'local') {
+        await this.guardarDaNuvem(remoto);
+        if (baixar) baixarTexto(remoto.texto, `constante-da-nuvem-${chaveDia()}.json`);
+        this.pausado = false;
+        Estado.dados.escolhaEm = Date.now(); Estado.salvar();
+        this.gravar({ uid: Nuvem.usuarioId(), revisao: remoto.nuvem.revisao, hash: '' });
+        await this.gravarNaNuvem();
+        Interface.aviso(this.ler().erro ? 'Escolha guardada. Envio para a nuvem assim que der.' : 'Pronto: a nuvem agora tem o progresso deste aparelho.', 'certo');
+      } else {
+        if (baixar) baixarTexto(this.textoLocal(), `constante-deste-aparelho-${chaveDia()}.json`);
+        if (this.trazer(remoto, { pediu: true }) === 'enviar') await this.gravarNaNuvem();
+      }
+    });
   },
 
-  aoEntrar() { if (Estado.dados.config.nuvemBackup) this.conferir(); },
+  /* ---------- versões anteriores da nuvem ---------- */
+  async abrirVersoes() {
+    const d = Interface.janela('<h2>Versões anteriores da nuvem</h2><p class="suave">Carregando…</p>');
+    const r = await Nuvem.versoes();
+    if (!d.open) return;
+    const data = t => new Date(t).toLocaleString('pt-BR', { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    const corpo = Nuvem.faltaMigracao(r) ? '<p class="suave">A nuvem ainda não guarda versões anteriores. Falta o dono do site rodar a atualização do banco (nuvem/migracao-perfil.sql).</p>'
+      : !r.ok ? `<p class="suave">${esc(this.motivoDe(r))}</p>`
+      : !r.dados.length ? '<p class="suave">Ainda não há versão anterior. A nuvem guarda até 3, com pelo menos 6 horas entre elas.</p>'
+      : `<p class="suave">Escolha para qual voltar. O progresso de agora fica guardado: uma cópia neste aparelho e outra nestas versões.</p>
+        <ul class="copias">${r.dados.map(v => `<li><span>${esc(data(v.atualizado_em))}</span><button class="botao pequeno" data-versao="${Number(v.id)}">Voltar para esta</button></li>`).join('')}</ul>`;
+    d.innerHTML = `<button class="botao-icone janela-fechar" data-acao="fecharJanela" aria-label="Fechar">${icone('fechar')}</button><h2>Versões anteriores da nuvem</h2>${corpo}<div class="acoes fim"><button class="botao" data-acao="fecharJanela">Fechar</button></div>`;
+    d.onclick = async e => {
+      const b = e.target.closest('[data-versao]');
+      if (!b) return;
+      d.onclick = null;
+      const v = r.dados.find(x => String(x.id) === b.dataset.versao);
+      if (await Interface.confirmar('Voltar para a versão anterior da nuvem?', `O progresso deste aparelho e o da nuvem voltam para ${data(v.atualizado_em)}. O de agora fica guardado em Ajustes > Cópias.`, 'Voltar')) this.voltarPara(v.id);
+    };
+  },
+  voltarPara(id) {
+    return this.naFila(async () => {
+      const r = await Nuvem.lerVersao(id);
+      if (!r.ok || !r.dados) return Interface.aviso(r.ok ? 'Esta versão não existe mais.' : this.motivoDe(r), 'alerta');
+      let texto;
+      try { texto = await Compactar.abrir(r.dados.conteudo); this.abrirDados(texto); } catch { return Interface.aviso('Não consegui abrir esta versão. Nada mudou.', 'alerta'); }
+      const atual = await Nuvem.lerRevisao();
+      if (!atual.ok) return Interface.aviso(this.motivoDe(atual), 'alerta');
+      await Nuvem.guardarVersaoAtual();
+      if (!this.guardarDaqui()) return Interface.aviso('Sem espaço para guardar a cópia do progresso atual. Exporte um arquivo em Ajustes e apague cópias antigas antes.', 'alerta', { tempo: 10000 });
+      if (this.trazer({ texto, nuvem: { revisao: atual.dados?.revisao || 0 }, hash: '' }, { pediu: true, aviso: 'Pronto: você voltou para a versão anterior.' }) !== 'enviar') return;
+      Estado.dados.escolhaEm = Date.now(); Estado.salvar();
+      await this.gravarNaNuvem();
+    });
+  },
+
+  /* ---------- ligar, desligar e eventos ---------- */
+  // Ao entrar na conta (e ao abrir o site já logado).
+  async aoEntrar() {
+    if (Estado.dados.config.nuvemBackup) return this.enviar({ conferir: true });
+    if (this.ler().escolha === 'desligado' || !Nuvem.logado()) return;
+    const r = await Nuvem.lerRevisao();
+    if (!r.ok || !r.dados) return;
+    if (Comparar.vazio(Estado.dados)) return this.ligar(true);   // aparelho novo: baixa sem perguntar
+    Interface.aviso('A sua conta já tem um backup na nuvem. Ligar também neste aparelho?', '', { tempo: 20000, acoes: [{ texto: 'Ligar', fazer: () => this.ligar(true) }, { texto: 'Agora não' }] });
+  },
   ligar(sim) {
     Estado.dados.config.nuvemBackup = Boolean(sim);
+    this.gravar({ escolha: sim ? 'ligado' : 'desligado' });
+    Object.assign(this, { tentativas: 0, esperarAte: 0, avisou: false, pausado: false, diferenca: null });
     Estado.salvar();
-    if (sim) this.conferir(); else { clearTimeout(this.relogio); this.pausado = false; }
+    clearTimeout(this.relogio); this.relogio = null;
+    const fim = sim ? this.enviar({ conferir: true }) : Promise.resolve();
     desenharSeAjustes();
+    return fim;
+  },
+  // A aba foi escondida ou está fechando. O pedido precisa sair na hora: nada de esperar a compressão.
+  aoEsconder() {
+    const s = this.ler();
+    if (!this.ligado() || this.pausado || this.enviando || !s.pendente || s.uid !== Nuvem.usuarioId() || !s.revisao || Date.now() < Math.max((s.enviadoEm || 0) + TRAVA_DO_BANCO, this.esperarAte)) return;
+    const normal = Comparar.normal(Estado.dados), cru = `txt:${this.textoLocal()}`, p = this.pronto;
+    const cabe = b => new Blob([JSON.stringify(b)]).size < LIMITE_SAINDO;
+    // O bloco pronto, se está em dia; senão o texto cru, se couber; senão o último pronto (o resto vai na próxima abertura).
+    const bloco = p?.normal === normal && cabe(p.bloco) ? p.bloco : cabe(cru) ? cru : p && p.hash !== s.hash && cabe(p.bloco) ? p.bloco : null;
+    if (!bloco) return void this.enviar();
+    const enviado = bloco === cru ? normal : p.normal, toques = this.toques, ida = Nuvem.gravarSaindo(bloco, Estado.dados.versao, s.revisao);
+    if (!ida) return;
+    this.gravar({ emVoo: p?.normal === enviado ? p.hash : '' });
+    this.naFila(async () => {
+      const r = await ida;
+      if (r.ok && r.dados?.length) this.deuCerto({ uid: s.uid, revisao: r.dados[0].revisao, hash: await this.impressao(enviado), enviadoEm: Date.now(), tamanho: bloco.length, emVoo: '' }, enviado === normal ? toques : -1);
+      else this.agendar(this.tempos.espera);   // não deu: o envio normal cuida (e conta as tentativas)
+    });
   },
   ligarEventos() {
-    addEventListener('online', () => { if (this.ler().pendente) this.enviar(); });
-    document.addEventListener('visibilitychange', () => { if (document.hidden && this.ler().pendente) this.enviar(); });
-    addEventListener('pagehide', () => { if (this.ler().pendente) this.enviar({ keepalive: true }); });
-    setInterval(() => { if (this.ler().pendente) this.enviar(); }, 5 * 60000);
+    addEventListener('online', () => { Object.assign(this, { tentativas: 0, esperarAte: 0 }); this.mostrar(); if (Nuvem.logado() && !Conta.perfil) Conta.carregar(); this.enviar({ conferir: true }); });
+    addEventListener('offline', () => this.mostrar());
+    // Na window, para rodar depois dos avisos do player e do Pomodoro, que salvam a posição e o foco.
+    addEventListener('visibilitychange', () => {
+      if (document.hidden) return this.aoEsconder();
+      if (Date.now() - (this.conferidoEm || 0) > this.tempos.conferir) this.enviar({ conferir: true });   // voltou para a aba: outro aparelho pode ter gravado
+    });
+    addEventListener('pagehide', () => this.aoEsconder());
+    setInterval(() => { if (this.ler().pendente) this.agendar(0); }, 60000);
+  },
+
+  /* ---------- status: "Salvo na nuvem às 17:40" ---------- */
+  situacao() {
+    const s = this.ler(), e = s.erro, hora = ms => { const d = new Date(ms), h = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); return chaveDia(d) === chaveDia() ? `às ${h}` : `em ${d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })}, ${h}`; };
+    if (!Estado.dados.config.nuvemBackup) return { tipo: 'desligado', texto: 'Backup na nuvem desligado' };
+    if (!Nuvem.logado()) return { tipo: 'erro', texto: Nuvem.venceu ? 'O seu login venceu. Entre de novo.' : 'Entre na conta para salvar na nuvem' };
+    if (this.pausado) return { tipo: 'escolher', texto: 'Pausado: escolha qual progresso manter' };
+    if (s.pendente && (navigator.onLine === false || e?.semInternet)) return { tipo: 'pendente', texto: 'Pendente (sem conexão)', tentar: true };
+    if (e && this.tentativas > this.tempos.tentativas.length || e && this.tentativas && e.http >= 400 && e.http < 500 && ![408, 429].includes(e.http)) return { tipo: 'erro', texto: e.motivo, tentar: true, detalhe: e };
+    if (this.enviando || s.pendente) return { tipo: 'salvando', texto: 'Salvando…', detalhe: e || null };
+    const quando = Math.max(s.enviadoEm || 0, s.baixadoEm || 0);
+    return quando ? { tipo: 'ok', texto: `Salvo na nuvem ${hora(quando)}` } : { tipo: 'salvando', texto: 'Conferindo…' };
+  },
+  statusHtml() {
+    const s = this.situacao(), e = s.detalhe;
+    return `<span class="sync-status ${s.tipo}"><i></i>${esc(s.texto)}</span>${s.tentar ? '<button class="link sync-tentar" data-acao="enviarBackup">Tentar agora</button>' : s.tipo === 'escolher' ? '<button class="link sync-tentar" data-acao="resolverBackup">Escolher</button>' : ''}${e ? `<details class="sync-detalhes"><summary>Detalhes</summary><code>${e.http ? `HTTP ${Number(e.http)}` : 'sem resposta'}: ${esc(e.detalhe || 'sem mensagem')}</code></details>` : ''}`;
+  },
+  // Atualiza só o pedacinho do status, sem redesenhar a tela.
+  mostrar() {
+    document.querySelectorAll('[data-sync-status]').forEach(el => { if (el.querySelector('details[open]')) return; const novo = this.statusHtml(); if (el.dataset.ultimo !== novo) { el.innerHTML = novo; el.dataset.ultimo = novo; } });
   },
 };
 
 const desenharSeAjustes = () => { if (rota().aba === 'ajustes' && !$('#janela').open) desenhar(); };
 
-// Dentro de Ajustes > Conta: o interruptor e a situação do backup.
+// Dentro de Ajustes > Conta: o interruptor, a situação do backup e as versões anteriores.
 function cartaoBackupNuvem() {
-  const s = Sincronia.ler(), on = Boolean(Estado.dados.config.nuvemBackup);
-  const quando = s.enviadoEm ? new Date(s.enviadoEm).toLocaleString('pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-  const situacao = !on ? 'Desligado. O progresso fica só neste aparelho.'
-    : Sincronia.pausado ? 'Pausado: o aparelho e a nuvem estão diferentes. Escolha qual manter.'
-    : s.pendente && s.falhou ? 'Esperando a conexão para enviar.'
-    : s.pendente ? 'Enviando em instantes…'
-    : quando ? `Tudo salvo na nuvem. Último envio: ${quando}.` : 'Conferindo…';
-  return `<div class="backup-nuvem"><label class="liga"><span>Backup na nuvem<small>Guarda o seu progresso na sua conta, para usar em outro aparelho. Só você vê.</small></span><input type="checkbox" role="switch" data-acao="backupNuvem" ${on ? 'checked' : ''}></label>
-    <p class="miudo">${situacao}</p>
-    ${on ? `<div class="acoes">${Sincronia.pausado ? '<button class="botao pequeno" data-acao="resolverBackup">Escolher qual manter</button>' : '<button class="botao pequeno" data-acao="enviarBackup">Enviar agora</button>'}</div>` : ''}</div>`;
+  const on = Boolean(Estado.dados.config.nuvemBackup);
+  return `<div class="backup-nuvem"><label class="liga"><span>Backup na nuvem<small>Guarda o seu progresso na sua conta, sozinho, para usar em outro aparelho. Só você vê.</small></span><input type="checkbox" role="switch" data-acao="backupNuvem" ${on ? 'checked' : ''}></label>
+    ${on ? `<div class="sync-linha" data-sync-status aria-live="polite">${Sincronia.statusHtml()}</div>
+    <div class="acoes"><button class="botao pequeno" data-acao="enviarBackup">${icone('enviar')}Salvar agora</button><button class="botao pequeno" data-acao="versoesNuvem">${icone('voltar')}Voltar para a versão anterior da nuvem</button></div>` : '<p class="miudo">Desligado. O progresso fica só neste aparelho.</p>'}</div>`;
 }

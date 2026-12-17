@@ -69,6 +69,22 @@
 .novidades-lista li.novidade:first-child { border-top: 0; }
 .novidades-lista li.novidade p { margin: 2px 0 0; color: var(--suave); line-height: 1.4; }
 .novidades-lista li.novidade .botao { flex: none; }
-.novidades-sub { margin: 14px 0 0; font-size: 1rem; color: var(--suave); }
 .novidades-cartao .miudo { justify-self: center; margin: 4px 0 0; }
-@media (max-width: 600px) { .novidades-lista li.novidade { flex-direction: column; align-items: flex-start; } }
+.novidades-dia .novidades-lista li.novidade > div, .curta .novidade > div { min-width: 0; }
+@media (max-width: 600px) { .novidades-dia .novidades-lista li.novidade { flex-direction: column; align-items: flex-start; } }
+
+/* A janela curta: no máximo 3 novidades, sem rolagem nem no celular pequeno */
+.novidades-cartao.curta { width: min(100%, 460px); gap: 6px; padding: 20px 22px 18px; }
+.curta h2 { display: flex; align-items: center; gap: 8px; min-height: 30px; justify-self: start !important; font-size: 1.25rem; padding-right: 44px; }
+.curta h2 .icone { width: 20px; height: 20px; color: var(--acento-texto); }
+.curta .novidades-lista { gap: 0; margin: 4px 0; }
+.curta .novidades-lista li.novidade { padding: 9px 0; }
+.curta .novidade .botao { min-height: 38px; padding: 6px 12px; font-size: .88rem; }
+.novidades-links { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: .92rem; }
+.novidades-links a { display: inline-flex; align-items: center; min-height: 34px; }
+.curta .acoes { flex-wrap: nowrap; }
+@media (max-width: 480px) {
+  .novidades-cartao.curta { padding: 16px 16px 14px; }
+  .curta .novidade .botao { display: none; }   /* no celular não cabe: a página completa tem o "Experimentar" */
+  .curta .acoes .botao { padding-inline: 10px; }
+}

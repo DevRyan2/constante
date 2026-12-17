@@ -116,66 +116,81 @@ function cartaoConquista(c) {
 const numero = (nome, caminho, valor, min, max, sufixo = '') => `<label class="campo em-linha"><span>${nome}</span><input type="number" min="${min}" max="${max}" value="${valor}" data-config="${caminho}">${sufixo ? `<span>${sufixo}</span>` : ''}</label>`;
 const chaveLiga = (nome, caminho, ligado, ajuda = '') => `<label class="liga"><span>${nome}${ajuda ? `<small>${ajuda}</small>` : ''}</span><input type="checkbox" role="switch" ${ligado ? 'checked' : ''} data-config="${caminho}"></label>`;
 
+// Seções dos Ajustes: [id, nome, ícone, outras palavras para o Ctrl+K]. O endereço #/ajustes/conta abre já na seção.
+const secoesDeAjustes = curso => [
+  ...(curso ? [['curso', 'Este curso', curso.icone, 'checklist nível prática']] : []),
+  ['pomodoro', 'Pomodoro', 'relogio', 'foco pausa som alarme meta do dia regra chama'],
+  ['aparencia', 'Aparência e efeitos', 'sol', 'tema claro escuro efeitos cinema'],
+  ['avisos', 'Notificações e novidades', 'faisca', 'dica do dia lembrete notificação'],
+  ['copia', 'Cópia de segurança e dados', 'baixar', 'backup exportar importar restaurar cópias'],
+  ...(Nuvem.configurada() && !curso ? [['conta', 'Conta', 'pessoa', 'nuvem entrar sair login privacidade sincronizar']] : []),
+  ['avancado', 'Avançado', 'ajustes', 'vídeos player congelador descanso plano memória revisões diário pesos versão'],
+  ...(Dono.ligado() ? [['dono', 'Dono', 'ferramenta', 'alterações dos cursos']] : []),
+];
+// Abre uma seção (e fecha as outras) e leva a tela até ela.
+function abrirAjuste(id) {
+  const alvo = $(`.ajuste[data-chave="ajuste-${CSS.escape(id)}"]`);
+  if (!alvo) return;
+  $$('.ajuste[open]').forEach(x => { if (x !== alvo) { x.open = false; UI.abertos.set(x.dataset.chave, false); } });
+  alvo.open = true; UI.abertos.set(alvo.dataset.chave, true);
+  alvo.scrollIntoView({ block: 'start' });
+  $('summary', alvo).focus({ preventScroll: true });
+}
+
 // Dentro de um curso aparecem também a checklist e as opções dele.
 function telaAjustes(curso) {
   const c = Estado.dados.config, p = c.pomodoro, copias = Estado.copias(), dados = curso && Estado.curso(curso.id);
   const notificacoes = !Aviso.disponivel() ? 'Funcionam no site publicado.' : Notification.permission === 'denied' ? 'Bloqueadas no navegador. Libere no cadeado ao lado do endereço.' : 'Aparecem mesmo com a aba escondida.';
-  return `<div class="titulo-tela"><div><h1>Ajustes</h1><p class="suave">Tudo é salvo na hora, neste navegador. ${curso ? 'Checklist e pesos são só deste curso. O resto vale para todos.' : 'Estas opções valem para todos os cursos.'}</p></div></div>
-    <div class="ajustes">
-      ${curso ? '' : cartaoConta()}
-      <section class="cartao"><h2>Pomodoro</h2>
+  const secoes = secoesDeAjustes(curso);
+  const corpo = {
+    curso: () => `<section class="cartao"><h2>Checklist diária</h2><p class="suave">Só de ${esc(curso.nome)}. Reinicia todo dia, e as automáticas se marcam sozinhas.</p>
+        <ul class="editar-tarefas">${dados.tarefas.map(t => `<li>${t.tipo === 'manual' ? `<input type="text" maxlength="80" value="${esc(t.texto)}" data-mudou="textoTarefa" data-id="${esc(t.id)}" aria-label="Texto da tarefa">` : `<span>${{ videos: 'Assistir vídeos', pomodoros: 'Completar Pomodoros', minutos: 'Minutos de foco', exercicio: 'Abrir o exercício do dia' }[t.tipo] || 'Tarefa'}</span>${t.tipo === 'exercicio' ? '' : `<input type="number" min="1" max="720" value="${Number(t.meta) || 1}" data-mudou="metaTarefa" data-id="${esc(t.id)}" aria-label="Quantidade">`}`}<button class="botao-icone" data-acao="apagarTarefa" data-id="${esc(t.id)}" aria-label="Apagar tarefa">${icone('lixo')}</button></li>`).join('')}</ul>
+        <label class="campo"><span>Adicionar tarefa</span><select data-mudou="novaTarefa"><option value="">Escolha o tipo</option><option value="manual">Texto livre</option><option value="videos">Assistir vídeos</option><option value="pomodoros">Completar Pomodoros</option><option value="minutos">Minutos de foco</option><option value="exercicio">Abrir o exercício do dia</option></select></label></section>
+      ${Recomendador.tem(curso) ? `<section class="cartao"><h2>Exercícios</h2><div class="campo"><span>Seu nível nos exercícios</span><div class="acoes">${botoesDeNivel(curso)}</div></div></section>` : ''}
+      ${ajustesPratica(curso)}`,
+    pomodoro: () => `<section class="cartao"><h2>Tempos e som</h2>
         <div class="campos">${numero('Foco', 'pomodoro.foco', p.foco, 1, 180, 'min')}${numero('Pausa curta', 'pomodoro.curta', p.curta, 1, 60, 'min')}${numero('Pausa longa', 'pomodoro.longa', p.longa, 1, 120, 'min')}${numero('Ciclos até a pausa longa', 'pomodoro.ciclos', p.ciclos, 1, 12)}</div>
         ${chaveLiga('Escurecer a tela na pausa', 'pomodoro.escurecer', p.escurecer, 'Quando o foco acaba, a pausa começa sozinha e o tempo dela aparece no meio da tela. Dá para fechar a qualquer momento')}
         ${chaveLiga('Iniciar a pausa sozinha', 'pomodoro.autoPausa', p.autoPausa || p.escurecer, p.escurecer ? 'Já acontece com "Escurecer a tela na pausa" ligado' : '').replace('data-config="pomodoro.autoPausa"', `data-config="pomodoro.autoPausa" ${p.escurecer ? 'disabled' : ''}`)}
         <p class="miudo">No celular, com a tela apagada, o site pode contar um pouco menos de foco: ele só sabe o tempo em que esteve aberto.</p>
-        ${chaveLiga('Notificações do sistema', 'pomodoro.notificar', p.notificar && Aviso.permitido(), notificacoes)}
         <div class="campos"><label class="campo"><span>Som do alarme</span><select data-config="pomodoro.som">${[['sino', 'Sino'], ['digital', 'Digital'], ['suave', 'Suave'], ['nenhum', 'Sem som']].map(([v, n]) => `<option value="${v}" ${p.som === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="campo"><span>Volume</span><input type="range" min="0" max="100" value="${p.volume}" data-config="pomodoro.volume"></label></div>
         <button class="botao" data-acao="testarSom">Testar som</button>
         <p class="miudo">Mudanças de tempo valem a partir da próxima fase.</p></section>
-
-      ${curso ? '' : `<section class="cartao"><h2>Novidades e dicas</h2>
-        ${chaveLiga('Mostrar novidades ao abrir o site', 'mostrarNovidades', c.mostrarNovidades !== false, 'No dia de uma atualização, uma janela conta o que mudou. Dá para fechar ou esconder até o fim do dia.')}
-        ${chaveLiga('Dica do dia na tela Hoje', 'dicaDoDia', c.dicaDoDia !== false, 'Uma função do site por dia, com um botão para experimentar.')}
-        <div class="acoes"><button class="botao" data-acao="verNovidades">${icone('faisca')}Ver novidades</button><a class="botao" href="#/funcoes">${icone('ideia')}O que o Constante faz</a></div></section>`}
-      <section class="cartao"><h2>Aparência</h2>
-        <div class="campos"><label class="campo"><span>Tema</span><select data-config="tema"><option value="escuro" ${c.tema === 'escuro' ? 'selected' : ''}>Escuro</option><option value="claro" ${c.tema === 'claro' ? 'selected' : ''}>Claro</option></select></label>
-        <label class="campo"><span>Efeitos visuais</span><select data-config="efeitos">${[['auto', 'Seguir o sistema'], ['ligados', 'Ligados'], ['desligados', 'Desligados']].map(([v, n]) => `<option value="${v}" ${c.efeitos === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
-        <p class="miudo">${Efeitos.sistemaCalmo.matches ? 'Seu sistema está pedindo menos movimento. Escolha "Ligados" para ver os efeitos mesmo assim.' : 'Fundo animado, fagulhas e inclinação dos cartões aparecem só em tela grande com mouse.'}</p></section>
-
       <section class="cartao"><h2>O que fecha o dia</h2><p class="suave">A chama acende quando a regra é cumprida. Use 0 para ignorar uma condição.</p>
         <div class="campos">${numero('Pomodoros completos', 'regra.pomodoros', c.regra.pomodoros, 0, 20)}${numero('Vídeos assistidos', 'regra.videos', c.regra.videos, 0, 20)}${numero('Minutos de foco', 'regra.minutos', c.regra.minutos, 0, 720)}</div>
         <label class="campo"><span>Para fechar, preciso cumprir</span><select data-config="regra.modo"><option value="qualquer" ${c.regra.modo === 'qualquer' ? 'selected' : ''}>qualquer uma delas</option><option value="todas" ${c.regra.modo === 'todas' ? 'selected' : ''}>todas elas</option></select></label>
         <p class="miudo">Hoje: ${regraEmTexto()}. Mudar a regra não altera dias passados.</p>
-        ${numero('Meta diária de foco', 'metaMinutos', c.metaMinutos, 5, 720, 'min')}</section>
-
-      ${ajustesConstancia()}
-
-      ${ajustesMemoria()}
-
-      ${ajustesPlayer()}
-
-      ${!curso ? '' : `<section class="cartao"><h2>Checklist diária</h2><p class="suave">Só de ${esc(curso.nome)}. Reinicia todo dia, e as automáticas se marcam sozinhas.</p>
-        <ul class="editar-tarefas">${dados.tarefas.map(t => `<li>${t.tipo === 'manual' ? `<input type="text" maxlength="80" value="${esc(t.texto)}" data-mudou="textoTarefa" data-id="${esc(t.id)}" aria-label="Texto da tarefa">` : `<span>${{ videos: 'Assistir vídeos', pomodoros: 'Completar Pomodoros', minutos: 'Minutos de foco', exercicio: 'Abrir o exercício do dia' }[t.tipo] || 'Tarefa'}</span>${t.tipo === 'exercicio' ? '' : `<input type="number" min="1" max="720" value="${Number(t.meta) || 1}" data-mudou="metaTarefa" data-id="${esc(t.id)}" aria-label="Quantidade">`}`}<button class="botao-icone" data-acao="apagarTarefa" data-id="${esc(t.id)}" aria-label="Apagar tarefa">${icone('lixo')}</button></li>`).join('')}</ul>
-        <label class="campo"><span>Adicionar tarefa</span><select data-mudou="novaTarefa"><option value="">Escolha o tipo</option><option value="manual">Texto livre</option><option value="videos">Assistir vídeos</option><option value="pomodoros">Completar Pomodoros</option><option value="minutos">Minutos de foco</option><option value="exercicio">Abrir o exercício do dia</option></select></label></section>`}
-
-      <section class="cartao"><h2>Cópia de segurança</h2>
+        ${numero('Meta diária de foco', 'metaMinutos', c.metaMinutos, 5, 720, 'min')}</section>`,
+    aparencia: () => `<section class="cartao"><h2>Aparência</h2>
+        <div class="campos"><label class="campo"><span>Tema</span><select data-config="tema"><option value="escuro" ${c.tema === 'escuro' ? 'selected' : ''}>Escuro</option><option value="claro" ${c.tema === 'claro' ? 'selected' : ''}>Claro</option></select></label>
+        <label class="campo"><span>Efeitos visuais</span><select data-config="efeitos">${[['auto', 'Seguir o sistema'], ['ligados', 'Ligados'], ['desligados', 'Desligados']].map(([v, n]) => `<option value="${v}" ${c.efeitos === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+        <p class="miudo">${Efeitos.sistemaCalmo.matches ? 'Seu sistema está pedindo menos movimento. Escolha "Ligados" para ver os efeitos mesmo assim.' : 'Fundo animado, fagulhas e inclinação dos cartões aparecem só em tela grande com mouse.'}</p></section>`,
+    avisos: () => `<section class="cartao"><h2>Notificações e novidades</h2>
+        ${chaveLiga('Notificações do sistema', 'pomodoro.notificar', p.notificar && Aviso.permitido(), `No fim do foco e da pausa. ${notificacoes}`)}
+        ${chaveLiga('Mostrar novidades ao abrir o site', 'mostrarNovidades', c.mostrarNovidades !== false, 'No dia de uma atualização, uma janela curta conta o que mudou. Dá para fechar ou esconder até o fim do dia.')}
+        ${chaveLiga('Dica do dia na tela Hoje', 'dicaDoDia', c.dicaDoDia !== false, 'Uma função do site por dia, com um botão para experimentar.')}
+        ${numero('Lembrar da cópia de segurança a cada', 'lembrarBackupDias', c.lembrarBackupDias, 0, 90, 'dias')}<p class="miudo">O lembrete da cópia é uma linha discreta na tela inicial e em Hoje. Use 0 para desligar. O lembrete do horário de estudo fica em Avançado > Plano.</p>
+        <div class="acoes"><button class="botao" data-acao="verNovidades">${icone('faisca')}Ver novidades</button><a class="botao" href="#/funcoes">${icone('ideia')}O que o Constante faz</a></div></section>`,
+    copia: () => `<section class="cartao"><h2>Cópia de segurança</h2>
         <p class="data-backup">${icone(Estado.dados.ultimoBackup ? 'certo' : 'alerta')}<span>${Estado.dados.ultimoBackup ? `Última cópia de segurança: <b>${dataDoBackup()}</b>.` : 'Você ainda não exportou nenhuma cópia de segurança.'}</span></p>
         <p class="suave">O arquivo leva todos os cursos. Limpar os dados do navegador apaga o progresso, então guarde uma cópia fora dele.</p>
         <div class="acoes"><button class="botao principal" data-acao="exportar">${icone('baixar')}Exportar tudo</button><button class="botao" data-acao="importar">${icone('enviar')}Importar arquivo</button></div>
-        ${numero('Lembrar quando a última cópia passar de', 'lembrarBackupDias', c.lembrarBackupDias, 0, 90, 'dias')}<p class="miudo">O lembrete é uma linha discreta na tela inicial e em Hoje. Use 0 para desligar.</p>
-        ${copias.length ? `<h3>Cópias automáticas</h3><p class="miudo">O site guarda uma cópia por dia de uso e mantém as 5 últimas. Elas ficam neste mesmo navegador e não substituem o arquivo exportado.</p><ul class="copias">${copias.map(x => `<li><span>${dataCurta(x.dia)}${x.antiga ? ' <small class="suave">(cópia antes da atualização)</small>' : ''}</span><button class="link" data-acao="restaurar" data-id="${x.chave}">Restaurar</button></li>`).join('')}</ul>` : ''}</section>
-
-      ${!curso ? `<section class="cartao"><h2>Opções de cada curso</h2><p class="suave">Checklist e nível dos exercícios ficam dentro do curso.</p><div class="acoes">${listaDeCursos().map(x => `<a class="botao" href="#/${x.id}/ajustes">${icone(x.icone)}${esc(x.nome)}</a>`).join('')}</div></section>` : Recomendador.tem(curso) ? `<section class="cartao"><h2>${esc(curso.nome)}</h2>
-        <div class="campo"><span>Seu nível nos exercícios</span><div class="acoes">${botoesDeNivel(curso)}</div></div></section>` : ''}
-
-      ${curso ? ajustesPratica(curso) : ''}
-
+        ${copias.length ? `<h3>Cópias automáticas</h3><p class="miudo">O site guarda uma cópia por dia de uso e mantém as 5 últimas. Elas ficam neste mesmo navegador e não substituem o arquivo exportado.</p><ul class="copias">${copias.map(x => `<li><span>${dataCurta(x.dia)}${x.antiga ? ` <small class="suave">(${x.chave.startsWith('constante:antes-da-nuvem:') ? 'antes de trazer a da nuvem' : 'cópia antes da atualização'})</small>` : ''}</span><button class="link" data-acao="restaurar" data-id="${x.chave}">Restaurar</button></li>`).join('')}</ul>` : ''}</section>`,
+    conta: () => cartaoConta(),
+    avancado: () => `${ajustesConstancia()}
+      ${ajustesMemoria()}
+      ${ajustesPlayer()}
+      ${curso ? '' : `<section class="cartao"><h2>Opções de cada curso</h2><p class="suave">Checklist, nível dos exercícios e prática ficam dentro do curso.</p><div class="acoes">${listaDeCursos().map(x => `<a class="botao" href="#/${x.id}/ajustes">${icone(x.icone)}${esc(x.nome)}</a>`).join('')}</div></section>`}
       ${ajustesAvancados(curso)}
-
-      ${cartaoDono()}
-      ${Sobre.cartao()}
-    </div>`;
+      ${Sobre.cartao()}`,
+    dono: () => cartaoDono(),
+  };
+  // Dentro do Avançado, cada cartão também abre e fecha (são muitos).
+  const recolher = html => html.replace(/<section class="cartao([^"]*)"([^>]*)><h2>([^<]+)<\/h2>([\s\S]*?)<\/section>/g, (_, classe, resto, nome, dentro) => `<details class="cartao sub-ajuste${classe}"${resto} data-chave="sub-${esc(nome)}" ${UI.aberto(`sub-${nome}`)}><summary><h2>${nome}</h2>${icone('abrir', 'giro')}</summary><div>${dentro}</div></details>`);
+  return `<div class="titulo-tela"><div><h1>Ajustes</h1><p class="suave">Tudo é salvo na hora, neste navegador. ${curso ? '"Este curso" vale só para ele. O resto vale para todos.' : 'Estas opções valem para todos os cursos.'}</p></div></div>
+    <nav class="ajustes-atalhos" aria-label="Ir direto para">${secoes.map(([id, nome, ic]) => `<button data-acao="abrirAjuste" data-id="${id}">${icone(ic)}${esc(nome)}</button>`).join('')}</nav>
+    <div class="ajustes">${secoes.map(([id, nome, ic]) => `<details class="ajuste" data-chave="ajuste-${id}" ${UI.aberto(`ajuste-${id}`)}><summary>${icone(ic)}<h2>${esc(nome)}</h2>${icone('abrir', 'giro')}</summary><div class="ajuste-corpo">${id === 'avancado' ? recolher(corpo[id]()) : corpo[id]()}</div></details>`).join('')}</div>`;
 }
 
 // Ajustes > Avançado: o que é configuração do curso, e não estudo. Fica recolhido.

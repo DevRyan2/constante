@@ -118,16 +118,32 @@ function cartaoDono() {
 const DonoNuvem = {
   dados: null,   // { denuncias, perfis: { id: perfil }, ocultos }
   async carregar() {
-    const [d, o] = await Promise.all([Nuvem.denuncias(), Nuvem.pedir(Nuvem.rest('perfis', 'select=id,apelido,avatar,publico,oculto&oculto=eq.true&order=apelido.asc&limit=200'))]);
+    const [d, h, o] = await Promise.all([Nuvem.denuncias(), Nuvem.pedir(Nuvem.rest('perfis_extra', 'select=id&foto_oculta=eq.true&limit=100')), Nuvem.pedir(Nuvem.rest('perfis', 'select=id,apelido,avatar,publico,oculto&oculto=eq.true&order=apelido.asc&limit=200'))]);
     if (!d.ok) { this.dados = { erro: d.erro }; return desenhar(); }
-    const ids = [...new Set(d.dados.map(x => x.alvo))], p = await Nuvem.perfisPorIds(ids);
-    this.dados = { denuncias: d.dados, perfis: Object.fromEntries((p.dados || []).map(x => [x.id, x])), ocultos: o.ok ? o.dados : [] };
+    const ids = [...new Set([...d.dados.map(x => x.alvo), ...(h.ok ? h.dados : []).map(x => x.id)])], p = await Nuvem.perfisPorIds(ids), f = await Nuvem.fotosPorIds([...ids, ...(o.ok ? o.dados : []).map(x => x.id)]);
+    this.dados = { denuncias: d.dados, perfis: Object.fromEntries((p.dados || []).map(x => [x.id, x])), ocultos: o.ok ? o.dados : [],
+      fotos: Object.fromEntries((f.ok ? f.dados : []).map(x => [x.id, x])), temFotos: f.ok };   // sem a migração, os botões da foto não aparecem
     if (rota().aba === 'dono') desenhar();
   },
   async ocultar(id, sim) {
     const r = await Nuvem.marcarOculto(id, sim);
     Interface.aviso(r.ok ? (sim ? 'Perfil escondido.' : 'Perfil visível de novo.') : r.erro, r.ok ? 'certo' : 'alerta');
     await this.carregar();
+  },
+  // Só a foto: o perfil continua, com as iniciais no lugar dela.
+  async ocultarFoto(id, sim) {
+    const r = await Nuvem.marcarFotoOculta(id, sim);
+    Interface.aviso(r.ok ? (sim ? 'Foto escondida. No lugar dela aparecem as iniciais.' : 'Foto visível de novo.') : Nuvem.faltaMigracao(r) ? 'Falta rodar nuvem/migracao-perfil.sql no Supabase.' : r.erro, r.ok ? 'certo' : 'alerta');
+    await this.carregar();
+  },
+  // Pela página pública (#/u/APELIDO).
+  async esconderPorApelido(oque, apelido) {
+    if (!await Interface.confirmar(oque === 'foto' ? `Esconder a foto de ${apelido}?` : `Esconder o perfil de ${apelido}?`, 'Nada é apagado. Dá para voltar atrás na tela Dono.', 'Esconder')) return;
+    const id = await Nuvem.idDoApelido(apelido);
+    if (!id) return Interface.aviso('Não achei este perfil.', 'alerta');
+    await (oque === 'foto' ? this.ocultarFoto(id, true) : this.ocultar(id, true));
+    Perfil.publicos = {}; Comunidade.cache = {};
+    desenhar();
   },
   async resolver(id) {
     const r = await Nuvem.apagarDenuncia(id);
@@ -139,14 +155,17 @@ function telaDonoNuvem() {
   if (!Nuvem.logado() || !Nuvem.dono) return `<div class="titulo-tela"><div><h1>Dono</h1></div></div><section class="cartao hist-vazio">${icone('cadeado')}<h2>Só para o dono do site</h2><p class="suave">Com a nuvem ligada, o dono é quem está na tabela "donos" do banco. Veja nuvem/PASSO-A-PASSO.md.</p></section>`;
   const d = DonoNuvem.dados;
   if (!d) { DonoNuvem.carregar(); return `<div class="titulo-tela"><div><h1>Dono</h1></div></div><p class="suave">Carregando…</p>`; }
-  const linhaPerfil = (p, extra = '') => p ? `<span class="pessoa">${avatar(p.avatar)}<strong>${esc(p.apelido)}</strong></span>${extra}` : '<span class="suave">(perfil apagado)</span>';
+  const linhaPerfil = (p, extra = '') => p ? `<span class="pessoa">${bolinha({ ...p, foto: d.fotos?.[p.id]?.foto }, 'pequena')}<strong>${esc(p.apelido)}</strong></span>${extra}${d.fotos?.[p.id]?.foto_oculta ? ' <span class="etiqueta">foto escondida</span>' : ''}` : '<span class="suave">(perfil apagado)</span>';
+  const botaoFoto = p => { const f = p && d.fotos?.[p.id]; return f && (f.foto || f.foto_oculta) ? `<button class="botao pequeno" data-acao="ocultarFoto" data-id="${esc(p.id)}|${f.foto_oculta ? '0' : '1'}">${f.foto_oculta ? 'Mostrar foto' : 'Esconder só a foto'}</button>` : ''; };
+  const soFoto = Object.values(d.perfis || {}).filter(p => d.fotos?.[p.id]?.foto_oculta && !p.oculto && !d.denuncias.some(x => x.alvo === p.id));
   return `<div class="titulo-tela"><div><h1>Dono</h1><p class="suave">Só você vê esta tela. As ações daqui são conferidas pelo banco.</p></div><button class="botao" data-acao="recarregarDono">${icone('trocar')}Atualizar</button></div>
     ${d.erro ? `<p class="recado">${icone('alerta')}<span>${esc(d.erro)}</span></p>` : ''}
     <section class="cartao"><div class="titulo-secao"><h2>Denúncias</h2><span class="suave">${plural((d.denuncias || []).length, 'denúncia', 'denúncias')}</span></div>
       ${(d.denuncias || []).length ? `<ul class="denuncias">${d.denuncias.map(x => { const p = d.perfis[x.alvo]; return `<li><div>${linhaPerfil(p, p?.oculto ? ' <span class="etiqueta">escondido</span>' : '')}<p>${esc(x.motivo)}</p><small class="suave">${new Date(x.criado_em).toLocaleString('pt-BR')}</small></div>
-        <div class="acoes">${p ? `<button class="botao pequeno" data-acao="ocultarPerfil" data-id="${esc(x.alvo)}|${p.oculto ? '0' : '1'}">${p.oculto ? 'Mostrar perfil' : 'Esconder perfil'}</button>` : ''}<button class="botao pequeno" data-acao="resolverDenuncia" data-id="${x.id}">${icone('certo')}Resolvida</button></div></li>`; }).join('')}</ul>` : '<p class="suave">Nenhuma denúncia.</p>'}</section>
+        <div class="acoes">${p ? `<button class="botao pequeno" data-acao="ocultarPerfil" data-id="${esc(x.alvo)}|${p.oculto ? '0' : '1'}">${p.oculto ? 'Mostrar perfil' : 'Esconder perfil'}</button>${botaoFoto(p)}` : ''}<button class="botao pequeno" data-acao="resolverDenuncia" data-id="${x.id}">${icone('certo')}Resolvida</button></div></li>`; }).join('')}</ul>` : '<p class="suave">Nenhuma denúncia.</p>'}</section>
     <section class="cartao"><h2>Perfis escondidos</h2>
-      ${(d.ocultos || []).length ? `<ul class="denuncias">${d.ocultos.map(p => `<li><div>${linhaPerfil(p)}</div><div class="acoes"><button class="botao pequeno" data-acao="ocultarPerfil" data-id="${esc(p.id)}|0">Mostrar perfil</button></div></li>`).join('')}</ul>` : '<p class="suave">Nenhum perfil escondido.</p>'}
-      <p class="miudo">Esconder tira o perfil das listas, do rank e da visita de outras pessoas, sem apagar nada.</p></section>
+      ${(d.ocultos || []).length ? `<ul class="denuncias">${d.ocultos.map(p => `<li><div>${linhaPerfil(p)}</div><div class="acoes"><button class="botao pequeno" data-acao="ocultarPerfil" data-id="${esc(p.id)}|0">Mostrar perfil</button>${botaoFoto(p)}</div></li>`).join('')}</ul>` : '<p class="suave">Nenhum perfil escondido.</p>'}
+      ${soFoto.length ? `<h3>Só a foto escondida</h3><ul class="denuncias">${soFoto.map(p => `<li><div>${linhaPerfil(p)}</div><div class="acoes">${botaoFoto(p)}</div></li>`).join('')}</ul>` : ''}
+      <p class="miudo">Esconder tira o perfil das listas, do rank e da visita de outras pessoas, sem apagar nada. "Esconder só a foto" mostra as iniciais no lugar dela. Para esconder a foto de quem não foi denunciado, abra a página da pessoa (#/u/apelido).</p></section>
     <p class="recado">${icone('alerta')}<span>Para apagar uma conta de vez, use o painel do Supabase: Authentication > Users (a pessoa também pode apagar a própria conta em Ajustes > Conta).</span></p>`;
 }

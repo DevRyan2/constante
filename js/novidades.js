@@ -3,24 +3,26 @@
    ---------------------------------------------------------------------
    Cada bloco é um DIA (fuso de Brasília). Várias atualizações do mesmo
    dia entram juntas, na lista daquele dia. Cada novidade é UMA linha:
-     { versao: 53, titulo: 'Curto', texto: 'Uma frase: o que é e o que você ganha.', ir: '#/historico' },
+     { versao: 53, titulo: 'Curto', texto: 'Uma frase simples.', ir: '#/historico' },
+   - titulo: até uns 30 letras. texto: UMA frase de até uns 60 letras (a janela é pequena).
+   - destaque: 1, 2 ou 3 -> as 3 mais importantes do dia, as que a janela mostra.
+     Sem destaque, vale a mais nova. As outras ficam só na página Novidades.
    - ir: a tela da novidade (o botão "Experimentar"). '{curso}' vira o último curso aberto.
-     Em vez de ir, dá para usar acao: 'paleta' (Ctrl + K) ou 'tema'.
+     Em vez de ir, dá para usar acao: 'paleta' (Ctrl + K), 'tema' ou 'perfil'.
    - soComNuvem: true -> só aparece com a nuvem configurada.
    - versao: NÃO escreva. Escreva a novidade sem ela, no dia de hoje, e rode
      python ferramentas/subir-versao.py: a ferramenta cria o dia de hoje se
      faltar, carimba "versao" nas novidades novas e avisa se não houver texto.
 
-   A janela (no estilo da tela de pausa):
-   - Durante o dia, aparece em TODA abertura do site, com TODAS as novidades
-     de hoje. "Fechar" (e Esc, X, clicar fora) fecha agora; volta na próxima
-     abertura. "Não mostrar mais hoje" some até o fim do dia.
-   - Se depois disso sair outra atualização no mesmo dia, ela aparece de novo,
-     só com a novidade nova.
-   - Quem ficou dias sem abrir vê também "Desde a sua última visita"
-     (5 por vez, com "Ver mais"). Dias já mostrados não voltam.
-   - Sem novidade de hoje e sem dia perdido: não aparece.
-   - Nunca em cima do player, do foco ou da pausa: espera.
+   A janela (no estilo da tela de pausa), com no máximo 3 novidades:
+   - Aparece TODA vez que a página é carregada (abrir, recarregar, reabrir a
+     aba), se existe novidade DE HOJE. Trocar de tela não a faz voltar.
+     "Fechar" (e Esc, X, clicar fora) fecha só agora. "Não mostrar mais hoje"
+     vale até a meia-noite de Brasília.
+   - Se depois disso sair outra atualização no mesmo dia, ela volta, só com o novo.
+   - O que saiu nos dias em que a pessoa não veio vira uma linha só, com link.
+   - Com outra janela aberta, uma comemoração na tela ou um vídeo tocando, ela
+     espera e tenta de novo sozinha, de segundo em segundo. O Pomodoro não a impede.
    - Primeira visita: só as boas-vindas. Ajustes > "Mostrar novidades ao abrir o site" desliga.
    O que já foi visto fica neste navegador ('constante:novidades').
    ===================================================================== */
@@ -28,16 +30,23 @@
 const NOVIDADES = [
   {
     dia: '2026-12-17', itens: [
-      { versao: 53, titulo: 'Novidades de cada dia', texto: 'Esta janela mostra tudo o que mudou hoje, e o menu Novidades guarda os outros dias.', ir: '#/novidades' },
-      { versao: 53, titulo: 'O que o Constante faz', texto: 'Uma tela com todas as funções do site, cada uma com um botão para experimentar.', ir: '#/funcoes' },
-      { versao: 53, titulo: 'Dica do dia', texto: 'Na tela Hoje, uma dica pequena mostra uma função diferente a cada dia.', ir: '#/{curso}/hoje' },
-      { versao: 42, titulo: 'Histórico novo', texto: 'Uma página com tudo o que você assistiu, dia a dia, com a capa e o quanto viu de cada vídeo.', ir: '#/historico' },
-      { versao: 40, titulo: 'Continuar o vídeo', texto: 'Parou no meio? O Próximo passo leva você de volta ao minuto exato em que parou.', ir: '#/{curso}/hoje' },
-      { versao: 38, titulo: 'Foco salvo na hora', texto: 'O tempo de foco entra nas Estatísticas assim que você pausa ou sai, e dá para apagar uma sessão errada.', ir: '#/estatisticas' },
-      { versao: 37, titulo: 'Frases na pausa', texto: 'Na pausa do Pomodoro aparece uma frase para descansar de verdade, e nada recomeça sozinho.', ir: '#/{curso}/hoje' },
-      { versao: 43, titulo: 'Menus mais limpos', texto: 'As configurações técnicas dos cursos saíram do caminho e ficaram só para quem cuida do site.', ir: '#/ajustes' },
-      { versao: 45, soComNuvem: true, titulo: 'Conta grátis (opcional)', texto: 'Entre com um link no e-mail para guardar o seu progresso na nuvem e continuar em outro aparelho.', ir: '#/ajustes' },
-      { versao: 47, soComNuvem: true, titulo: 'Comunidade e rank', texto: 'Veja perfis de amigos e o rank da semana, só se você quiser participar.', ir: '#/comunidade' },
+      { versao: 59, titulo: 'Perfil com foto', destaque: 2, texto: 'Escolha uma foto ou um desenho. Funciona sem conta.', acao: 'editarPerfil' },
+      { versao: 59, titulo: 'Meu perfil', texto: 'Seu XP, suas conquistas e projetos numa página só.', ir: '#/perfil' },
+      { versao: 59, titulo: 'Link do seu perfil', texto: 'Ligue o perfil público e mande o link aos amigos.', ir: '#/perfil', soComNuvem: true },
+      { versao: 58, titulo: 'Novidades mais curtas', texto: 'Só 3 por vez, e agora a janela abre sempre.', ir: '#/novidades' },
+      { versao: 57, titulo: 'Menu mais limpo', destaque: 3, texto: 'O essencial no menu; o resto fica na bolinha do perfil.', acao: 'perfil' },
+      { versao: 57, titulo: 'Ajustes em seções', texto: 'Cada assunto abre sozinho, com atalhos no topo.', ir: '#/ajustes' },
+      { versao: 56, titulo: 'Nuvem que salva sozinha', destaque: 1, texto: 'O progresso vai para a nuvem segundos depois de mudar.', ir: '#/ajustes/conta', soComNuvem: true },
+      { versao: 56, titulo: 'Voltar no tempo', texto: 'Volte para uma versão anterior guardada na nuvem.', ir: '#/ajustes/conta', soComNuvem: true },
+      { versao: 55, titulo: 'Telas do celular', destaque: 4, texto: 'Arrumamos textos cortados e botões apertados.', ir: '#/{curso}/exercicios' },
+      { versao: 53, titulo: 'O que o Constante faz', texto: 'Todas as funções numa tela, para você experimentar.', ir: '#/funcoes' },
+      { versao: 53, titulo: 'Dica do dia', texto: 'Na tela Hoje, uma função diferente por dia.', ir: '#/{curso}/hoje' },
+      { versao: 47, titulo: 'Comunidade e rank', texto: 'Perfis de amigos e o rank da semana, se você quiser.', ir: '#/comunidade', soComNuvem: true },
+      { versao: 45, titulo: 'Conta grátis (opcional)', texto: 'Entre e continue os estudos em outro aparelho.', ir: '#/ajustes/conta', soComNuvem: true },
+      { versao: 42, titulo: 'Histórico novo', texto: 'Tudo o que você assistiu, dia a dia, com a capa.', ir: '#/historico' },
+      { versao: 40, titulo: 'Continuar o vídeo', texto: 'Volte ao minuto exato em que você parou.', ir: '#/{curso}/hoje' },
+      { versao: 38, titulo: 'Foco salvo na hora', texto: 'O foco entra nas Estatísticas assim que você pausa.', ir: '#/estatisticas' },
+      { versao: 37, titulo: 'Frases na pausa', texto: 'Uma frase para descansar de verdade.', ir: '#/{curso}/hoje' },
     ],
   },
   {
@@ -56,7 +65,7 @@ const CHAVE_NOVIDADES = 'constante:novidades';
 const DIAS_SEM_REGISTRO = 7;   // quem já usava antes deste registro: mostra "desde a última visita" dos últimos 7 dias
 
 const Novidades = {
-  mostradaNestaAbertura: false,
+  mostradaNestaAbertura: false,   // uma vez por carregamento da página
   // (só para testes: finge outro dia com sessionStorage 'constante:teste-dia' = 'AAAA-MM-DD')
   diaFixo: (() => { try { return sessionStorage.getItem('constante:teste-dia') || ''; } catch { return ''; } })(),
 
@@ -90,24 +99,23 @@ const Novidades = {
     const perdidos = dias.filter(d => d.dia > desde && d.dia < hoje).flatMap(d => d.itens.map(i => ({ ...i, dia: d.dia })));
     return { hoje: deHoje, perdidos, soNovas: false };
   },
-  ocupado() {
-    const p = Pomodoro.p;
-    return rota().aba === 'assistir' || p.status !== 'parado' || $('#pausa')?.open || $('#janela')?.open || $('#novidades')?.open || $('.festa') || BoasVindas.pendente();
-  },
-  // Primeira visita: nada de novidades (só as boas-vindas), e o que existe hoje já conta como visto.
-  primeiraVisita() { this.gravar({ ultimoDia: this.hoje(), vistoVersao: this.maiorVersao(), escondido: { dia: this.hoje(), versao: VERSAO.site } }); },   // atualização nova mais tarde, hoje, ainda aparece
+  // Só o que está na frente da pessoa neste instante: outra janela, uma comemoração ou um vídeo tocando.
+  ocupado: () => Boolean($('dialog[open]') || $('.festa') || BoasVindas.pendente() || (rota().aba === 'assistir' && Assistir.player?.getPlayerState?.() === 1)),
+  // Primeira visita: nesta abertura, só as boas-vindas. Na próxima, as novidades de hoje já aparecem.
+  primeiraVisita() { this.gravar({ ultimoDia: this.hoje(), vistoVersao: this.maiorVersao() }); },
 
-  // Chamado ao abrir o site, ao mudar de tela e quando o Pomodoro muda. Uma vez por abertura.
+  // Chamado uma vez por carregamento. Se não der agora, tenta de novo sozinho (não depende de trocar de tela).
   talvezMostrar() {
-    if (this.mostradaNestaAbertura || Estado.bloqueado || !Estado.dados.config) return;
-    if (Estado.dados.config.mostrarNovidades === false) return;
-    if (Estado.primeiraVez) return;
+    clearTimeout(this.relogio);
+    if (this.mostradaNestaAbertura || Estado.primeiraVez || Estado.bloqueado || !Estado.dados.config || Estado.dados.config.mostrarNovidades === false) return;
     const c = this.conteudo();
-    if (!c.hoje.length && !c.perdidos.length) return;
-    if (this.ocupado()) return;   // tenta de novo depois
+    if (!c.hoje.length) return;
+    if (this.ocupado()) { this.relogio = setTimeout(() => this.talvezMostrar(), 1000); return; }
     this.mostradaNestaAbertura = true;
     this.abrir(c);
   },
+  // As 3 da janela: primeiro as marcadas com destaque, depois as mais novas.
+  principais: lista => [...lista].sort((a, b) => (a.destaque || 9) - (b.destaque || 9) || (b.versao || VERSAO.site) - (a.versao || VERSAO.site)).slice(0, 3),
   // Ajustes e menu: a página com todos os dias.
   verTodas() { location.hash = '#/novidades'; },
 
@@ -119,34 +127,29 @@ const Novidades = {
     const [, dia, ...resto] = id.split(':'), titulo = resto.join(':');
     return this.todasItens().find(i => i.dia === dia && i.titulo === titulo);
   },
-  abrir({ hoje, perdidos, soNovas }, mostrar = 5) {
+  abrir({ hoje, perdidos, soNovas }) {
     const d = $('#novidades');
     if (!d) return;
-    const hojeDia = this.hoje(), titulo = soNovas ? 'Acabou de chegar' : hoje.length ? 'Novidades de hoje' : 'Desde a sua última visita';
-    const comDia = lista => lista.map(i => ({ ...i, dia: i.dia || hojeDia }));
-    d.innerHTML = `<div class="pausa-cartao novidades-cartao" role="document">
+    const hojeDia = this.hoje(), tres = this.principais(hoje), resto = hoje.length - tres.length;
+    const linha = texto => `<a href="#/novidades" data-novidade="ver">${texto}</a>`;
+    d.innerHTML = `<div class="pausa-cartao novidades-cartao curta" role="document">
       <button class="botao-icone pausa-fechar" data-novidade="fechar" aria-label="Fechar">${icone('fechar')}</button>
-      <p class="pausa-tipo">${icone('faisca')}Novidades</p>
-      <h2 id="novidades-titulo">${titulo}</h2>
-      ${hoje.length ? `<ul class="novidades-lista">${comDia(hoje).map(i => this.itemHtml(i)).join('')}</ul>` : ''}
-      ${perdidos.length ? `${hoje.length ? '<h3 class="novidades-sub">Desde a sua última visita</h3>' : ''}<ul class="novidades-lista">${perdidos.slice(0, mostrar).map(i => this.itemHtml(i, true)).join('')}</ul>
-        ${perdidos.length > mostrar ? `<button class="link" data-novidade="mais">Ver mais (${perdidos.length - mostrar})</button>` : ''}` : ''}
+      <h2 id="novidades-titulo">${icone('faisca')}${soNovas ? 'Acabou de chegar' : 'Novidades de hoje'}</h2>
+      <ul class="novidades-lista">${tres.map(i => this.itemHtml({ ...i, dia: hojeDia })).join('')}</ul>
+      <div class="novidades-links">${resto > 0 ? linha(`e mais ${plural(resto, 'novidade', 'novidades')}`) : ''}${perdidos.length ? linha(`+${plural(perdidos.length, 'novidade', 'novidades')} dos últimos dias`) : ''}${linha('Ver tudo')}</div>
       <div class="acoes"><button class="botao" data-novidade="hoje">Não mostrar mais hoje</button><button class="botao principal" data-novidade="fechar">Fechar</button></div>
-      <p class="miudo"><a href="#/funcoes" data-novidade="funcoes">Ver tudo o que o Constante faz</a></p>
     </div>`;
-    // Mostrar já conta como visto: os dias perdidos não voltam, e o pontinho do menu apaga.
+    // Mostrar já conta como visto: o pontinho da bolinha apaga. Isso NÃO impede a janela de voltar na próxima abertura.
     this.gravar({ ultimoDia: hojeDia });
     this.marcarVistas();
-    document.querySelectorAll('.ponto-novo').forEach(p => p.remove());   // o pontinho apaga na hora
+    document.querySelectorAll('.ponto-novo').forEach(p => { p.hidden = true; });
     d.onclick = e => {
       const b = e.target.closest('[data-novidade]');
-      if (e.target === d || b?.dataset.novidade === 'fechar') return d.close();   // clicar fora também fecha
-      if (b?.dataset.novidade === 'mais') return this.abrir({ hoje, perdidos, soNovas }, mostrar + 5);
-      if (b?.dataset.novidade === 'hoje') { this.gravar({ escondido: { dia: hojeDia, versao: VERSAO.site } }); return d.close(); }
-      if (b?.dataset.novidade === 'funcoes') d.close();
+      if (b?.dataset.novidade === 'hoje') this.gravar({ escondido: { dia: hojeDia, versao: VERSAO.site } });
+      if (e.target === d || b) d.close();   // clicar fora também fecha
     };
     d.oncancel = null;   // Esc = Fechar
-    d.onclose = () => { if (rota().aba !== 'assistir') desenhar(); };   // apaga o pontinho do menu
+    d.onclose = () => { if (rota().aba !== 'assistir') desenhar(); };
     if (!d.open) d.showModal();
     $('.acoes [data-novidade="fechar"]', d)?.focus();
   },

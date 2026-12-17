@@ -21,14 +21,14 @@ Depois entre em `http://localhost:8000`. Para desligar, aperte `Ctrl + C` no ter
 
 **Jeito definitivo:** hospede de graça no GitHub Pages (abaixo). Funciona no computador e no celular.
 
-> **Escolha um endereço e fique nele.** O progresso fica guardado no navegador, separado por endereço. Quem estuda no arquivo aberto com dois cliques não vê o mesmo progresso no GitHub Pages. Para mudar, use *Ajustes > Backup > Exportar tudo* no antigo e *Importar arquivo* no novo.
+> **Escolha um endereço e fique nele.** O progresso fica guardado no navegador, separado por endereço. Quem estuda no arquivo aberto com dois cliques não vê o mesmo progresso no GitHub Pages. Para mudar, use *Ajustes > Cópia de segurança e dados > Exportar tudo* no antigo e *Importar arquivo* no novo.
 
 ## Veio da versão anterior?
 
 Abra **pelo mesmo endereço de sempre**. Na primeira vez, o site guarda uma cópia dos seus dados, converte, confere os totais e avisa.
 
 - **A porcentagem do curso de IA cai, mas nada se perdeu.** O curso ganhou 4 módulos, então os vídeos, que valiam 100%, passaram a valer 45%. Veja o progresso de cada módulo: ele mostra o que você já fez.
-- A cópia do original fica em *Ajustes > Backup* e não é apagada. Se a conferência falhar, nada é gravado e o site oferece baixar seus dados.
+- A cópia do original fica em *Ajustes > Cópia de segurança e dados* e não é apagada. Se a conferência falhar, nada é gravado e o site oferece baixar seus dados.
 - Feche as outras abas do site antes: uma aba aberta na versão antiga continua salvando no lugar antigo.
 - Backups exportados nas versões anteriores podem ser importados aqui.
 
@@ -46,11 +46,11 @@ O nome da aula, a miniatura, o botão *Assistir* e o *Começar* abrem a página 
 - **Anotações com tempo:** a gaveta ao lado do vídeo (embaixo, no celular) é a mesma área de anotações da janela do vídeo. A tecla `N` (ou *Neste minuto*) cria uma linha com o minuto atual, como `12:40 — `. Toda linha que começa com um minuto vira um atalho: clicar leva o vídeo até lá. Se o foco estiver dentro do vídeo (depois de clicar nele), o `N` vai para o YouTube: clique fora do vídeo ou use o botão.
 - **Quando não toca:** vídeo que não pode tocar fora do YouTube (erros 101 e 150), removido (100) ou sem identificação (153) mostra uma mensagem e o botão *Abrir no YouTube*. Sem internet, aparece *Sem internet agora* e o resto do site continua funcionando.
 - **O que o site não faz:** não baixa nem copia vídeos, não esconde anúncios e não mexe em bloqueador de anúncios. O modo sem internet guarda só os arquivos do site e as letras, nunca nada do YouTube. No fim do vídeo, a tela *Fim da aula* cobre as sugestões de outros vídeos que o player mostra.
-- Tudo isso pode ser desligado em *Ajustes > Vídeos dentro do site*. Desligado, *Assistir* abre o YouTube em outra aba, como antes.
+- Tudo isso pode ser desligado em *Ajustes > Avançado > Vídeos dentro do site*. Desligado, *Assistir* abre o YouTube em outra aba, como antes.
 
 ## Histórico de vídeos
 
-A página *Histórico* fica no menu principal (no celular, na barra de baixo). Ela mostra o que você assistiu, agrupado por dia (*Hoje*, *Ontem*, data), como no YouTube: miniatura grande com a duração no canto e uma barra fina do quanto você já viu, título, curso e módulo, "Assisti há 2 h" e o tempo assistido. Clicar no título ou na miniatura abre o vídeo.
+A página *Histórico* fica no menu principal (no celular, na barra de baixo ou em *Mais*). Ela mostra o que você assistiu, agrupado por dia (*Hoje*, *Ontem*, data), como no YouTube: miniatura grande com a duração no canto e uma barra fina do quanto você já viu, título, curso e módulo, "Assisti há 2 h" e o tempo assistido. Clicar no título ou na miniatura abre o vídeo.
 
 - **Continuar assistindo**, no topo: os vídeos começados e não concluídos, com o botão *Retomar*.
 - **Ao lado** (no topo, quando a tela é estreita): busca pelo título, filtro por curso e *Limpar histórico*.
@@ -61,7 +61,7 @@ A página *Histórico* fica no menu principal (no celular, na barra de baixo). E
 
 ## Prática obrigatória e desafios práticos
 
-A cada **5 vídeos** concluídos num curso, o próximo vídeo **novo** desse curso espera você fazer 1 exercício. A cada **12**, espera 1 desafio prático (um mini-projeto). Os números mudam por curso em *Ajustes > Prática obrigatória* (0 desliga). Aparecem 3 opções liberadas pelo que você já estudou; o site não corrige: você confere o *Deu certo quando…* e marca *Fiz*.
+A cada **5 vídeos** concluídos num curso, o próximo vídeo **novo** desse curso espera você fazer 1 exercício. A cada **12**, espera 1 desafio prático (um mini-projeto). Os números mudam por curso em *Ajustes > Este curso > Prática obrigatória* (0 desliga). Aparecem 3 opções liberadas pelo que você já estudou; o site não corrige: você confere o *Deu certo quando…* e marca *Fiz*.
 
 - **Nunca trava:** revisões, aulas já vistas, anotações, histórico e Pomodoro. Sem exercício ou desafio liberado, também não trava.
 - **Válvulas:** *Hoje foi difícil* suspende a trava no dia, e cada bloco aceita 1 *Adiar até amanhã*. Nenhuma das duas quebra a ofensiva.
@@ -138,14 +138,14 @@ Se mudar o horário, apague o evento antigo antes de importar o novo.
 | `Ctrl + K` | Ir para qualquer curso, página ou aula |
 | `P` / `S` | Iniciar ou pausar o Pomodoro / pular a fase |
 | `M` | Marcar a próxima aula (o aviso tem *Desfazer*) |
-| `1` a `6` | Trocar de página |
+| `1` a `9` | Trocar de página (na ordem do menu) |
 | `N` | Outro exercício. Na página do vídeo: anotar o minuto atual |
 | `T` / `H` | Trocar o tema / tela inicial |
 | `?` | Ver esta lista no site |
 
 ## Efeitos visuais
 
-Fundo animado, fagulhas e inclinação dos cartões aparecem só em tela grande com mouse. Se o Windows estiver com as animações desligadas, o site começa parado e pergunta se você quer ligar. Para mudar depois: *Ajustes > Aparência > Efeitos visuais*. Se o computador ficar lento, desligue ali.
+Fundo animado, fagulhas e inclinação dos cartões aparecem só em tela grande com mouse. Se o Windows estiver com as animações desligadas, o site começa parado e pergunta se você quer ligar. Para mudar depois: *Ajustes > Aparência e efeitos > Efeitos visuais*. Se o computador ficar lento, desligue ali.
 
 ## Modo dono
 
@@ -160,9 +160,26 @@ Por isso, o que é configuração do conteúdo fica escondido de quem não é o 
 
 ## Nuvem, conta, perfil e rank (opcional)
 
-Sem configurar nada, o site é igual a antes: tudo no navegador, funcionando sem internet. Para ligar contas grátis (backup na nuvem, perfil, Comunidade e rank da semana), siga `nuvem/PASSO-A-PASSO.md`: criar o projeto no Supabase (plano grátis), rodar `nuvem/esquema.sql` e colocar a URL e a chave **pública** em `js/nuvem-config.js`. **Nunca** coloque a chave `service_role` / `secret` no site. Depois, teste com um amigo usando `nuvem/TESTE-COM-DUAS-CONTAS.md`.
+Sem configurar nada, o site é igual a antes: tudo no navegador, funcionando sem internet. Para ligar contas grátis (backup na nuvem, perfil, Comunidade e rank da semana), siga `nuvem/PASSO-A-PASSO.md`: criar o projeto no Supabase (plano grátis), rodar `nuvem/esquema.sql` e depois `nuvem/migracao-perfil.sql`, e colocar a URL e a chave **pública** em `js/nuvem-config.js`. **Nunca** coloque a chave `service_role` / `secret` no site. Depois, teste com um amigo usando `nuvem/TESTE-COM-DUAS-CONTAS.md`.
+
+**O envio é automático.** Quando algo muda, o site espera alguns segundos, junta as mudanças e grava de uma vez: no máximo 1 gravação a cada 10 segundos (20 ou 30, se o progresso for muito grande). Parado, não envia nada. Ele também envia ao esconder a aba, ao voltar a internet e ao abrir o site. O menu da bolinha e *Ajustes > Conta* mostram o estado (*Salvo na nuvem às 17:40*) ou o motivo real da falha, com *Detalhes* e *Tentar agora*.
+
+**Dois aparelhos:** se um lado está à frente em tudo, ele vence sozinho, e o que foi trocado fica guardado numa cópia. Se cada lado tem algo a mais, o site pergunta *Qual manter?*. Aparelho novo baixa da nuvem sem perguntar. A nuvem guarda as 3 últimas versões: *Ajustes > Conta > Voltar para a versão anterior da nuvem*.
+
+**Sem a migração rodada**, o site percebe e usa o jeito antigo: nada quebra.
 
 **Edições do dono valem para todos:** com a nuvem ligada e você logado como dono (tabela `donos`), o que você muda pelo lápis (duração, link, importância e peso) e em *Editar pesos* vai para a tabela `configuracao_curso` e vale para todo mundo. **Os arquivos dos cursos continuam sendo a base**: a nuvem só ajusta por cima, com validação (valor inválido é ignorado; os pesos de cada curso continuam somando 100%) e cache no navegador para funcionar sem internet. Se a nuvem falhar, o site usa o cache; sem cache, os arquivos. O XP de cada vídeo continua usando a importância do arquivo, para uma edição nunca mudar o XP de ninguém. Para deixar uma mudança fixa de vez, passe-a para o arquivo do curso (o *Exportar alterações dos cursos* ajuda).
+
+## Menus e perfil
+
+- **Computador:** o menu lateral tem só *Início*, *Histórico*, *Estatísticas*, *Conquistas* e *Projetos*, mais as páginas do curso aberto.
+- **Celular:** a barra de baixo tem 5 itens: *Hoje*, *Aulas*, *Exercícios*, *Mapa* e *Mais*, que abre o resto.
+- **Bolinha do canto:** abre o menu do perfil, com *Meu perfil*, *Editar perfil*, *Diário*, *Novidades*, *O que ele faz*, *Ajustes*, *Conta e nuvem*, *Cópia de segurança* e *Sair*. O pontinho avisa que há novidade.
+- **Ajustes:** em seções, uma aberta por vez. `#/ajustes/pomodoro` (ou `aparencia`, `avisos`, `copia`, `conta`, `avancado`) abre direto na seção.
+
+**Foto:** JPEG, PNG ou WebP. O site corta em quadrado, reduz para 128x128 e guarda só no navegador (`constante:perfil`), fora do arquivo de backup. Nunca aceita SVG. Ela só vai para a nuvem se você tiver conta **e** ligar *Perfil público*.
+
+**Perfil público:** `#/u/APELIDO` mostra a ficha de quem ligou *Perfil público*, sem exigir login. Mostra apelido, foto, nível, curso, sequência, XP e, se a pessoa quiser, conquistas e projetos. Nunca e-mail, anotações, diário, histórico nem horas. Perfil privado, escondido ou que não existe dá a mesma mensagem.
 
 ## Boas-vindas
 
@@ -205,24 +222,24 @@ Depois ligue as notificações em *Ajustes > Pomodoro*.
 - Para mudar qualquer peso: *Ajustes > Avançado > Editar pesos*. O botão *Ajustar as somas* faz tudo voltar a somar 100%.
 - **Progresso no Roadmap** é outra barra: mede só os tópicos que você marca.
 
-**Nível e XP** somam todos os cursos: 2 XP por minuto de foco, 5, 10 ou 20 por vídeo conforme a importância, 10 por tópico, 20 por dia fechado e 50 por voltar depois de uma parada (no máximo 1 vez a cada 7 dias). Cada revisão dá 3 XP, contando no máximo 5 por dia (revisões feitas antes de 16/12/2026 continuam sem XP). Dá para desligar em *Ajustes > Memória e diário*. Resumos não dão XP, e o tempo de vídeo também não vira minutos de foco. O que você marcou antes desta versão mantém o valor antigo.
+**Nível e XP** somam todos os cursos: 2 XP por minuto de foco, 5, 10 ou 20 por vídeo conforme a importância, 10 por tópico, 20 por dia fechado e 50 por voltar depois de uma parada (no máximo 1 vez a cada 7 dias). Cada revisão dá 3 XP, contando no máximo 5 por dia (revisões feitas antes de 16/12/2026 continuam sem XP). Dá para desligar em *Ajustes > Avançado > Memória e diário*. Resumos não dão XP, e o tempo de vídeo também não vira minutos de foco. O que você marcou antes desta versão mantém o valor antigo.
 
 ## Subir a versão do site
 
 Depois de mudar qualquer arquivo do site, rode `python ferramentas/subir-versao.py` dentro desta pasta (não precisa instalar nada).
 Ela sobe o `?v=` do `index.html`, troca o cache do `sw.js` e grava a data e hora em `js/versao.js`, tudo de uma vez.
-A versão aparece em *Ajustes > Sobre este site*, com o botão *Verificar atualização*.
+A versão aparece em *Ajustes > Avançado > Sobre este site*, com o botão *Verificar atualização*.
 
 **Novidades (por dia):** as novidades ficam em `js/novidades.js`, agrupadas por **dia** (fuso de Brasília). Para contar o que mudou numa atualização:
 
 1. No bloco do dia de hoje (`dia: 'AAAA-MM-DD'`), escreva uma linha por novidade, **sem** `versao`:
-   `{ titulo: 'Histórico novo', texto: 'Uma frase: o que é e o que você ganha.', ir: '#/historico' },`
-   - `titulo` curto; `texto` com UMA frase simples, para quem não conhece o site; `ir` é a tela do botão *Experimentar* (`{curso}` vira o último curso aberto; em vez de `ir`, dá para usar `acao: 'paleta'` ou `acao: 'tema'`). `soComNuvem: true` mostra só com a nuvem configurada.
+   `{ titulo: 'Histórico novo', texto: 'Uma frase simples e curta.', ir: '#/historico' },`
+   - `titulo` com até uns 30 letras; `texto` com UMA frase de até uns 60 letras; `destaque: 1`, `2` ou `3` marca as 3 que a janela mostra (as outras ficam na página); `ir` é a tela do botão *Experimentar* (`{curso}` vira o último curso aberto; em vez de `ir`, dá para usar `acao: 'paleta'`, `'tema'`, `'perfil'` ou `'editarPerfil'`). `soComNuvem: true` mostra só com a nuvem configurada.
 2. Rode `python ferramentas/subir-versao.py`. Ela cria o dia de hoje se faltar, carimba `versao` nas novidades novas (várias atualizações no mesmo dia ficam juntas no mesmo dia) e avisa quando não há texto para hoje.
 
-A janela aparece em **toda abertura do site no dia da novidade**, com todas as novidades de hoje e, para quem ficou dias sem abrir, *Desde a sua última visita* (5 por vez, com *Ver mais*). *Fechar* (ou Esc, X, clicar fora) fecha agora e volta na próxima abertura; *Não mostrar mais hoje* some até o fim do dia, mas uma atualização nova no mesmo dia aparece de novo (só ela). Espera o player, o foco e a pausa terminarem; quem abre pela primeira vez vê só as boas-vindas. O menu *Novidades* (com um pontinho quando há algo não visto) mostra todos os dias. Desligar: *Ajustes > Novidades e dicas*.
+A janela aparece **toda vez que a página é carregada no dia da novidade**, com no máximo 3 novidades, *e mais N novidades* e uma linha com o que saiu nos últimos dias. *Fechar* (ou Esc, X, clicar fora) fecha só agora; *Não mostrar mais hoje* vale até a meia-noite de Brasília, mas uma atualização nova no mesmo dia aparece de novo (só ela). Trocar de tela não a traz de volta. Ela só espera outra janela, uma comemoração ou um vídeo tocando; o Pomodoro não a impede. Quem abre pela primeira vez vê só as boas-vindas. A página *Novidades* (bolinha do perfil, *Ver tudo* ou `Ctrl + K`) mostra todos os dias. Desligar: *Ajustes > Notificações e novidades*.
 
-**O que o Constante faz:** uma página (menu *O que ele faz*, link nas Novidades e nas boas-vindas) com todas as funções do site em cartões, cada um com *Experimentar*. A lista fica em `js/funcoes.js` (`FUNCOES`, uma linha por função: `icone`, `titulo`, `texto`, `ir` ou `acao`). A mesma lista alimenta a **Dica do dia** da tela *Hoje*: uma função por dia, sem repetir em dias seguidos; fecha no X (volta amanhã) e desliga em *Ajustes > Novidades e dicas*.
+**O que o Constante faz:** uma página (*O que ele faz*, no menu da bolinha, link nas Novidades e nas boas-vindas) com todas as funções do site em cartões, cada um com *Experimentar*. A lista fica em `js/funcoes.js` (`FUNCOES`, uma linha por função: `icone`, `titulo`, `texto`, `ir` ou `acao`). A mesma lista alimenta a **Dica do dia** da tela *Hoje*: uma função por dia, sem repetir em dias seguidos; fecha no X (volta amanhã) e desliga em *Ajustes > Notificações e novidades*.
 
 ## Os arquivos
 
@@ -258,11 +275,12 @@ A janela aparece em **toda abertura do site no dia da novidade**, com todas as n
 | `js/pomodoro.js` | O relógio |
 | `js/pratica.js`, `js/projetos.js` | Prática obrigatória, desafios práticos e a página Projetos |
 | `js/novidades.js`, `js/funcoes.js` | As novidades por dia (janela e página *Novidades*) e a lista de funções (*O que o Constante faz* e a Dica do dia) |
+| `js/perfil.js`, `css/perfil.css` | A bolinha, o menu do perfil, a folha *Mais*, a foto, *Meu perfil*, *Editar perfil* e a página pública |
 | `js/nuvem-config.js` | A URL e a chave **pública** do Supabase (vazias = sem nuvem). Nunca a `service_role` |
 | `js/nuvem.js` | A única porta para a nuvem (API REST com `fetch`, login PKCE) |
 | `js/nuvem-simulada.js` | Nuvem de mentira, só para testes (liga com `constante:nuvem-simulada` = 1) |
 | `js/conta.js`, `js/sincronia.js`, `js/comunidade.js`, `js/config-cursos.js` | Conta e privacidade, backup na nuvem, Comunidade e rank, edições do dono para todos |
-| `nuvem/esquema.sql`, `nuvem/PASSO-A-PASSO.md`, `nuvem/TESTE-COM-DUAS-CONTAS.md` | O banco (tabelas e regras), como ligar e como testar com um amigo |
+| `nuvem/esquema.sql`, `nuvem/migracao-perfil.sql`, `nuvem/PASSO-A-PASSO.md`, `nuvem/TESTE-COM-DUAS-CONTAS.md` | O banco (tabelas e regras), como ligar e como testar com um amigo |
 | `js/dono.js`, `js/boas-vindas.js` | Modo dono (com *Exportar alterações dos cursos*) e as boas-vindas de 3 passos |
 | `js/travado.js`, `js/ambiente.js` | *Estou travado* e *Preparar ambiente* (com os itens comuns: Python, VS Code, Git...) |
 | `js/historico.js`, `js/desenhos.js`, `js/frases-pausa.js`, `js/sobre.js`, `js/versao.js` | Histórico, desenhos das conquistas, frases da pausa e *Sobre este site* |
@@ -351,7 +369,7 @@ Copie um bloco de `cursos/ia/exercicios.js` (ou de `cursos/git-exercicios.js`, p
 
 ## Se algo der errado
 
-- **O progresso sumiu:** confira se está no mesmo navegador e endereço. Depois veja *Ajustes > Backup*: o site guarda cópias automáticas dos últimos dias em que foi usado.
-- **Lembrete de backup:** quando a última cópia exportada passa de 7 dias, aparece uma linha discreta na tela inicial e em *Hoje*. A data da última cópia fica em *Ajustes > Backup*, onde também dá para mudar os dias ou usar 0 para desligar.
+- **O progresso sumiu:** confira se está no mesmo navegador e endereço. Depois veja *Ajustes > Cópia de segurança e dados*: o site guarda cópias automáticas dos últimos dias em que foi usado.
+- **Lembrete de backup:** quando a última cópia exportada passa de 7 dias, aparece uma linha discreta na tela inicial e em *Hoje*. A data da última cópia fica em *Ajustes > Cópia de segurança e dados*, onde também dá para mudar os dias ou usar 0 para desligar.
 - **Limpou os dados do navegador:** as cópias automáticas vão junto. Só o arquivo exportado salva.
 - **O alarme não tocou:** com o navegador fechado, nenhum site consegue tocar. Ao voltar, o Pomodoro terminado é contado.

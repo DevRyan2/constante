@@ -69,7 +69,7 @@ code { font: 500 .88em var(--mono); background: var(--cartao2); padding: .12em .
 .botao.principal:hover:not(:disabled) { background: color-mix(in oklab, var(--acento) 88%, white); }
 .botao.grande { min-height: 52px; padding: 10px 22px; border-radius: 16px; font-size: 1.04rem; }
 .botao.pequeno { min-height: 34px; padding: 4px 12px; font-size: .88rem; border-radius: 10px; }
-.botao-icone { display: inline-grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; color: var(--suave); transition: background .16s, color .16s; }
+.botao-icone { flex: none; display: inline-grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; color: var(--suave); transition: background .16s, color .16s; }
 .botao-icone:hover { background: var(--cartao2); color: var(--texto); }
 .link { color: var(--acento-texto); font-weight: 600; padding: 6px 0; }
 .link:hover { text-decoration: underline; }

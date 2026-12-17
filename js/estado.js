@@ -81,6 +81,7 @@ function estadoInicial() {
     ambiente: {},       // "Preparar ambiente" (js/ambiente.js): id do item -> dia em que marcou "já instalei"
     versaoVista: 0,     // a última versão do site cujas novidades você viu (js/novidades.js)
     boasVindas: null,   // boas-vindas de 3 passos (js/boas-vindas.js): 'pendente' na primeira visita, depois 'feito'
+    escolhaEm: 0,       // quando você escolheu "Qual manter?" ou voltou a uma versão da nuvem: vale mais que a pontuação (js/sincronia.js)
     ultimoBackup: null,
     adiarBackup: null,
   };

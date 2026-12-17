@@ -13,6 +13,9 @@
 
    'constante:nuvem-simulada-fora' = '1' imita a nuvem fora do ar.
    'constante:nuvem-simulada-quem' = e-mail de quem "entra com Google".
+   'constante:nuvem-simulada-sem-migracao' = '1' imita o banco sem nuvem/migracao-perfil.sql.
+   'constante:nuvem-simulada-falhas' = '503,429' responde esses erros nas próximas gravações de dados.
+   NuvemSimulada.gravacoes() conta as gravações de dados aceitas e recusadas.
    ===================================================================== */
 
 const NuvemSimulada = {
@@ -23,7 +26,8 @@ const NuvemSimulada = {
   banco() {
     let b = null;
     try { b = JSON.parse(localStorage.getItem(this.CHAVE) || 'null'); } catch { /* recomeça */ }
-    return b || { usuarios: {}, codigos: {}, tokens: {}, renovar: {}, perfis: [], dados: [], resumos: [], donos: [], denuncias: [], config: [], ultimoLink: '', proximaDenuncia: 1 };
+    if (b) { b.versoes ??= []; b.extras ??= []; }
+    return b || { usuarios: {}, codigos: {}, tokens: {}, renovar: {}, perfis: [], dados: [], versoes: [], extras: [], resumos: [], donos: [], denuncias: [], config: [], ultimoLink: '', proximaDenuncia: 1 };
   },
   guardar(b) { localStorage.setItem(this.CHAVE, JSON.stringify(b)); },
   limpar() { localStorage.removeItem(this.CHAVE); },
@@ -51,6 +55,26 @@ const NuvemSimulada = {
     return id;
   },
   tornarDono(email) { const b = this.banco(), id = this.usuario(b, email); if (!b.donos.some(d => d.id === id)) b.donos.push({ id }); this.guardar(b); return id; },
+  gravacoes() { const { aceitas = 0, recusadas = 0 } = JSON.parse(localStorage.getItem('constante:nuvem-simulada-conta') || '{}'); return { aceitas, recusadas }; },
+  contar(qual) { const c = this.gravacoes(); c[qual]++; localStorage.setItem('constante:nuvem-simulada-conta', JSON.stringify(c)); },
+  // Faz todos os logins desta nuvem vencerem (só o token curto; a renovação continua valendo).
+  vencerLogins() { const b = this.banco(); for (const k of Object.keys(b.tokens)) b.tokens[k].expira = 0; this.guardar(b); },
+  migrada: () => localStorage.getItem('constante:nuvem-simulada-sem-migracao') !== '1',
+  FOTO_OK: /^data:image\/(jpeg;base64,\/9j\/|webp;base64,UklGR)[A-Za-z0-9+/]+={0,2}$/,
+  // As mesmas contas de guardar_versao (nuvem/migracao-perfil.sql): sem repetir e só as 3 últimas de cada pessoa.
+  guardarVersao(b, linha) {
+    if (b.versoes.some(v => v.dono === linha.id && v.revisao === linha.revisao)) return;
+    b.versoes.push({ id: (b.versoes.at(-1)?.id || 0) + 1, dono: linha.id, conteudo: linha.conteudo, versao: linha.versao, revisao: linha.revisao, atualizado_em: linha.atualizado_em, guardado_em: new Date().toISOString() });
+    const ficam = b.versoes.filter(v => v.dono === linha.id).slice(-3);
+    b.versoes = b.versoes.filter(v => v.dono !== linha.id || ficam.includes(v));
+  },
+  verPerfil(b, apelido) {
+    const p = b.perfis.find(x => x.apelido.toLowerCase() === String(apelido).toLowerCase() && x.publico && !x.oculto);
+    if (!p) return null;
+    const r = b.resumos.find(x => x.id === p.id), e = b.extras.find(x => x.id === p.id);
+    return { apelido: p.apelido, avatar: e?.foto_oculta ? null : p.avatar, foto: e?.foto_oculta ? null : e?.foto || null, nivel: r?.nivel || 1, titulo: r?.titulo || null, curso_atual: r?.curso_atual || null, sequencia_atual: r?.sequencia_atual || 0, sequencia_maxima: r?.sequencia_maxima || 0, xp_total: r?.xp_total || 0,
+      conquistas: e && !e.mostrar_conquistas ? null : r?.conquistas || [], projetos: e?.mostrar_projetos ? e.projetos : null };
+  },
   ultimoLink() { return this.banco().ultimoLink; },
   segunda() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return chaveDia(d); },
 
@@ -105,10 +129,39 @@ const NuvemSimulada = {
     // ---- funções (rpc) ----
     if (caminho.startsWith('/rest/v1/rpc/')) {
       const nome = caminho.slice('/rest/v1/rpc/'.length);
-      if (!eu) return resposta(401, { message: 'entre na sua conta primeiro' });
+      const daMigracao = ['ver_perfil', 'guardar_versao_atual', 'salvar_perfil_extra', 'rank_semanal_foto', 'denunciar_apelido', 'marcar_foto_oculta'].includes(nome);
+      if (daMigracao && !this.migrada()) return resposta(404, { code: 'PGRST202', message: 'Could not find the function in the schema cache' });
+      if (sessao && !eu) return resposta(401, { code: 'PGRST301', message: 'JWT expired' });
+      if (nome === 'ver_perfil') return resposta(200, this.verPerfil(b, corpo.p_apelido));
+      if (!eu) return resposta(401, { code: '42501', message: 'permission denied for function' });
+      if (nome === 'guardar_versao_atual') { const l = b.dados.find(x => x.id === eu); if (l) this.guardarVersao(b, l); return resposta(204); }
+      if (nome === 'salvar_perfil_extra') {
+        const eu_ = b.perfis.find(x => x.id === eu);
+        if (!eu_) return resposta(400, { code: 'P0001', message: 'crie o seu perfil primeiro' });
+        const foto = eu_.publico ? corpo.p_foto || null : null;
+        if (foto && (foto.length > 24576 || !this.FOTO_OK.test(foto))) return resposta(400, { code: 'P0001', message: 'foto inválida: use JPEG ou WebP de até 24 KB' });
+        const projetos = eu_.publico && corpo.p_mostrar_projetos && Array.isArray(corpo.p_projetos) ? corpo.p_projetos.filter(x => x && String(x.nome || '').trim() && /^\d{4}-\d{2}-\d{2}$/.test(x.data || '')).slice(0, 50).map(x => ({ nome: String(x.nome).replace(/[<>\x00-\x1f]/g, '').trim().slice(0, 60), data: x.data })) : [];
+        const antes = b.extras.find(x => x.id === eu);
+        b.extras = b.extras.filter(x => x.id !== eu);
+        b.extras.push({ id: eu, foto, foto_oculta: antes?.foto_oculta || false, mostrar_projetos: Boolean(corpo.p_mostrar_projetos), mostrar_conquistas: corpo.p_mostrar_conquistas !== false, projetos });
+        return resposta(204);
+      }
+      if (nome === 'rank_semanal_foto') return resposta(200, this.rankSemanal(b, eu, corpo.p_tipo).map(x => { const e = b.extras.find(y => y.id === x.id); return { ...x, avatar: e?.foto_oculta ? null : x.avatar, foto: e?.foto_oculta ? null : e?.foto || null }; }));
+      if (nome === 'marcar_foto_oculta') {
+        if (!ehDono(eu)) return resposta(400, { code: 'P0001', message: 'só o dono do site pode fazer isso' });
+        let e = b.extras.find(x => x.id === corpo.p_alvo);
+        if (!e) b.extras.push(e = { id: corpo.p_alvo, foto: null, mostrar_projetos: false, mostrar_conquistas: true, projetos: [] });
+        e.foto_oculta = Boolean(corpo.p_oculta);
+        return resposta(204);
+      }
       if (nome === 'enviar_resumo') return this.enviarResumo(b, eu, corpo, resposta);
       if (nome === 'rank_semanal') return resposta(200, this.rankSemanal(b, eu, corpo.p_tipo));
-      if (nome === 'denunciar') {
+      if (nome === 'denunciar_apelido') {
+        const alvo = b.perfis.find(x => x.apelido.toLowerCase() === String(corpo.p_apelido).toLowerCase() && x.publico && !x.oculto);
+        if (!alvo) return resposta(400, { code: 'P0001', message: 'este perfil não está disponível' });
+        corpo.p_alvo = alvo.id;
+      }
+      if (nome === 'denunciar' || nome === 'denunciar_apelido') {
         if (corpo.p_alvo === eu) return resposta(400, { message: 'não dá para denunciar o próprio perfil' });
         const motivo = String(corpo.p_motivo || '').trim();
         if (motivo.length < 1 || motivo.length > 300) return resposta(400, { message: 'escreva o motivo (até 300 letras)' });
@@ -124,7 +177,8 @@ const NuvemSimulada = {
       }
       if (nome === 'apagar_minha_conta') {
         b.denuncias = b.denuncias.filter(d => d.denunciante !== eu && d.alvo !== eu);
-        for (const t of ['resumos', 'dados', 'donos', 'perfis']) b[t] = b[t].filter(x => x.id !== eu);
+        b.versoes = b.versoes.filter(x => x.dono !== eu);
+        for (const t of ['resumos', 'dados', 'donos', 'perfis', 'extras']) b[t] = b[t].filter(x => x.id !== eu);
         delete b.usuarios[eu];
         for (const [k, s] of Object.entries(b.tokens)) if (s.id === eu) delete b.tokens[k];
         return resposta(204);
@@ -144,19 +198,22 @@ const NuvemSimulada = {
     const mostrar = linhas => {
       let l = [...linhas];
       const ordem = p.get('order');
-      if (ordem) { const [campo, dir] = ordem.split('.'); l.sort((a, c) => String(a[campo]).localeCompare(String(c[campo])) * (dir === 'desc' ? -1 : 1)); }
+      if (ordem) { const [campo, dir] = ordem.split('.'); l.sort((a, c) => String(a[campo]).localeCompare(String(c[campo]), 'pt-BR', { numeric: true }) * (dir === 'desc' ? -1 : 1)); }
       if (p.get('limit')) l = l.slice(0, Number(p.get('limit')));
       return colunas.includes('*') ? l.map(x => ({ ...x })) : l.map(x => Object.fromEntries(colunas.map(c => [c, x[c]])));
     };
-    const nomes = { perfis: 'perfis', dados_privados: 'dados', resumos_publicos: 'resumos', donos: 'donos', denuncias: 'denuncias', configuracao_curso: 'config' };
-    if (!nomes[tabela]) return resposta(404, { message: 'tabela não existe' });
+    const nomes = { perfis: 'perfis', dados_privados: 'dados', resumos_publicos: 'resumos', donos: 'donos', denuncias: 'denuncias', configuracao_curso: 'config', ...(this.migrada() ? { dados_privados_versoes: 'versoes', perfis_extra: 'extras' } : {}) };
+    if (sessao && !eu) return resposta(401, { code: 'PGRST301', message: 'JWT expired' });
+    if (!nomes[tabela]) return resposta(404, { code: 'PGRST205', message: 'Could not find the table in the schema cache' });
     const linhas = b[nomes[tabela]];
 
     // Quem pode VER cada linha (as políticas de select do esquema).
     const pode = {
       perfis: x => eu && (x.id === eu || (x.publico && !x.oculto) || ehDono(eu)),
       dados_privados: x => eu && x.id === eu,
-      resumos_publicos: x => eu && (x.id === eu || b.perfis.some(pf => pf.id === x.id && pf.publico && !pf.oculto) || ehDono(eu)),
+      resumos_publicos: x => eu && (x.id === eu || (!this.migrada() && b.perfis.some(pf => pf.id === x.id && pf.publico && !pf.oculto)) || ehDono(eu)),
+      dados_privados_versoes: x => eu && x.dono === eu,
+      perfis_extra: x => eu && (x.id === eu || ehDono(eu)),
       donos: x => eu && x.id === eu,
       denuncias: () => eu && ehDono(eu),
       configuracao_curso: () => true,
@@ -179,26 +236,32 @@ const NuvemSimulada = {
         if (Object.keys(corpo).some(k => !['apelido', 'avatar', 'publico', 'participa_rank'].includes(k))) return proibido();   // coluna sem permissão (ex.: oculto)
         if (corpo.apelido !== undefined && (!/^[A-Za-z0-9_]{3,20}$/.test(corpo.apelido) || b.perfis.some(x => x.id !== eu && x.apelido.toLowerCase() === corpo.apelido.toLowerCase()))) return resposta(409, { code: '23505', message: 'duplicate key' });
         const meus = b.perfis.filter(x => x.id === eu && casa(x));
-        meus.forEach(x => Object.assign(x, corpo));
+        meus.forEach(x => { if (x.publico && corpo.publico === false) b.extras.filter(e => e.id === x.id).forEach(e => Object.assign(e, { foto: null, projetos: [] })); Object.assign(x, corpo); });
         return resposta(200, meus);
       }
       return proibido();
     }
     if (tabela === 'dados_privados') {
       if (!eu) return resposta(401, { message: 'JWT' });
+      const falhas = (localStorage.getItem('constante:nuvem-simulada-falhas') || '').split(',').filter(Boolean);
+      if (falhas.length && metodo !== 'GET') { localStorage.setItem('constante:nuvem-simulada-falhas', falhas.slice(1).join(',')); this.contar('recusadas'); return resposta(Number(falhas[0]), { message: 'falha de teste' }); }
       if (metodo === 'POST') {
         if (corpo.id !== eu) return resposta(403, { code: '42501', message: 'new row violates row-level security policy' });
         if (String(corpo.conteudo).length > 1500000) return resposta(400, { code: '23514', message: 'grande demais' });
         if (b.dados.some(x => x.id === eu)) return resposta(409, { code: '23505', message: 'duplicate key' });
         const novo = { id: eu, conteudo: corpo.conteudo, versao: corpo.versao, revisao: 1, atualizado_em: new Date().toISOString() };
         b.dados.push(novo);
-        return resposta(201, [novo]);
+        this.contar('aceitas');
+        return resposta(201, mostrar([novo]));
       }
       if (metodo === 'PATCH') {
         if (String(corpo.conteudo).length > 1500000) return resposta(400, { code: '23514', message: 'grande demais' });
         const alvo = b.dados.filter(x => x.id === eu && casa(x));
+        if (alvo.some(x => Date.now() - Date.parse(x.atualizado_em) < 5000)) { this.contar('recusadas'); return resposta(400, { code: 'P0001', message: 'espere alguns segundos entre as gravações' }); }
+        if (this.migrada()) alvo.forEach(x => { if (!b.versoes.some(v => v.dono === eu && Date.now() - Date.parse(v.guardado_em) < 6 * 3600e3)) this.guardarVersao(b, x); });
+        if (alvo.length) this.contar('aceitas');
         alvo.forEach(x => Object.assign(x, { conteudo: corpo.conteudo, versao: corpo.versao, revisao: x.revisao + 1, atualizado_em: new Date().toISOString() }));
-        return resposta(200, alvo);
+        return resposta(200, mostrar(alvo));
       }
       if (metodo === 'DELETE') { b.dados = b.dados.filter(x => !(x.id === eu && casa(x))); return resposta(204); }
     }

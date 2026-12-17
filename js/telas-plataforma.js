@@ -9,11 +9,22 @@ const listaDeCursos = () => Object.values(Catalogo.cursos).filter(temConteudo);
 const cursosEmBreve = () => Object.values(Catalogo.cursos).filter(c => !temConteudo(c));
 
 // Páginas da plataforma e páginas de cada curso: [endereço, nome, ícone]
-// Páginas do menu. A Comunidade só aparece com a nuvem configurada e login feito (js/comunidade.js).
-const paginas = () => typeof Comunidade === 'object' && Comunidade.visivel() ? [...PAGINAS.filter(([id]) => id !== 'ajustes'), ['comunidade', 'Comunidade', 'pessoas'], ...(Nuvem.dono ? [['dono', 'Dono', 'cadeado']] : []), ...PAGINAS.filter(([id]) => id === 'ajustes')] : PAGINAS;
-const PAGINAS = [['inicio', 'Início', 'hoje'], ['diario', 'Diário', 'nota'], ['historico', 'Histórico', 'relogio'], ['estatisticas', 'Estatísticas', 'grafico'], ['conquistas', 'Conquistas', 'trofeu'], ['projetos', 'Projetos', 'bandeira'], ['novidades', 'Novidades', 'faisca'], ['funcoes', 'O que ele faz', 'ideia'], ['ajustes', 'Ajustes', 'ajustes']];
-// Barra de baixo do celular: no máximo 6 itens (Novidades e Ajustes ficam no topo; "O que ele faz", em Novidades).
-const NA_BARRA_DE_BAIXO = ['inicio', 'diario', 'historico', 'estatisticas', 'conquistas', 'projetos'];
+// Menu lateral: só o essencial. O resto fica no menu do perfil (a bolinha, js/perfil.js), na folha "Mais" e no Ctrl+K.
+const PAGINAS = [['inicio', 'Início', 'hoje'], ['historico', 'Histórico', 'relogio'], ['estatisticas', 'Estatísticas', 'grafico'], ['conquistas', 'Conquistas', 'trofeu'], ['projetos', 'Projetos', 'bandeira']];
+// As que saíram do menu. A Comunidade só aparece com a nuvem configurada e login feito (js/comunidade.js).
+const paginasDoPerfil = () => [['perfil', 'Meu perfil', 'pessoa'], ['diario', 'Diário', 'nota'], ...(Comunidade.visivel() ? [['comunidade', 'Comunidade', 'pessoas']] : []), ['novidades', 'Novidades', 'faisca'], ['funcoes', 'O que ele faz', 'ideia'], ['ajustes', 'Ajustes', 'ajustes'], ...(Nuvem.dono || Dono.ligado() ? [['dono', 'Dono', 'ferramenta']] : [])];
+// Barra de baixo do celular: no máximo 5 itens, 4 páginas e o "Mais".
+const BARRA_DO_CURSO = ['hoje', 'aulas', 'exercicios', 'roadmap'], BARRA_GERAL = ['inicio', 'historico', 'estatisticas', 'conquistas'];
+function barraDeBaixo(curso) {
+  const todas = curso ? abasDo(curso) : PAGINAS, quais = curso ? BARRA_DO_CURSO : BARRA_GERAL;
+  return quais.map(id => todas.find(([x]) => x === id)).filter(Boolean);
+}
+// Folha "Mais": as outras páginas. (Novidades e "O que ele faz" ficam só na bolinha do perfil.)
+function abrirMais(el) {
+  const { curso, aba } = rota(), item = (nome, ic, ir, atual = false) => itemFolha(nome, ic, { ir, atual });
+  const doCurso = curso ? `<h2>${esc(curso.nome)}</h2>${item('Estatísticas', 'grafico', `#/${curso.id}/estatisticas`, aba === 'estatisticas')}${item('Conquistas', 'trofeu', `#/${curso.id}/conquistas`, aba === 'conquistas')}${item('Histórico', 'relogio', `#/historico/${curso.id}`)}${Ambiente.itens(curso).length ? item('Preparar ambiente', 'ferramenta', `#/${curso.id}/ambiente`, aba === 'ambiente') : ''}${item('Ajustes do curso', 'ajustes', `#/${curso.id}/ajustes`, aba === 'ajustes')}<h2>Geral</h2>${item('Todos os cursos', 'hoje', '#/')}` : '';
+  Folha.abrir(`<nav aria-label="Mais páginas">${doCurso}${item('Projetos', 'bandeira', '#/projetos', aba === 'projetos')}${item('Diário', 'nota', '#/diario', aba === 'diario')}${Comunidade.visivel() ? item('Comunidade e rank', 'pessoas', '#/comunidade', aba === 'comunidade') : ''}${item('Ajustes', 'ajustes', '#/ajustes', !curso && aba === 'ajustes')}${itemFolha('Ir para…', 'lupa', { acao: 'paleta' })}</nav>`, { nome: 'folha-mais', rotulo: 'Mais páginas', ancora: el });
+}
 // A primeira é a tela principal: o mapa, se o curso tiver roadmap, ou "Hoje".
 const abasDo = curso => [
   ...(curso.roadmap ? [['roadmap', 'Mapa', 'mapa']] : []),
@@ -51,7 +62,7 @@ function cartaoMeta() {
     <p class="miudo">${falta ? `Faltam ${duracao(falta)} de foco, em qualquer curso.` : 'Meta batida. O que vier agora é lucro.'}</p></section>`;
 }
 // Na tela Hoje o Pomodoro grande já está no centro, então o painel não repete.
-const painel = (aba, curso) => `<aside class="painel" aria-label="Resumo do dia">${['hoje', 'inicio'].includes(aba) || !mostrarPasso() ? '' : cartaoPassoCurto(curso || cursoDoPasso())}${cartaoFoguinho()}${aba === 'hoje' ? '' : cartaoPomodoro({ local: 'painel' })}${cartaoMeta()}${aba === 'conquistas' ? '' : cartaoNivel()}</aside>`;
+const painel = (aba, curso) => `<aside class="painel" aria-label="Resumo do dia"><div class="painel-topo">${Perfil.botao('no-painel')}</div>${['hoje', 'inicio'].includes(aba) || !mostrarPasso() ? '' : cartaoPassoCurto(curso || cursoDoPasso())}${cartaoFoguinho()}${aba === 'hoje' ? '' : cartaoPomodoro({ local: 'painel' })}${cartaoMeta()}${aba === 'conquistas' ? '' : cartaoNivel()}</aside>`;
 
 /* ---------- moldura: menu lateral, topo e menu do celular ---------- */
 
@@ -63,10 +74,9 @@ function menuLateral(curso, link, pct) {
   return `<aside class="lateral">
       <a class="marca" href="#/">${chama(true)}<span>Constante</span></a>
       ${cabeca}
-      <nav aria-label="${curso ? 'Seções do curso' : 'Páginas'}">${(curso ? abasDo(curso) : paginas()).map(link).join('')}</nav>
+      <nav aria-label="${curso ? 'Seções do curso' : 'Páginas'}">${(curso ? abasDo(curso) : PAGINAS).map(link).join('')}</nav>
       ${atalhosDeCurso}
       <div class="lateral-base">
-        ${curso ? link(['ajustes', 'Ajustes', 'ajustes']) : ''}
         <button data-acao="atalhos">${icone('teclado')}<span>Atalhos</span></button>
         <button data-acao="tema">${icone(escuro ? 'sol' : 'lua')}<span>Tema ${escuro ? 'claro' : 'escuro'}</span></button>
       </div>
@@ -74,7 +84,7 @@ function menuLateral(curso, link, pct) {
 }
 
 function topo(curso, pct) {
-  const seq = Progresso.sequencia(), escuro = Estado.dados.config.tema === 'escuro';
+  const seq = Progresso.sequencia();
   // Com vários módulos, o módulo atual aparece junto: é nele que se vê mais avanço.
   const modulo = curso?.modulos.length > 1 && Progresso.modulo(curso, Progresso.passoAtual(curso)?.modulo);
   const rotulo = modulo ? `<span>Curso: ${contar(pct, 'porcento', `topo-${curso.id}`, true)}</span><b class="topo-modulo">${esc(modulo.nome)}: ${contar(Progresso.percentualModulo(curso, modulo), 'porcento', `topo-${curso.id}-modulo`, true)}</b>` : curso ? `<span>${esc(curso.nome)}</span><b>${contar(pct, 'porcento', `topo-${curso.id}`, true)}</b>` : '';
@@ -84,25 +94,23 @@ function topo(curso, pct) {
         <div class="topo-progresso"><div class="linha">${rotulo}</div>${barra(pct, 'Progresso do curso', 'viva')}</div>${busca}`
         : `<a class="marca so-celular" href="#/">${chama(true)}<span>Constante</span></a>${busca}<span class="espaco"></span>`}
         <a class="chip-fogo ${seq.fechouHoje ? 'aceso' : ''}" href="${curso ? `#/${curso.id}/hoje` : '#/'}" data-dica="${seq.fechouHoje ? 'Dia fechado' : Progresso.descansoHoje() ? 'Dia de descanso' : 'O dia ainda está aberto'}">${chama(seq.fechouHoje)}<b>${seq.atual}</b></a>
-        ${curso ? `<a class="botao-icone so-celular" href="#/${curso.id}/ajustes" aria-label="Ajustes">${icone('ajustes')}</a>` : `<button class="botao-icone so-celular" data-acao="tema" aria-label="Trocar tema">${icone(escuro ? 'sol' : 'lua')}</button><a class="botao-icone so-celular com-ponto" href="#/novidades" aria-label="Novidades">${icone('faisca')}${Novidades.temNova() ? '<i class="ponto-novo"></i>' : ''}</a>${typeof Comunidade === 'object' && Comunidade.visivel() ? `<a class="botao-icone so-celular" href="#/comunidade" aria-label="Comunidade">${icone('pessoas')}</a>` : ''}<a class="botao-icone so-celular" href="#/ajustes" aria-label="Ajustes">${icone('ajustes')}</a>`}
+        ${Perfil.botao('no-topo')}
       </header>`;
 }
 
 function moldura(curso, aba, conteudo) {
   // Página do vídeo: limpa, sem menus nem painel. O Pomodoro aparece no topo dela.
   if (aba === 'assistir') return `<div class="casca casca-assistir ${Estado.dados.config.player.cinema ? 'cinema' : ''}"><main class="tela tela-assistir">${conteudo}</main></div>`;
-  const p = Pomodoro.p, pct = curso ? Progresso.percentual(curso) : 0, abas = curso ? abasDo(curso) : PAGINAS.filter(([id]) => NA_BARRA_DE_BAIXO.includes(id));   // no celular, Ajustes fica no topo
+  const p = Pomodoro.p, pct = curso ? Progresso.percentual(curso) : 0, abas = barraDeBaixo(curso);
   const ativa = aba === 'pesos' ? 'aulas' : aba;
-  // Novidades: um pontinho colorido quando há novidade ainda não vista.
-  const ponto = id => id === 'novidades' && Novidades.temNova() ? '<i class="ponto-novo" aria-label="tem novidade"></i>' : '';
-  const link = ([id, nome, ic]) => `<a href="${endereco(curso, id)}" ${ativa === id ? 'aria-current="page"' : ''}>${icone(ic)}<span>${nome}</span>${ponto(id)}</a>`;
+  const link = ([id, nome, ic]) => `<a href="${endereco(curso, id)}" ${ativa === id ? 'aria-current="page"' : ''}>${icone(ic)}<span>${nome}</span></a>`;
   // Na pausa com a tela de pausa ligada, quem aparece no canto é o indicador "Pausa 03:12" (js/pausa.js).
   const mini = ['hoje', 'inicio'].includes(aba) || p.status === 'parado' || (Pausa.ligada() && Pausa.emPausa()) ? '' : `<div class="mini-pomo fase-${p.fase}"><a href="${curso ? `#/${curso.id}/hoje` : '#/'}"><span>${NOMES_FASE[p.fase]}</span><time class="pomo-tempo">${relogio(Pomodoro.restante())}</time></a><button class="botao-icone" data-acao="pomoAlternar" data-id="mini" aria-label="${p.status === 'rodando' ? 'Pausar' : 'Continuar'}">${icone(p.status === 'rodando' ? 'pausar' : 'iniciar')}</button></div>`;
   return `<div class="casca aba-${aba}">
     ${menuLateral(curso, link, pct)}
     <div class="conteudo">${topo(curso, pct)}<main class="tela">${conteudo}</main></div>
     ${painel(aba, curso)}
-    <nav class="inferior" style="--abas:${abas.length}" aria-label="${curso ? 'Seções do curso' : 'Páginas'}">${abas.map(link).join('')}</nav>
+    <nav class="inferior" style="--abas:${abas.length + 1}" aria-label="${curso ? 'Seções do curso' : 'Páginas'}">${abas.map(link).join('')}<button data-acao="menuMais" aria-haspopup="dialog" aria-expanded="false" ${abas.some(([id]) => id === ativa) ? '' : 'class="atual"'}>${icone('mais3')}<span>Mais</span></button></nav>
     ${mini}
   </div>`;
 }

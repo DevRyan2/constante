@@ -15,16 +15,18 @@
    em memória, com as mesmas regras de acesso. Liga com
    localStorage 'constante:nuvem-simulada' = '1'.
 
-   Toda resposta: { ok, dados, erro, status }.
+   Toda resposta: { ok, dados, erro, status } e, se o pedido nem chegou, { tipo, detalhe }.
    ===================================================================== */
 
 const CHAVE_SESSAO = 'constante:sessao';
 const CHAVE_PKCE = 'constante:pkce';
 const ESPERA_NUVEM = 10000;   // ms: passou disso, desiste (nuvem indisponível)
+const ESPERA_DADOS = 25000;   // o bloco do progresso é maior: mais tempo em internet lenta
 
 const Nuvem = {
   indisponivel: false,   // a última chamada falhou por rede ou servidor
   sessao: null,          // { access_token, refresh_token, expira, id }
+  venceu: false,         // o login venceu e não deu para renovar sozinho
   dono: false,           // verificado na tabela donos (Etapa 5)
 
   simulada() { try { return localStorage.getItem('constante:nuvem-simulada') === '1' && typeof NuvemSimulada === 'object'; } catch { return false; } },
@@ -36,14 +38,24 @@ const Nuvem = {
   enderecoDoSite: () => location.origin + location.pathname,
 
   /* ---------- HTTP ---------- */
-  async pedir(caminho, { metodo = 'GET', corpo, prefer, anonimo = false, keepalive = false } = {}) {
+  // Login vencido: renova sozinho e tenta de novo (uma vez). Cada falha volta com "tipo", para a tela dizer a causa certa:
+  // 'sem-conexao' (o aparelho está sem internet), 'rede' (há internet, mas o pedido não chegou), 'tempo' (demorou demais).
+  async pedir(caminho, opcoes = {}) {
     if (!this.configurada()) return { ok: false, erro: 'nuvem não configurada' };
+    const comConta = !opcoes.anonimo && this.sessao;
+    if (comConta) await this.renovarSePreciso();
+    const token = this.sessao?.access_token, r = await this.pedirUmaVez(caminho, opcoes);
+    if (r.status !== 401 || !comConta || !token) return r;
+    await this.renovarSePreciso(token);   // o servidor não aceitou este token: troca e repete
+    if (this.sessao && this.sessao.access_token !== token) return this.pedirUmaVez(caminho, opcoes);
+    return r;
+  },
+  async pedirUmaVez(caminho, { metodo = 'GET', corpo, prefer, anonimo = false, keepalive = false, limite = ESPERA_NUVEM } = {}) {
     const c = this.config();
-    if (!anonimo && this.sessao) await this.renovarSePreciso();
     const cab = { apikey: c.chavePublica, 'Content-Type': 'application/json', Accept: 'application/json' };
     cab.Authorization = `Bearer ${!anonimo && this.sessao?.access_token ? this.sessao.access_token : c.chavePublica}`;
     if (prefer) cab.Prefer = prefer;
-    const parar = new AbortController(), relogio = setTimeout(() => parar.abort(), ESPERA_NUVEM);
+    const parar = new AbortController(), relogio = setTimeout(() => parar.abort(), limite);
     try {
       const buscar = this.simulada() ? NuvemSimulada.fetch.bind(NuvemSimulada) : fetch.bind(window);
       const r = await buscar(c.url.replace(/\/$/, '') + caminho, { method: metodo, headers: cab, body: corpo === undefined ? undefined : JSON.stringify(corpo), signal: parar.signal, keepalive, credentials: 'omit', cache: 'no-store' });
@@ -51,11 +63,11 @@ const Nuvem = {
       let dados = null;
       try { dados = texto ? JSON.parse(texto) : null; } catch { dados = texto; }
       this.indisponivel = r.status >= 500 || r.status === 0;
-      if (r.status === 401 && !anonimo && this.sessao) this.esquecerSessao();   // sessão vencida ou apagada
       return r.ok ? { ok: true, dados, status: r.status } : { ok: false, status: r.status, dados, erro: this.mensagem(dados, r.status) };
     } catch (e) {
       this.indisponivel = true;
-      return { ok: false, status: 0, erro: 'Nuvem indisponível agora.' };
+      const tipo = navigator.onLine === false ? 'sem-conexao' : e?.name === 'AbortError' ? 'tempo' : 'rede';
+      return { ok: false, status: 0, tipo, detalhe: String(e?.message || e).slice(0, 160), erro: 'Nuvem indisponível agora.' };
     } finally { clearTimeout(relogio); }
   },
   mensagem(d, status) {
@@ -70,6 +82,7 @@ const Nuvem = {
   carregarSessao() { try { this.sessao = JSON.parse(localStorage.getItem(CHAVE_SESSAO) || 'null'); } catch { this.sessao = null; } },
   guardarSessao(t) {
     if (!t?.access_token || !t?.user?.id) return false;
+    this.venceu = false;
     this.sessao = { access_token: t.access_token, refresh_token: t.refresh_token, expira: Date.now() + (Number(t.expires_in) || 3600) * 1000, id: t.user.id };
     try { localStorage.setItem(CHAVE_SESSAO, JSON.stringify(this.sessao)); } catch { /* sem espaço */ }
     return true;
@@ -78,15 +91,24 @@ const Nuvem = {
     this.sessao = null; this.dono = false;
     try { localStorage.removeItem(CHAVE_SESSAO); localStorage.removeItem('constante:dono-verificado'); } catch { /* nada */ }
   },
-  async renovarSePreciso() {
+  // Uma renovação por vez: quem chegar enquanto ela corre espera por ela (antes, seguia com o token vencido e caía).
+  // recusado: o token que o servidor acabou de negar (renova mesmo que o relógio diga que ainda vale).
+  renovarSePreciso(recusado = '') {
     const s = this.sessao;
-    if (!s?.refresh_token || s.expira - Date.now() > 60000 || this.renovando) return;
-    this.renovando = true;
-    try {
-      const r = await this.pedir('/auth/v1/token?grant_type=refresh_token', { metodo: 'POST', corpo: { refresh_token: s.refresh_token }, anonimo: true });
-      if (r.ok) this.guardarSessao(r.dados);
-      else if (r.status >= 400 && r.status < 500) this.esquecerSessao();   // não renova: precisa entrar de novo
-    } finally { this.renovando = false; }
+    if (!s?.refresh_token || (s.expira - Date.now() > 60000 && s.access_token !== recusado)) return Promise.resolve();
+    this.renovando ||= (async () => {
+      const trocar = async () => {
+        // Outra aba pode ter renovado há pouco: o código de renovação só vale uma vez, então usa o que ela guardou.
+        let guardada = null;
+        try { guardada = JSON.parse(localStorage.getItem(CHAVE_SESSAO) || 'null'); } catch { /* usa a da memória */ }
+        if (guardada?.id === s.id && guardada.access_token !== s.access_token && guardada.expira - Date.now() > 60000) { this.sessao = guardada; return; }
+        const r = await this.pedirUmaVez('/auth/v1/token?grant_type=refresh_token', { metodo: 'POST', corpo: { refresh_token: (guardada?.id === s.id && guardada.refresh_token) || s.refresh_token }, anonimo: true });
+        if (r.ok) this.guardarSessao(r.dados);
+        else if ([400, 401, 403].includes(r.status)) { this.esquecerSessao(); this.venceu = true; }   // recusado de vez: precisa entrar de novo
+      };
+      try { await (navigator.locks ? navigator.locks.request('constante-login', trocar) : trocar()); } finally { this.renovando = null; }
+    })();
+    return this.renovando;
   },
 
   /* ---------- login (PKCE) ---------- */
@@ -119,7 +141,7 @@ const Nuvem = {
     if (!codigo && !erro) return null;
     let guardado = null;
     try { guardado = JSON.parse(localStorage.getItem(CHAVE_PKCE) || 'null'); localStorage.removeItem(CHAVE_PKCE); } catch { /* nada */ }
-    const voltar = guardado?.voltar && /^#\/[\w/-]*$/.test(guardado.voltar) ? guardado.voltar : '#/ajustes';
+    const voltar = guardado?.voltar && /^#\/[\w/-]*$/.test(guardado.voltar) ? guardado.voltar : '#/ajustes/conta';
     history.replaceState(null, '', location.pathname + voltar);   // tira o ?code= do endereço na hora
     if (erro) return { ok: false, erro: `O login não terminou: ${String(erro).slice(0, 120)}` };
     if (!guardado?.verificador || Date.now() - guardado.criado > 30 * 60000) return { ok: false, erro: 'O link de login venceu ou foi aberto em outro navegador. Peça um novo.' };
@@ -129,7 +151,7 @@ const Nuvem = {
   },
   async sair() {
     if (this.sessao) await this.pedir('/auth/v1/logout', { metodo: 'POST' });
-    this.esquecerSessao();
+    this.esquecerSessao(); this.venceu = false;
   },
   // Abre o site: carrega a sessão guardada e trata a volta do login.
   async iniciar() {
@@ -153,6 +175,15 @@ const Nuvem = {
     return this.pedir(this.rest('perfis', `id=eq.${this.usuarioId()}`), { metodo: 'PATCH', corpo, prefer: 'return=representation' });
   },
   async pessoas() { return this.pedir(this.rest('perfis', 'select=id,apelido,avatar&publico=eq.true&oculto=eq.false&order=apelido.asc&limit=100')); },
+  // Banco sem a migração: a ficha pública montada do jeito antigo (só para quem tem conta).
+  async perfilPorApelido(apelido) {
+    const p = await this.pedir(this.rest('perfis', `select=id,apelido,avatar&apelido=eq.${encodeURIComponent(apelido)}&publico=eq.true&oculto=eq.false`));
+    if (!p.ok || !p.dados?.[0]) return p.ok ? { ok: true, dados: null } : p;
+    const r = await this.pedir(this.rest('resumos_publicos', `select=*&id=eq.${p.dados[0].id}`)), { id, ...quem } = p.dados[0];
+    return { ok: true, dados: { ...quem, ...(r.ok ? r.dados?.[0] : null), conquistas: (r.ok && r.dados?.[0]?.conquistas) || [] } };
+  },
+  // Dono: acha o id de um perfil pelo apelido (a política deixa o dono ver todos).
+  async idDoApelido(apelido) { const r = await this.pedir(this.rest('perfis', `select=id&apelido=eq.${encodeURIComponent(apelido)}`)); return r.ok ? r.dados?.[0]?.id || '' : ''; },
   async perfilDe(id) {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, erro: 'perfil inválido' };
     const [p, r] = await Promise.all([this.pedir(this.rest('perfis', `select=id,apelido,avatar,publico,participa_rank&id=eq.${id}`)), this.pedir(this.rest('resumos_publicos', `select=*&id=eq.${id}`))]);
@@ -162,26 +193,69 @@ const Nuvem = {
 
   /* ---------- dados privados (backup na nuvem) ---------- */
   async lerDados() {
-    const r = await this.pedir(this.rest('dados_privados', `select=conteudo,versao,revisao,atualizado_em&id=eq.${this.usuarioId()}`));
+    const r = await this.pedir(this.rest('dados_privados', `select=conteudo,versao,revisao,atualizado_em&id=eq.${this.usuarioId()}`), { limite: ESPERA_DADOS });
+    return r.ok ? { ok: true, dados: r.dados?.[0] || null } : r;
+  },
+  // Só a revisão e a data (uns 80 bytes): para saber se a nuvem mudou sem baixar tudo.
+  async lerRevisao() {
+    const r = await this.pedir(this.rest('dados_privados', `select=revisao,atualizado_em&id=eq.${this.usuarioId()}`));
     return r.ok ? { ok: true, dados: r.dados?.[0] || null } : r;
   },
   // revisao: a que eu vi por último. Se a nuvem mudou depois (outro aparelho), não grava: devolve conflito.
+  // A resposta traz só a revisão e a data, nunca o bloco de volta (economiza a saída do plano grátis).
   async gravarDados(conteudo, versao, revisao, { keepalive = false } = {}) {
+    const volta = 'select=revisao,atualizado_em', opcoes = { prefer: 'return=representation', keepalive, limite: ESPERA_DADOS };
     if (!revisao) {
-      const r = await this.pedir(this.rest('dados_privados'), { metodo: 'POST', corpo: { id: this.usuarioId(), conteudo, versao }, prefer: 'return=representation', keepalive });
+      const r = await this.pedir(this.rest('dados_privados', volta), { ...opcoes, metodo: 'POST', corpo: { id: this.usuarioId(), conteudo, versao } });
       if (r.status === 409) return { ok: false, conflito: true, erro: 'A nuvem já tem dados.' };
       return r.ok ? { ok: true, dados: r.dados?.[0] } : r;
     }
-    const r = await this.pedir(this.rest('dados_privados', `id=eq.${this.usuarioId()}&revisao=eq.${Number(revisao)}`), { metodo: 'PATCH', corpo: { conteudo, versao }, prefer: 'return=representation', keepalive });
+    const r = await this.pedir(this.rest('dados_privados', `id=eq.${this.usuarioId()}&revisao=eq.${Number(revisao)}&${volta}`), { ...opcoes, metodo: 'PATCH', corpo: { conteudo, versao } });
     if (r.ok && !r.dados?.length) return { ok: false, conflito: true, erro: 'A nuvem mudou em outro aparelho.' };
     return r.ok ? { ok: true, dados: r.dados[0] } : r;
+  },
+  // A página está fechando: o pedido sai na hora, sem esperar nada antes (o navegador deixa terminar se couber em 64 KB).
+  gravarSaindo(conteudo, versao, revisao) {
+    if (!this.logado() || !revisao || this.sessao.expira - Date.now() < 5000) return null;
+    return this.pedirUmaVez(this.rest('dados_privados', `id=eq.${this.usuarioId()}&revisao=eq.${Number(revisao)}&select=revisao,atualizado_em`), { metodo: 'PATCH', corpo: { conteudo, versao }, prefer: 'return=representation', keepalive: true });
+  },
+
+  /* ---------- o que veio na migração (nuvem/migracao-perfil.sql) ----------
+     Se ela ainda não rodou, o banco responde "não existe": faltaMigracao() reconhece,
+     e quem chamou usa o jeito antigo. Nada quebra. */
+  faltaMigracao: r => !r.ok && (r.status === 404 || ['42P01', '42703', '42883', 'PGRST202', 'PGRST204', 'PGRST205'].includes(r.dados?.code)),
+  guardarVersaoAtual() { return this.rpc('guardar_versao_atual'); },
+  versoes() { return this.pedir(this.rest('dados_privados_versoes', `select=id,versao,revisao,atualizado_em&dono=eq.${this.usuarioId()}&order=id.desc&limit=3`)); },
+  async lerVersao(id) {
+    const r = await this.pedir(this.rest('dados_privados_versoes', `select=conteudo,versao,revisao,atualizado_em&dono=eq.${this.usuarioId()}&id=eq.${Number(id)}`), { limite: ESPERA_DADOS });
+    return r.ok ? { ok: true, dados: r.dados?.[0] || null } : r;
+  },
+  async meuExtra() {
+    const r = await this.pedir(this.rest('perfis_extra', `select=foto,foto_oculta,mostrar_projetos,mostrar_conquistas,projetos&id=eq.${this.usuarioId()}`));
+    return r.ok ? { ok: true, dados: r.dados?.[0] || null } : r;
+  },
+  salvarExtra({ foto, mostrarProjetos, mostrarConquistas, projetos }) {
+    return this.rpc('salvar_perfil_extra', { p_foto: foto || null, p_mostrar_projetos: Boolean(mostrarProjetos), p_mostrar_conquistas: mostrarConquistas !== false, p_projetos: projetos || [] });
+  },
+  // Qualquer pessoa, com ou sem conta: devolve a ficha ou null (inexistente, privado e escondido são iguais).
+  verPerfil(apelido) { return this.pedir('/rest/v1/rpc/ver_perfil', { metodo: 'POST', corpo: { p_apelido: String(apelido) }, anonimo: !this.logado() }); },
+  denunciarApelido(apelido, motivo) { return this.rpc('denunciar_apelido', { p_apelido: String(apelido), p_motivo: String(motivo || '').slice(0, 300) }); },
+  marcarFotoOculta(id, oculta) { return this.rpc('marcar_foto_oculta', { p_alvo: id, p_oculta: Boolean(oculta) }); },
+  // Dono: as fotos dos perfis denunciados ou escondidos (a política só deixa o dono ler as dos outros).
+  fotosPorIds(ids) {
+    const lista = ids.filter(i => /^[0-9a-f-]{36}$/i.test(i));
+    return lista.length ? this.pedir(this.rest('perfis_extra', `select=id,foto,foto_oculta&id=in.(${lista.join(',')})`)) : Promise.resolve({ ok: true, dados: [] });
   },
 
   /* ---------- resumo público e rank ---------- */
   enviarResumo(x) {
     return this.rpc('enviar_resumo', { p_curso: x.curso, p_xp_total: x.xpTotal, p_xp_semana: x.xpSemana, p_dias: x.dias, p_sequencia: x.sequencia, p_sequencia_max: x.sequenciaMax, p_conquistas: x.conquistas, p_nivel: x.nivel, p_titulo: x.titulo });
   },
-  rank(tipo) { return this.rpc('rank_semanal', { p_tipo: tipo === 'constancia' ? 'constancia' : 'xp' }); },
+  // Com a miniatura, se a migração já rodou. Senão, o rank de sempre (avatares).
+  async rank(tipo) {
+    const corpo = { p_tipo: tipo === 'constancia' ? 'constancia' : 'xp' }, r = await this.rpc('rank_semanal_foto', corpo);
+    return this.faltaMigracao(r) ? this.rpc('rank_semanal', corpo) : r;
+  },
   denunciar(alvo, motivo) { return this.rpc('denunciar', { p_alvo: alvo, p_motivo: String(motivo || '').slice(0, 300) }); },
 
   /* ---------- dono (verificado pelo banco) ---------- */

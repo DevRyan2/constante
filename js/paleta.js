@@ -19,11 +19,13 @@ const Paleta = {
       { nome: 'Exportar cópia de segurança', icone: 'baixar', fazer: () => Acoes.exportar() },
       { nome: 'Ver atalhos de teclado', icone: 'teclado', extra: '?', fazer: () => Acoes.atalhos() },
     ].filter(Boolean).map(x => ({ grupo: 'Ações', ...x }));
-    const paginas = PAGINAS.map(([id, nome, ic]) => ({ grupo: 'Plataforma', nome, icone: ic, fazer: ir(endereco(null, id)) }));
+    const paginas = [...PAGINAS, ...paginasDoPerfil()].map(([id, nome, ic]) => ({ grupo: 'Plataforma', nome, icone: ic, fazer: ir(endereco(null, id)) }));
+    const perfil = [{ nome: 'Editar perfil (foto e apelido)', icone: 'lapis', fazer: () => Perfil.editar() }, ...(Perfil.eu().publico ? [{ nome: 'Copiar link do meu perfil', icone: 'link', fazer: () => Perfil.copiarLink() }] : [])].map(x => ({ grupo: 'Plataforma', ...x }));
+    const ajustes = secoesDeAjustes().map(([id, nome, ic, extra]) => ({ grupo: 'Ajustes', nome: `Ajustes: ${nome}`, icone: ic, busca: extra, fazer: ir(`#/ajustes/${id}`) }));
     const cursos = listaDeCursos().flatMap(c => [...abasDo(c), ['ajustes', 'Ajustes do curso', 'ajustes']]
       .map(([aba, nome, ic], i) => ({ grupo: c.nome, nome: i ? nome : `${c.nome}: ${nome}`, icone: i ? ic : ICONES[c.icone] ? c.icone : ICONE_CURSO_PADRAO, fazer: ir(`#/${c.id}/${aba}`) })));
     const modulos = listaDeCursos().filter(c => c.roadmap).flatMap(c => c.modulos.map(m => ({ grupo: `Módulos de ${c.nome}`, nome: m.nome, icone: m.icone, extra: `${porcento(Progresso.percentualModulo(c, m))}`, fazer: () => Acoes.abrirModulo(m.id, null, c) })));
-    return [...acoes, ...paginas, ...cursos, ...modulos];
+    return [...acoes, ...paginas, ...perfil, ...cursos, ...ajustes, ...modulos];
   },
   // As aulas só entram quando você digita: são muitas.
   aulas() {
@@ -60,7 +62,7 @@ const Paleta = {
   // Ignora acentos e aceita as palavras em qualquer ordem: "dicionario aula" acha "Aula #19 - Dicionários".
   filtrar(texto) {
     const simples = t => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(), palavras = simples(texto).split(/\s+/).filter(Boolean);
-    const passa = x => { const alvo = simples(`${x.nome} ${x.grupo}`); return palavras.every(p => alvo.includes(p)); };
+    const passa = x => { const alvo = simples(`${x.nome} ${x.grupo} ${x.busca || ''}`); return palavras.every(p => alvo.includes(p)); };
     this.achados = palavras.length ? [...this.itens().filter(passa), ...this.aulas().filter(passa)].slice(0, 30) : this.itens();
     let grupo = '';
     $('#paleta-lista').innerHTML = this.achados.map((x, i) => {

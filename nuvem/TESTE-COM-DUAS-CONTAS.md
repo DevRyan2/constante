@@ -1,6 +1,6 @@
 # Teste de verdade, com duas contas
 
-Faça isto **depois** de configurar a nuvem (`nuvem/PASSO-A-PASSO.md`) e publicar o site. Leva uns 20 minutos.
+Faça isto **depois** de configurar a nuvem (`nuvem/PASSO-A-PASSO.md`, com o `esquema.sql` **e** a `migracao-perfil.sql`) e publicar o site. Leva uns 35 minutos.
 
 Você precisa de:
 
@@ -27,7 +27,7 @@ Anote o que der errado. Se algo falhar, **não** use a chave `service_role` para
    ```js
    await Nuvem.pedir(Nuvem.rest('dados_privados', 'select=*&id=eq.ID-DA-CONTA-A'))
    ```
-   Deve voltar `dados: []` (vazio). **Se vier o conteúdo de A, PARE e não divulgue o site:** as regras não foram aplicadas (rode o `esquema.sql` de novo).
+   Deve voltar `dados: []` (vazio). **Se vier o conteúdo de A, PARE e não divulgue o site:** as regras não foram aplicadas (rode de novo o `esquema.sql` e, depois, a `migracao-perfil.sql`).
 4. Ainda como **B**, tente gravar no resumo de A direto:
 
    ```js
@@ -43,15 +43,15 @@ Anote o que der errado. Se algo falhar, **não** use a chave `service_role` para
 
 ## 3. Perfil privado não aparece no rank
 
-1. **A:** Comunidade > Meu perfil: ligue *Perfil público* e *Participar do rank*. Estude um pouco (marque um vídeo) e espere 1 a 2 minutos.
+1. **A:** bolinha do canto > Editar perfil: ligue *Perfil público* e *Participar do rank*. Estude um pouco (marque um vídeo) e espere 1 a 2 minutos.
 2. **B:** com o perfil ainda **privado**, ligue só o rank (não deixa: precisa do público). Abra Comunidade > Rank: **A aparece**, **B não**.
 3. **A:** Comunidade > Rank e Pessoas: **B não aparece** (perfil privado).
 4. **B:** ligue *Perfil público* e *Participar do rank*. Depois de 1 a 2 minutos, **A** atualiza a tela: agora **B** aparece.
-5. **A:** abra o perfil de **B**: aparecem só apelido, avatar e o resumo (nada de e-mail, anotações, diário ou horas).
+5. **A:** abra o perfil de **B**: aparecem só apelido, foto ou desenho e o resumo (nada de e-mail, anotações, diário ou horas).
 
 ## 4. Só o dono vê o menu de dono
 
-1. **A** (dono): deve ver *Dono* no menu, o lápis *Editar e anotar* nas aulas, e *Ajustes > Avançado*.
+1. **A** (dono): deve ver *Dono* no menu da bolinha, o lápis *Editar e anotar* nas aulas, e *Ajustes > Avançado*.
 2. **B**: **não** vê nada disso (o botão das aulas é só *Anotações e resumo*). Abrindo o endereço `#/dono`, aparece *Só para o dono do site*.
 3. **B:** denuncie o perfil de A (Comunidade > Pessoas > A > *Denunciar*).
 4. **A:** abra *Dono*: a denúncia aparece. Teste *Esconder perfil* em B: B some do rank e de Pessoas para os outros. Depois *Mostrar perfil* e *Resolvida*.
@@ -60,17 +60,48 @@ Anote o que der errado. Se algo falhar, **não** use a chave `service_role` para
 
 ## 5. Dois aparelhos (ou dois navegadores) com a mesma conta
 
-1. Entre com **A** num segundo navegador. Se o progresso dali for diferente, o site pergunta **"Qual manter?"**. Escolha e confira que nada sumiu sem você escolher.
+Use **A** no navegador 1 (o seu de sempre) e entre com **A** também num navegador 2.
 
-## 6. Apagar a conta
+1. **Aparelho novo:** o navegador 2 está vazio. Ao entrar, ele baixa tudo da nuvem **sem perguntar**. O XP fica igual ao do navegador 1.
+2. **O mais avançado vence:** no navegador 1, marque um vídeo e espere aparecer *Salvo na nuvem às …* no menu da bolinha. Recarregue o navegador 2: ele baixa sozinho, avisa, e o vídeo aparece marcado.
+3. **Caso misto:** desligue a internet do navegador 2 (F12 > Network > Offline) e marque ali **dois vídeos**. No navegador 1, escreva **três anotações** e espere salvar. Ligue a internet do navegador 2: ele mostra **"Qual manter?"**, com o resumo de cada lado. Escolha um e confira que o outro lado ficou em *Voltar para a versão anterior da nuvem* ou nas cópias de *Ajustes > Cópia de segurança e dados*.
+4. **Voltar à versão anterior:** em *Ajustes > Conta*, toque em *Voltar para a versão anterior da nuvem*, escolha uma e confirme. O progresso volta para aquele momento. O de agora fica guardado nas cópias, e dá para voltar a ele.
+
+> O banco guarda as 3 últimas versões, com pelo menos 6 horas entre uma e outra. No primeiro dia pode haver só uma.
+
+## 6. Perfil público, foto e link
+
+1. **B:** em *Editar perfil*, deixe *Perfil público* **desligado** e escolha uma foto.
+2. **Privado não aparece:** numa janela anônima, **sem login**, abra `https://devryan2.github.io/constante/#/u/APELIDO-DE-B`. Deve aparecer *Este perfil não está disponível*. Troque por um apelido que não existe: a mensagem é **a mesma**.
+3. No Supabase, **Table Editor > perfis_extra**: a linha de B, se existir, está com `foto` vazia. A foto não sai do aparelho com o perfil privado.
+4. **Público aparece sem login:** **B** liga *Perfil público*, salva e usa *Copiar link do meu perfil*. Abra na janela anônima: aparecem apelido, foto, nível, curso, sequência, XP e conquistas. **Não** aparecem e-mail, anotações, diário, histórico nem horas.
+5. **B:** ligue *Mostrar projetos no perfil* e desligue *Mostrar conquistas*. Espere 1 minuto e recarregue a janela anônima: os projetos aparecem e as conquistas somem.
+6. **Ninguém lista perfis sem login:** no console da janela anônima (F12 > Console), cole:
+
+   ```js
+   for (const t of ['perfis', 'perfis_extra', 'resumos_publicos', 'dados_privados', 'dados_privados_versoes']) console.log(t, await Nuvem.pedir(Nuvem.rest(t, 'select=*')))
+   ```
+   Todas devem dar erro (401 ou 403) ou `dados: []`. **Se vier alguma linha, PARE e não divulgue o site.**
+7. **Foto inválida é recusada:** em *Editar perfil*, tente um arquivo `.svg` e um `.gif`. O site recusa os dois. Depois, no console de **B**, pule a conferência do site:
+
+   ```js
+   await Nuvem.salvarExtra({ foto: 'data:image/svg+xml;base64,PHN2Zz4=', mostrarProjetos: false, mostrarConquistas: true, projetos: [] })
+   await Nuvem.salvarExtra({ foto: 'data:image/jpeg;base64,/9j/' + 'A'.repeat(30000), mostrarProjetos: false, mostrarConquistas: true, projetos: [] })
+   ```
+   As duas devem voltar `ok: false`.
+8. **O dono esconde uma foto:** **A** abre `#/u/APELIDO-DE-B` e toca em *Esconder a foto*. Na janela anônima, recarregue: no lugar da foto ficam as iniciais. **B** vê um aviso em *Editar perfil*. Depois, **A** volta atrás na tela *Dono*.
+9. **A:** teste *Esconder o perfil*. Na janela anônima aparece *Este perfil não está disponível*.
+10. **B** desliga *Perfil público*: a foto some de `perfis_extra` e o link para de funcionar.
+
+## 7. Apagar a conta
 
 1. **B:** Ajustes > Conta > *Apagar minha conta e meus dados*. Escreva o apelido e confirme.
-2. No Supabase: B sumiu de `perfis`, `dados_privados`, `resumos_publicos` e de **Authentication > Users**.
+2. No Supabase: B sumiu de `perfis`, `perfis_extra`, `dados_privados`, `dados_privados_versoes`, `resumos_publicos` e de **Authentication > Users**.
 3. **B:** o progresso no aparelho continua lá. Entrar de novo cria uma conta nova, vazia.
 
 > `apagar_minha_conta` nunca foi testada num banco real. Se ela falhar ao apagar de **Authentication > Users**, apague o usuário à mão pelo painel e me avise para ajustar.
 
-## 7. Nuvem fora do ar
+## 8. Nuvem fora do ar
 
 1. No Supabase, **Project Settings > General > Pause project** (ou espere o plano grátis pausar).
 2. Abra o site: tudo funciona no aparelho, e aparece *"Nuvem indisponível agora"* onde for preciso.

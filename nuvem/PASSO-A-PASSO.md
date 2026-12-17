@@ -36,6 +36,20 @@ O serviço é o **Supabase**, no plano grátis. Leva uns 30 minutos.
 
 Pode rodar o arquivo de novo depois (por exemplo, numa versão nova do site): ele não apaga dados.
 
+### 2.1. Rodar também a migração do perfil
+
+Ela acrescenta a foto, o perfil público e as versões anteriores da nuvem. **Se você já tinha a nuvem ligada, este é o único passo novo.**
+
+1. Ainda no **SQL Editor**, clique em **New query**.
+2. Abra o arquivo `nuvem/migracao-perfil.sql` deste site, copie **tudo** e cole lá.
+3. Clique em **Run**. Deve aparecer *Success. No rows returned*.
+4. Confira em **Table Editor**: agora existem também `perfis_extra` e `dados_privados_versoes`, com o selo **RLS enabled**.
+
+- A ordem importa: primeiro o `esquema.sql`, depois a `migracao-perfil.sql`.
+- Pode rodar a migração quantas vezes quiser: ela não apaga dados.
+- **Se um dia rodar o `esquema.sql` de novo, rode a migração logo depois.** O `esquema.sql` devolve uma regra antiga, mais aberta.
+- Enquanto a migração não for rodada, o site funciona como antes. Só a foto para os outros, o link público e "Voltar para a versão anterior" ficam esperando.
+
 ## 3. Ligar o login por link no e-mail
 
 1. Abra **Authentication > Sign In / Providers** (em versões antigas: *Providers*).
@@ -105,14 +119,17 @@ O seu e-mail aparece só nesse comando, dentro do painel do Supabase. Ele nunca 
 - [ ] Ligando o **Backup na nuvem**, aparece uma linha sua em `dados_privados`.
 - [ ] O menu **Comunidade** aparece depois de entrar.
 - [ ] Depois do passo 7, a tela **Dono** aparece para você.
+- [ ] Com a migração (passo 2.1): ligue *Perfil público* em **Editar perfil**, copie o link e abra numa janela anônima, sem login. A ficha aparece.
 - [ ] Faça o roteiro de `nuvem/TESTE-COM-DUAS-CONTAS.md` com um amigo.
 
 ## Se algo der errado
 
 - **"permission denied for table …"** (ou *for function …* / *for schema public*): falta uma permissão (GRANT). Isso acontece porque o projeto foi criado com o acesso automático desligado, como deve ser. O que fazer:
-  1. Rode de novo o `nuvem/esquema.sql` **inteiro** (o mais novo) no SQL Editor. Ele tem todos os GRANT necessários e não apaga dados.
+  1. Rode de novo o `nuvem/esquema.sql` **inteiro** (o mais novo) no SQL Editor. Ele tem todos os GRANT necessários e não apaga dados. Depois, rode de novo a `nuvem/migracao-perfil.sql`.
   2. Se continuar, anote o nome da tabela ou função da mensagem e me avise.
   3. **Não** "conserte" ligando o acesso automático, dando `grant all` nem desligando a RLS de nenhuma tabela: isso abriria os dados para todo mundo.
+- **O progresso não foi salvo na nuvem:** em **Ajustes > Conta**, leia o motivo e abra **Detalhes**: ali fica o código do erro. *Tentar agora* manda de novo.
+- **"Este perfil não está disponível" num perfil que é público:** a migração do passo 2.1 ainda não foi rodada.
 - **"Nuvem indisponível agora":** o projeto pode estar pausado (veja o aviso lá em cima) ou sem internet. O site segue no aparelho.
 - **O login volta com erro:** confira o passo 5 (as URLs) e, no Google, a *Callback URL*.
 - **O link do e-mail não chega:** limite de envios. Espere uma hora ou use o Google.
