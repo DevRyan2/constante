@@ -7,6 +7,8 @@
    Versão 4: o minuto de foco vale mais XP. O que já estava marcado mantém o valor antigo.
    Versão 5: chegaram resumos, revisões, diário, cartas e semanas. O bônus de volta passa a ter limite.
    Versão 6: os vídeos tocam dentro do site. Só acrescenta: nada antigo muda.
+   Versão 7: chegou o Histórico. Os vídeos já marcados entram nele com a data salva (sem inventar hora).
+   Versão 8: prática obrigatória, desafios práticos e Vitrine de projetos. Só acrescenta.
 
    Cada passo recebe uma cópia dos dados e devolve na versão seguinte.
    Depois de cada passo tudo é contado de novo: se algum número não bater,
@@ -16,7 +18,7 @@
 removeEventListener('error', errosDeCurso);   // os cursos já carregaram
 
 const Migracao = {
-  ATUAL: 6,
+  ATUAL: 8,
   DE: 'python', PARA: 'ia',
 
   passos: {
@@ -92,6 +94,31 @@ const Migracao = {
     // Vídeos, anotações, sessões, sequência, XP e conquistas ficam exatamente como estão.
     5(d) {
       d.playerDesde = chaveDia();
+      return {};
+    },
+
+    // 6 -> 7: monta o Histórico com os vídeos já marcados, usando a data que já estava salva.
+    // "antigo" quer dizer que a hora exata em que você assistiu não é conhecida: o Histórico mostra só o dia.
+    // Nada é tirado de lugar nenhum: os vídeos continuam marcados do mesmo jeito.
+    6(d) {
+      d.historico = Array.isArray(d.historico) ? d.historico : [];
+      for (const [curso, ficha] of Object.entries(d.cursos || {})) {
+        for (const [video, v] of Object.entries(ficha.videos || {})) {
+          if (!v.visto) continue;
+          const seg = (v.player?.vistos || []).reduce((t, [a, b]) => t + Math.max(0, b - a), 0);
+          d.historico.push({ id: `antigo-${curso}-${video}`, curso, video, quando: v.visto, origem: 'antigo', seg: Math.round(seg), pos: v.player?.pos || 0 });
+        }
+      }
+      d.historico.sort((a, b) => a.quando - b.quando);
+      return {};
+    },
+
+    // 7 -> 8: a prática obrigatória começa a contar a partir de agora. Os vídeos que você já viu antes
+    // não geram uma trava logo de cara. Projetos e práticas começam vazios.
+    7(d) {
+      d.praticas = d.praticas && typeof d.praticas === 'object' ? d.praticas : {};
+      d.projetos = Array.isArray(d.projetos) ? d.projetos : [];
+      d.praticaDesde = Date.now();
       return {};
     },
   },

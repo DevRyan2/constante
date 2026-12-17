@@ -14,6 +14,10 @@ const Catalogo = {
   exercicios: {},   // banco de exercícios fixos de cada curso
   modelos: {},      // exercícios com variações (templates) de cada curso
   desafios: {},     // desafios da semana de cada curso
+  praticos: {},     // desafios práticos (mini-projetos liberados por assunto), de cada curso
+  habilidades: {},  // "O que eu já sei fazer", de cada curso
+  ajuda: {},        // "Estou travado": degraus de ajuda por id (cursos/ia/ajuda.js, cursos/git-ajuda.js)
+  ambiente: {},     // "Preparar ambiente": o checklist de instalação de cada curso
   problemas: [],    // erros de configuração, mostrados na tela ao abrir o site
 };
 
@@ -83,7 +87,8 @@ function registrarCurso(curso) {
   Catalogo.cursos[curso.id] = curso;
 
   // Tudo isto é opcional e pode vir no mesmo arquivo do curso.
-  for (const tipo of ['exercicios', 'modelos', 'desafios']) Catalogo[tipo][curso.id] = curso[tipo] || [];
+  for (const tipo of ['exercicios', 'modelos', 'desafios', 'praticos', 'habilidades', 'ambiente']) Catalogo[tipo][curso.id] = curso[tipo] || [];
+  Catalogo.ajuda[curso.id] = curso.ajuda || {};
   if (typeof curso.roadmap === 'function') curso.roadmap = curso.roadmap((de, ate) => trecho(curso.id, de, ate));
 }
 

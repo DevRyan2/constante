@@ -5,8 +5,8 @@
 /* ---------- qual tela mostrar ---------- */
 
 // Telas de um curso e telas da plataforma. Estatísticas, conquistas e ajustes servem para os dois.
-const TELAS = { hoje: telaHoje, aulas: telaAulas, roadmap: telaRoadmap, exercicios: telaExercicios, estatisticas: telaEstatisticas, conquistas: telaConquistas, ajustes: telaAjustes, pesos: telaPesos, assistir: telaAssistir };
-const TELAS_GERAIS = { inicio: telaInicio, diario: telaDiario, estatisticas: telaEstatisticas, conquistas: telaConquistas, ajustes: telaAjustes };
+const TELAS = { hoje: telaHoje, aulas: telaAulas, roadmap: telaRoadmap, exercicios: telaExercicios, estatisticas: telaEstatisticas, conquistas: telaConquistas, ajustes: telaAjustes, pesos: telaPesos, assistir: telaAssistir, historico: telaHistorico, ambiente: telaAmbiente };
+const TELAS_GERAIS = { inicio: telaInicio, diario: telaDiario, estatisticas: telaEstatisticas, conquistas: telaConquistas, projetos: telaProjetos, ajustes: telaAjustes };
 
 // #/ é a tela inicial, #/estatisticas é da plataforma e #/ia/aulas é de um curso.
 // #/git/assistir/a05 é a página do vídeo a05 (id é o terceiro pedaço).
@@ -17,7 +17,7 @@ function rota() {
   // Curso "em breve" (sem vídeos ainda) não abre: volta para a tela inicial.
   const curso = listaDeCursos().find(c => c.id === primeiro) || null;
   if (!curso) return { curso, aba: TELAS_GERAIS[primeiro] ? primeiro : 'inicio' };
-  const existe = TELAS[aba] && (['ajustes', 'pesos', 'assistir'].includes(aba) || abasDo(curso).some(([nome]) => nome === aba));
+  const existe = TELAS[aba] && (['ajustes', 'pesos', 'assistir', 'historico', 'ambiente'].includes(aba) || abasDo(curso).some(([nome]) => nome === aba));
   return { curso, aba: existe ? aba : abasDo(curso)[0][0], id: aba === 'assistir' ? decodeURIComponent(id || '') : '' };   // sem aba, abre a tela principal do curso
 }
 
@@ -69,6 +69,7 @@ function desenhar() {
   Efeitos.depoisDeDesenhar(trocou);
   if (video && $('#player-lugar', app)) Assistir.montar(curso, video);
   Pausa.sincronizar();   // indicador "Pausa 03:12" do canto
+  if ($('#sobre-cache', app)) Sobre.preencher();
   // "Continuar de onde parei" leva direto à linha da próxima aula.
   const linha = UI.focar && $(`[data-video="${CSS.escape(UI.focar)}"], [data-item="${CSS.escape(UI.focar)}"], #${CSS.escape(UI.focar)}`, app);
   UI.focar = null;
@@ -239,8 +240,9 @@ const Acoes = {
   // vídeos e temas
   async video(id, el) {
     const curso = cursoAtual(), v = curso.porId[id], d = Estado.video(v), origem = el?.getBoundingClientRect();
+    if (!d.visto && Pratica.bloqueia(curso, v)) { Interface.fechar(); return abrirPratica(curso); }   // vídeo novo espera a prática
     if (!d.visto && !await confirmarVideo(curso, v)) return;
-    if (d.visto) delete d.visto; else d.visto = Date.now();
+    if (d.visto) delete d.visto; else { d.visto = Date.now(); Historico.marcou(curso, v); }
     Interface.fechar();
     mudou();
     if (!d.visto) return;
@@ -253,9 +255,11 @@ const Acoes = {
   async marcarProxima() {
     const curso = cursoAtual(), prox = Progresso.proximoVideo(curso);
     if (!prox) return Interface.aviso(curso.videos.length ? 'Você já assistiu a todos os vídeos deste curso.' : `${curso.nome} ainda está aguardando seus vídeos.`);
+    if (Pratica.bloqueia(curso, prox)) return abrirPratica(curso);
     if (!await confirmarVideo(curso, prox)) return;
     const d = Estado.video(prox);
     d.visto = Date.now();
+    Historico.marcou(curso, prox);
     mudou();
     Efeitos.aula(null, `+${decimal(Progresso.vale(curso, prox), 2)}%`);
     Interface.aviso(`Marcada: ${prox.titulo}`, 'certo', { tempo: 8000, acoes: [{ texto: 'Desfazer', fazer: () => { delete Estado.video(prox).visto; mudou(); } }] });
@@ -270,6 +274,27 @@ const Acoes = {
   playerInicio() { Assistir.doInicio(); },
   playerDeNovo() { Assistir.deNovo(); },
   pausaAbrir() { Pausa.abrir(); },
+  // Prática obrigatória, desafios práticos e Vitrine (js/pratica.js e js/projetos.js)
+  abrirPratica(id) { abrirPratica(Catalogo.cursos[id] || cursoAtual()); },
+  abrirRelampago(id) { abrirPratica(Catalogo.cursos[id] || cursoAtual(), { relampago: true }); },
+  abrirDesafioPratico(id) { abrirDesafioPratico(cursoAtual(), id); },
+  fizExercicio() {
+    const curso = cursoAtual(), ex = Recomendador.doDia(curso);
+    if (!ex) return;
+    Pratica.registrar(curso, 'exercicio', ex.chave);
+    Interface.aviso('Exercício registrado como feito. Conta como prática.', 'certo');
+  },
+  registrarProjeto(id) { janelaProjeto(id || ''); },
+  // "Estou travado" (js/travado.js) e "Preparar ambiente" (js/ambiente.js). Nada disso mexe em XP ou ofensiva.
+  travado(chave) { Travado.avancar(chave); },
+  travadoFechar(chave) { Travado.fechar(chave); },
+  travadoVoltar(chave) { Travado.fechar(chave, 2); },
+  refeito(chave) { Travado.refeito(chave); Estado.salvar(); desenhar(); Interface.aviso('Boa! Saiu da lista para refazer.', 'certo'); },
+  marcarAmbiente(id) { Ambiente.marcar(id); Estado.salvar(); desenhar(); },
+  async removerProjeto(id) {
+    if (!await Interface.confirmar('Tirar da vitrine?', 'Só sai desta lista. Os desafios feitos e o XP continuam iguais.', 'Tirar')) return;
+    Projetos.remover(id); Estado.salvar(); desenhar();
+  },
   // Começa o ciclo de revisões de um vídeo assistido, mesmo sem resumo.
   colocarRevisao(id) {
     const v = cursoAtual().porId[id];
@@ -330,6 +355,16 @@ const Acoes = {
   },
   entendiEscala() { Estado.dados.avisos.escalaLida = Date.now(); Estado.salvar(); desenhar(); },
   vistaRoadmap(id) { UI.vistaRoadmap = id; desenhar(); },
+  nivelConquista(id) { UI.nivelConquista = id; desenhar(); },
+  // Ajustes > Sobre este site
+  verificarAtualizacao() { Sobre.verificar(); },
+  atualizarAgora() { Sobre.atualizarAgora(); },
+  // Histórico de vídeos. Tirar daqui não desmarca a aula nem mexe em progresso ou XP.
+  removerHistorico(id) { Historico.remover(id); Estado.salvar(); desenhar(); },
+  async limparHistorico() {
+    if (!await Interface.confirmar('Limpar o histórico?', 'Isso só limpa esta lista. As aulas marcadas, o progresso e o XP continuam iguais.', 'Limpar')) return;
+    Historico.limpar(); Estado.salvar(); desenhar();
+  },
   // Ajustes > Avançado: a lista completa de tópicos do roadmap.
   verTopicos(id) { UI.vistaRoadmap = 'topicos'; irPara(`#/${id}/roadmap`); },
   situacao(id) { UI.situacao = id; desenhar(); },
@@ -471,6 +506,9 @@ const Mudancas = {
     const prox = m?.videos.length ? m.videos.find(v => !Progresso.visto(curso, v)) : m?.itens.find(i => !i.opcional && !Progresso.itemFeitoEm(curso, i));
     Pomodoro.escolherAssunto(curso.id, id || null, prox?.id ?? '');
   },
+  cursoHistorico(id) { UI.cursoHistorico = id; desenhar(); },
+  praticaCada(valor) { Estado.curso(cursoAtual().id).praticaCada = limitar(Math.round(Number(valor)) || 0, 0, 50); Estado.salvar(); desenhar(); },
+  desafioCada(valor) { Estado.curso(cursoAtual().id).desafioCada = limitar(Math.round(Number(valor)) || 0, 0, 100); Estado.salvar(); desenhar(); },
   pomoVideo(id) { Pomodoro.escolherAssunto(Pomodoro.p.curso, Pomodoro.p.modulo, id); },
   pesoModulo(valor, id) { this.peso(valor, id, 'pesosModulos'); },
   peso(valor, id, onde = 'pesos') {
@@ -521,6 +559,7 @@ const Digitacao = {
     }, 1200);
   },
   busca(valor) { UI.busca = valor; desenhar(); },
+  buscaHistorico(valor) { UI.buscaHistorico = valor; desenhar(); },
   nota(valor, id) { Estado.video(cursoAtual().porId[id]).nota = valor; clearTimeout(this.espera); this.espera = setTimeout(() => Estado.salvar(), 300); if (rota().aba === 'assistir') Assistir.atualizarMomentos(); },
 };
 
@@ -630,7 +669,8 @@ Pomodoro.aoTerminar = ({ fase, proxima, atrasado, fim, segundos, id, curta }) =>
   }
   Som.tocar();
   if (curta) return perguntarSeContinua(curta);
-  const texto = `${duracao(segundos)} de foco salvos. Agora: ${NOMES_FASE[proxima].toLowerCase()}.`;
+  // Sem a tela de pausa, a frase da pausa vem junto do aviso.
+  const texto = `${duracao(segundos)} de foco salvos. Agora: ${NOMES_FASE[proxima].toLowerCase()}.${Pausa.ligada() ? '' : ` ${Pausa.fraseDaPausa()}`}`;
   Aviso.mostrar('Foco concluído', texto);
   Interface.aviso(texto, 'certo', { tempo: 10000 });
   Pausa.comecou();   // escurece a tela e mostra o tempo da pausa no meio
@@ -705,7 +745,7 @@ function iniciarSite() {
   if (Estado.migrou) Interface.aviso('Tudo certo com seu progresso.', 'certo', { tempo: 8000 });
   // Conquistas que o seu histórico já merecia aparecem juntas, em um resumo só.
   const novas = Progresso.listaConquistas().filter(c => c.ganhou && !ganhas[c.id]);
-  if (novas.length) Interface.comemorar([{ tipo: 'conquista', grande: true, icone: 'trofeu', raridade: Math.max(...novas.map(c => c.raridade)), titulo: novas.length === 1 ? novas[0].nome : `${novas.length} conquistas que você já merecia`, texto: novas.length === 1 ? `${novas[0].texto}.` : `${novas.slice(0, 4).map(c => c.nome).join(', ')}${novas.length > 4 ? ` e mais ${novas.length - 4}` : ''}.` }]);
+  if (novas.length) Interface.comemorar([{ tipo: 'conquista', grande: true, icone: 'trofeu', conquista: novas.length === 1 ? novas[0] : { id: 'varias', ganhou: true, raridade: Math.max(...novas.map(c => c.raridade)), desenho: 'trofeu' }, raridade: Math.max(...novas.map(c => c.raridade)), titulo: novas.length === 1 ? novas[0].nome : `${novas.length} conquistas que você já merecia`, texto: novas.length === 1 ? `${novas[0].texto}.` : `${novas.slice(0, 4).map(c => c.nome).join(', ')}${novas.length > 4 ? ` e mais ${novas.length - 4}` : ''}.` }]);
   // Entrou por outra tela depois de uma falta? Mostra o caminho para a recepção.
   if (!['hoje', 'inicio'].includes(rota().aba) && avisoVolta()) Interface.aviso('Que bom ver você. Tem um recado na página inicial.', '', { tempo: 9000, acoes: [{ texto: 'Ver', fazer: () => { location.hash = '#/'; } }] });
   Pomodoro.ligarRelogio();

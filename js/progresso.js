@@ -222,7 +222,8 @@ const Progresso = {
   avaliarDia(dia = chaveDia()) {
     const condicoes = this.condicoes(dia);
     const cumpriu = condicoes.length > 0 && (Estado.dados.config.regra.modo === 'todas' ? condicoes.every(c => c.ok) : condicoes.some(c => c.ok))
-      || this.diaPequeno(dia) && this.condicoesMinimas(dia).some(c => c.ok);
+      || this.diaPequeno(dia) && this.condicoesMinimas(dia).some(c => c.ok)
+      || Pratica.doDia(dia) > 0;   // uma prática feita (exercício ou desafio) também fecha o dia
     // Estudou em um dia congelado ou de descanso? O congelador e o descanso voltam para você.
     if (cumpriu) { const d = Estado.dia(dia); d.fechado = true; delete d.congelado; delete d.descanso; }
     else if (dia === chaveDia()) delete Estado.dia(dia).fechado;
@@ -349,7 +350,7 @@ const Progresso = {
       for (const [video, v] of Object.entries(ficha.videos)) if (v.visto) total += tabela(v.visto).video[Catalogo.cursos[id]?.porId[video]?.nivel || 'minimo'];
       for (const quando of Object.values(ficha.temas)) if (quando) total += tabela(quando).topico;
     }
-    return total + Object.values(Estado.dados.dias).filter(d => d.fechado).length * XP.dia + this.voltasPremiadas().length * XP.volta + this.xpRevisoes();
+    return total + Object.values(Estado.dados.dias).filter(d => d.fechado).length * XP.dia + this.voltasPremiadas().length * XP.volta + this.xpRevisoes() + Pratica.xp();
   },
   // Cada nível pede 100 XP a mais que o anterior: 100, 200, 300...
   nivel(xp = this.xp()) {
@@ -359,11 +360,13 @@ const Progresso = {
 
   /* ---------- conquistas ---------- */
 
-  // raridade: 0 comum, 1 rara, 2 épica, 3 lendária. texto: como se ganha (sem ele, usa a meta e a unidade).
+  // raridade (o nível da conquista, pela dificuldade real): 0 comum (bronze), 1 rara (prata), 2 épica (roxo), 3 lendária (dourado).
+  // Não é salvo nos dados e não muda o XP: só a cor e a ordem. texto: como se ganha (sem ele, usa a meta e a unidade).
   // surpresa: não aparece em "próxima conquista", porque depende de um dia difícil ou de uma falta.
-  conquista(id, grupo, nome, icone, valor, meta, unidade, raridade = 0, { texto, surpresa = false } = {}) {
+  // desenho -> um nome de js/desenhos.js. Sem ele, vale DESENHO_DA_CONQUISTA (uma linha por conquista).
+  conquista(id, grupo, nome, icone, valor, meta, unidade, raridade = 0, { texto, surpresa = false, desenho = '' } = {}) {
     texto ||= `${decimal(meta, 0)}${unidade.startsWith('%') ? '' : ' '}${unidade}`;
-    return { id, grupo, nome, icone, valor, meta, unidade, raridade, texto, surpresa, ganhou: Boolean(Estado.dados.conquistas[id]), atingiu: valor >= meta };
+    return { id, grupo, nome, icone, valor, meta, unidade, raridade, texto, surpresa, desenho, ganhou: Boolean(Estado.dados.conquistas[id]), atingiu: valor >= meta };
   },
   // As que valem para a plataforma inteira, somando todos os cursos.
   conquistasGerais() {
@@ -380,7 +383,7 @@ const Progresso = {
     const seLigado = (recurso, lista) => lista.filter(x => x.ganhou || apoio()[recurso]);
     const unica = (id, grupo, nome, icone, valor, texto, raridade = 0, surpresa = false) => c(id, grupo, nome, icone, valor ? 1 : 0, 1, '', raridade, { texto, surpresa });
     return [
-      ...[[1, 'Primeira Faísca', 0], [3, 'Chama Acesa', 0], [7, 'Semana de Fogo', 0], [14, 'Fogueira', 1], [21, 'Hábito em Formação', 1], [30, 'Mês Imparável', 1], [60, 'Dois meses', 2], [66, 'Hábito Automático', 2], [100, 'Centurião', 2], [365, 'Um Ano de Fogo', 3]]
+      ...[[1, 'Primeira Faísca', 0], [3, 'Chama Acesa', 0], [7, 'Semana de Fogo', 1], [14, 'Fogueira', 1], [21, 'Hábito em Formação', 1], [30, 'Mês Imparável', 2], [60, 'Dois meses', 2], [66, 'Hábito Automático', 2], [100, 'Centurião', 3], [365, 'Um Ano de Fogo', 3]]
         .map(([n, nome, r]) => c(`seq-${n}`, 'Constância', nome, 'fogo', seq.recorde, n, n === 1 ? 'dia de estudo' : 'dias seguidos', r, n === 66 ? { texto: '66 dias seguidos, a média para um hábito pegar' } : {})),
       c('listas-7', 'Constância', 'Sete checklists', 'lista', listas, 7, 'checklists completas'),
       c('listas-30', 'Constância', 'Trinta checklists', 'lista', listas, 30, 'checklists completas', 1),
@@ -395,14 +398,17 @@ const Progresso = {
 
       c('pomo-1', 'Foco', 'Primeiro Foco', 'alvo', completos.length, 1, 'Pomodoro completo'),
       c('pomo-100', 'Foco', 'Cem Pomodoros', 'alvo', completos.length, 100, 'Pomodoros completos', 1),
-      c('foco-profundo', 'Foco', 'Foco Profundo', 'alvo', Math.max(0, ...Object.values(doDia)), 4, 'Pomodoros em um dia'),
+      c('foco-profundo', 'Foco', 'Foco Profundo', 'alvo', Math.max(0, ...Object.values(doDia)), 4, 'Pomodoros em um dia', 1),
       unica('sem-distracao', 'Foco', 'Sem Distração', 'alvo', completos.some(s => s.direto), 'Completar um Pomodoro sem pausar'),
       c('hora-marcada', 'Foco', 'Hora Marcada', 'relogio', this.planoSeguido(), 7, 'dias seguidos no horário do seu plano', 1),
-      ...[[1, 'Primeira hora', 0], [10, 'Dez horas', 0], [50, 'Cinquenta horas', 1], [100, 'Cem horas', 1], [250, 'Duzentas e cinquenta horas', 2], [500, 'Quinhentas horas', 2], [1000, 'Mil horas', 3]]
+      ...[[1, 'Primeira hora', 0], [10, 'Dez horas', 0], [50, 'Cinquenta horas', 1], [100, 'Cem horas', 2], [250, 'Duzentas e cinquenta horas', 2], [500, 'Quinhentas horas', 3], [1000, 'Mil horas', 3]]
         .map(([n, nome, r]) => c(`horas-${n}`, 'Foco', nome, 'relogio', horas, n, n === 1 ? 'hora de foco' : 'horas de foco', r)),
 
-      ...[[10, 'Dez vídeos', 0], [50, 'Cinquenta vídeos', 1], [100, 'Cem vídeos', 1]].map(([n, nome, r]) => c(`videos-${n}`, 'Progresso', nome, 'play', videos, n, 'vídeos assistidos', r)),
+      ...[[10, 'Dez vídeos', 0], [50, 'Cinquenta vídeos', 1], [100, 'Cem vídeos', 2]].map(([n, nome, r]) => c(`videos-${n}`, 'Progresso', nome, 'play', videos, n, 'vídeos assistidos', r)),
       c('modulos-3', 'Progresso', 'Colecionador de Módulos', 'mapa', modulos, 3, 'módulos completos', 2),
+
+      // Projetos e desafios práticos (js/pratica.js e js/projetos.js). Contam o que você construiu, nunca horas a mais.
+      ...this.conquistasDeProjetos(c, unica),
 
       ...seLigado('resumo', [c('resumo-1', 'Memória', 'Com Minhas Palavras', 'ideia', resumos, 1, 'resumo de vídeo'), c('resumo-20', 'Memória', 'Caderno da Memória', 'ideia', resumos, 20, 'resumos de vídeos', 1)]),
       ...seLigado('revisoes', [
@@ -415,11 +421,27 @@ const Progresso = {
       unica('planejador', 'Reflexão', 'Planejador', 'lista', plano.criadoEm, 'Montar o seu plano se-então'),
       unica('meu-porque', 'Reflexão', 'Meu Porquê', 'ideia', porque.em, 'Escrever por que você estuda'),
       ...seLigado('vitorias', [c('aprendi-7', 'Reflexão', 'Uma Linha por Dia', 'nota', anotados, 7, 'dias com algo anotado'), c('aprendi-30', 'Reflexão', 'Diário de Bordo', 'nota', anotados, 30, 'dias com algo anotado', 1)]),
-      ...seLigado('domingo', [c('domingo-4', 'Reflexão', 'Olhar a Semana', 'agenda', olhadas, 4, 'semanas revisadas')]),
+      ...seLigado('domingo', [c('domingo-4', 'Reflexão', 'Olhar a Semana', 'agenda', olhadas, 4, 'semanas revisadas', 1)]),
       ...seLigado('carta', [
         unica('carta', 'Reflexão', 'Carta para o Futuro', 'enviar', Estado.dados.cartas.length, 'Escrever uma carta para você ler depois'),
         unica('carta-aberta', 'Reflexão', 'Cápsula do Tempo', 'enviar', Estado.dados.cartas.some(x => x.aberta), 'Abrir uma carta que você escreveu', 1, true),
       ]),
+    ];
+  },
+  conquistasDeProjetos(c, unica) {
+    const feitos = Pratica.feitos(), desafios = feitos.filter(f => f.tipo === 'desafio'), exercicios = feitos.filter(f => f.tipo === 'exercicio');
+    const projetos = Estado.dados.projetos, dados = f => (Catalogo.praticos[f.curso] || []).find(x => x.id === f.id);
+    return [
+      c('maos-na-massa', 'Projetos', 'Mãos na Massa', 'ferramenta', desafios.length, 1, 'desafio prático feito'),
+      c('construtor', 'Projetos', 'Construtor', 'ferramenta', desafios.length, 5, 'desafios práticos feitos', 1),
+      c('obra-completa', 'Projetos', 'Obra Completa', 'ferramenta', desafios.length, 15, 'desafios práticos feitos', 2),
+      c('praticante', 'Projetos', 'Praticante', 'alvo', exercicios.length, 10, 'exercícios feitos na prática'),
+      c('relampago', 'Projetos', 'Relâmpago', 'raio', desafios.filter(f => dados(f)?.tempo === '15 min').length, 3, 'desafios de 15 minutos'),
+      unica('automatizador', 'Projetos', 'Automatizador', 'ferramenta', desafios.some(f => dados(f)?.automacao), 'Fazer um desafio que automatiza algo do computador', 1),
+      c('portfolio-vivo', 'Projetos', 'Portfólio Vivo', 'estrela', projetos.filter(p => p.link).length, 3, 'projetos com link na vitrine', 1),
+      unica('projeto-de-fase', 'Projetos', 'Projeto de Fase', 'bandeira', projetos.some(p => p.origem === 'fase'), 'Registrar um projeto de fase do mapa', 2),
+      c('vitrine-cheia', 'Projetos', 'Vitrine Cheia', 'coroa', projetos.length, 10, 'projetos na vitrine', 3),
+      unica('turbinado', 'Projetos', 'Turbinado', 'raio', desafios.some(f => f.turbinada), 'Fazer a versão turbinada de um desafio', 2, true),
     ];
   },
   // As de um curso. O roadmap só entra se o curso tiver um. Curso ainda vazio não tem nenhuma.
@@ -430,7 +452,7 @@ const Progresso = {
     const vistos = curso.videos.filter(v => this.visto(curso, v)).length;
     return [
       c(`${curso.id}-video-1`, curso.nome, 'Primeiro Vídeo', 'play', vistos, 1, 'vídeo assistido'),
-      ...[[25, 0], [50, 1], [75, 1], [100, 3]].map(([n, r]) => c(`${curso.id}-pct-${n}`, curso.nome, n === 100 ? 'Curso completo' : `${n}% do curso`, 'bandeira', pct, n, '% concluído', r)),
+      ...[[25, 1], [50, 2], [75, 2], [100, 3]].map(([n, r]) => c(`${curso.id}-pct-${n}`, curso.nome, n === 100 ? 'Curso completo' : `${n}% do curso`, 'bandeira', pct, n, '% concluído', r)),
       ...(curso.modulos.length > 1 ? curso.modulos.filter(m => m.conta.length).map(m => c(`${curso.id}-mod-${m.id}`, curso.nome, `${m.nome}: completo`, m.icone || 'bandeira', this.percentualModulo(curso, m), 100, '% do módulo', 1)) : []),
       ...(curso.roadmap ? [
         c(`${curso.id}-trilha-25`, curso.nome, 'Além do curso', 'mapa', mapa, 25, '% do Roadmap', 1),
@@ -481,9 +503,9 @@ const Progresso = {
     for (const c of this.listaConquistas()) {
       if (!c.atingiu || c.ganhou) continue;
       Estado.dados.conquistas[c.id] = Date.now();
-      if (c.id.endsWith('-pct-100')) eventos.push({ tipo: 'curso', grande: true, icone: 'trofeu', titulo: `${c.grupo}: curso completo!`, texto: 'Você passou por tudo. Que jornada.' });
-      else if (c.id.includes('-mod-')) eventos.push({ tipo: 'modulo', grande: true, icone: c.icone, titulo: c.nome, texto: `Mais um módulo de ${c.grupo} concluído.` });
-      else eventos.push({ tipo: 'conquista', grande: true, icone: c.icone, titulo: c.nome, texto: `${c.texto}.`, raridade: c.raridade });
+      if (c.id.endsWith('-pct-100')) eventos.push({ tipo: 'curso', grande: true, icone: 'trofeu', conquista: c, titulo: `${c.grupo}: curso completo!`, texto: 'Você passou por tudo. Que jornada.' });
+      else if (c.id.includes('-mod-')) eventos.push({ tipo: 'modulo', grande: true, icone: c.icone, conquista: c, titulo: c.nome, texto: `Mais um módulo de ${c.grupo} concluído.` });
+      else eventos.push({ tipo: 'conquista', grande: true, icone: c.icone, conquista: c, titulo: c.nome, texto: `${c.texto}.`, raridade: c.raridade });
     }
     const { n } = this.nivel();
     if (n > (cel.nivel || 1)) {

@@ -167,6 +167,7 @@ const Assistir = {
     const p = this.dados();
     p.vistos = Trechos.juntar(p.vistos, de, ate);
     p.dur = Math.round(this.player?.getDuration?.() || p.dur || this.duracaoDe(this.curso, this.video));
+    Historico.assistiu(this.curso, this.video, andou, ate);   // uma linha no Histórico (js/historico.js)
     this.conferirConclusao();
     return true;
   },
@@ -353,6 +354,7 @@ function telaAssistir(curso) {
   if (!v) return `<section class="cartao assistir-vazio"><h1>Vídeo não encontrado</h1><p class="suave">Ele pode ter saído da lista do curso.</p>${voltar}</section>`;
   const id = idDoYoutube(curso, v), nota = Estado.verVideo(v).nota || '';
   if (!id) return `<section class="cartao assistir-vazio"><h1>${esc(v.titulo)}</h1><p class="suave">Este vídeo ainda não tem o id do YouTube, então não dá para tocar aqui.</p><div class="acoes">${Progresso.linkVideo(curso, v) ? `<a class="botao principal" href="${esc(Progresso.linkVideo(curso, v))}" target="_blank" rel="noopener">${icone('externo')}Abrir no YouTube</a>` : ''}${voltar}</div></section>`;
+  if (Pratica.bloqueia(curso, v)) return telaTrava(curso, v);   // vídeo novo esperando a prática (js/pratica.js)
   UI.gaveta ??= true;
   const cinema = Estado.dados.config.player.cinema;
   return `<div class="assistir" data-video="${esc(v.id)}">

@@ -82,23 +82,66 @@
 .grade .cartao > .miudo { margin-top: 12px; }
 .passo.cartao > .miudo { margin-top: 0; }
 
-/* ---------- raridade das conquistas ---------- */
-.rar-0 { --rar: #8FA3BD; --rar-texto: #A9BAD0; --rar-sobre: #0A1424; }
-.rar-1 { --rar: #4C9DFF; --rar-texto: #7DB8FF; --rar-sobre: #03152E; }
+/* ---------- níveis das conquistas: Comum (bronze), Rara (prata), Épica (roxo), Lendária (dourado) ---------- */
+.rar-0 { --rar: #C98349; --rar-texto: #E2A57A; --rar-sobre: #2A1406; }
+.rar-1 { --rar: #B9C5D6; --rar-texto: #D3DCE8; --rar-sobre: #18202B; }
 .rar-2 { --rar: #B07CFF; --rar-texto: #C9A6FF; --rar-sobre: #1B0838; }
-.rar-3 { --rar: #FFB020; --rar-texto: #FFC75C; --rar-sobre: #2B1A00; }
-[data-tema='claro'] .rar-0 { --rar-texto: #4B5D76; }
-[data-tema='claro'] .rar-1 { --rar-texto: #0F5CB8; }
+.rar-3 { --rar: #FFC23D; --rar-texto: #FFD36B; --rar-sobre: #2B1A00; }
+[data-tema='claro'] .rar-0 { --rar: #B86B2E; --rar-texto: #8A4A16; }
+[data-tema='claro'] .rar-1 { --rar: #8E9CB0; --rar-texto: #4E5D73; }
 [data-tema='claro'] .rar-2 { --rar-texto: #6B30C4; }
-[data-tema='claro'] .rar-3 { --rar-texto: #8A5300; }
+[data-tema='claro'] .rar-3 { --rar: #E0A100; --rar-texto: #7D5300; }
+/* secreta ainda não ganha: cinza neutro, sem revelar o nível */
+.selo-cartao.secreta { --rar: #8B919C; --rar-texto: var(--suave); --rar-sobre: #15181E; }
+
 .raridade { font-size: .82rem; font-weight: 650; color: var(--rar-texto); }
-.selo-cartao.ganhou { border-color: color-mix(in oklab, var(--rar) 50%, transparent); }
 [class*='rar-'] .selo.ganhou { background: linear-gradient(160deg, color-mix(in oklab, var(--rar) 62%, white), var(--rar)); color: var(--rar-sobre); }
 [class*='rar-'] .selo:not(.ganhou) { color: var(--rar-texto); }
 [class*='rar-'] .barra span { background: var(--rar); }
-.raridades { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: .94rem; color: var(--suave); }
-.raridades li { display: flex; align-items: center; gap: 8px; }
-.raridades i { width: 12px; height: 12px; border-radius: 4px; background: var(--rar); }
+
+/* cartão INTEIRO na cor do nível: degradê forte na ganha, suave (mas visível) na bloqueada */
+.selo-cartao { position: relative; overflow: hidden; isolation: isolate;
+  transition: transform .6s cubic-bezier(.34, 1.4, .64, 1), box-shadow .4s ease, border-color .2s ease; }   /* a volta "assenta" com um leve balanço */
+.selo-cartao.ganhou { background: linear-gradient(160deg, color-mix(in oklab, var(--rar) 32%, var(--cartao)) 0%, color-mix(in oklab, var(--rar) 12%, var(--cartao)) 55%, var(--cartao) 100%);
+  border-color: color-mix(in oklab, var(--rar) 60%, transparent); box-shadow: 0 0 0 1px color-mix(in oklab, var(--rar) 22%, transparent), 0 0 22px -12px var(--rar); }
+.selo-cartao.ganhou.rar-3 { box-shadow: 0 0 0 1px color-mix(in oklab, var(--rar) 45%, transparent), 0 0 34px -10px var(--rar); }
+.selo-cartao.bloqueada { background: linear-gradient(160deg, color-mix(in oklab, var(--rar) 13%, var(--cartao)) 0%, var(--cartao) 75%); border-color: color-mix(in oklab, var(--rar) 24%, var(--linha)); }
+.selo-cartao.ganhou h3, .selo-cartao.bloqueada h3 { color: var(--texto); }
+.selo-cartao.bloqueada .raridade { color: color-mix(in oklab, var(--rar-texto) 75%, var(--suave)); }
+.selo-cartao.bloqueada .barra span { background: color-mix(in oklab, var(--rar) 60%, var(--suave)); }
+
+/* reflexo que segue o mouse (a posição vem de js/efeitos.js: --gx e --gy) */
+.selo-cartao::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit; opacity: 0; transition: opacity .35s ease;
+  background: radial-gradient(240px circle at var(--gx, 50%) var(--gy, 0%), color-mix(in oklab, var(--rar) 40%, transparent), transparent 65%),
+    radial-gradient(140px circle at var(--gx, 50%) var(--gy, 0%), rgb(255 255 255 / .16), transparent 70%); }
+
+/* "Peso": levanta com sombra grande e funda e inclina em 3D seguindo o mouse (classe .inclinado, só com mouse) */
+.selos .selo-cartao.inclinado { transform: perspective(800px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-8px) scale(1.02);
+  transition: transform .12s ease-out, box-shadow .3s ease, border-color .2s ease;
+  box-shadow: 0 34px 50px -24px rgb(0 0 0 / .7), 0 0 0 1px color-mix(in oklab, var(--rar) 50%, transparent), 0 0 40px -16px var(--rar); }
+.selos .selo-cartao.inclinado::after { opacity: 1; }
+.selos .selo-cartao.ganhou.rar-3.inclinado { box-shadow: 0 40px 60px -24px rgb(0 0 0 / .75), 0 0 0 1px color-mix(in oklab, var(--rar) 70%, transparent), 0 0 60px -12px var(--rar); }
+.selos .selo-cartao.ganhou.rar-3.inclinado .selo-desenho { transform: scale(1.08); }
+.selos .selo-cartao.bloqueada.inclinado { transform: perspective(800px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-3px);
+  box-shadow: 0 18px 30px -20px rgb(0 0 0 / .55); border-color: color-mix(in oklab, var(--rar) 40%, var(--linha)); }
+.selos .selo-cartao.bloqueada.inclinado::after { opacity: .55; }
+.selos .selo-cartao.bloqueada:not(.secreta).inclinado .desenho-conquista { --selo-fundo: color-mix(in oklab, var(--rar) 34%, var(--cartao2)); }
+.selo-cartao .selo-desenho { transition: transform .3s ease; }
+
+/* Tab: o mesmo destaque, sem inclinar */
+.selo-cartao:focus-visible { outline: 2px solid var(--rar); outline-offset: 2px; transform: translateY(-4px); box-shadow: 0 24px 40px -22px rgb(0 0 0 / .6), 0 0 34px -14px var(--rar); }
+.selo-cartao:focus-visible::after { opacity: .7; }
+.selo-cartao.bloqueada:focus-visible:not(.secreta) .desenho-conquista { --selo-fundo: color-mix(in oklab, var(--rar) 34%, var(--cartao2)); }
+
+/* menos movimento (sistema ou Ajustes > Aparência): só muda a cor */
+.calmo .selo-cartao, .calmo .selo-cartao .selo-desenho { transform: none !important; }
+.calmo .selo-cartao::after { display: none; }
+
+/* filtro por nível, com "X de Y" */
+.niveis-conquista { flex-wrap: wrap; }
+.niveis-conquista button { display: inline-flex; align-items: center; gap: 7px; }
+.niveis-conquista i { width: 11px; height: 11px; border-radius: 4px; background: var(--rar); }
+.niveis-conquista small { color: var(--suave); font-weight: 500; }
 .proxima-conquista { display: flex; align-items: center; gap: 20px; border-color: color-mix(in oklab, var(--rar) 45%, transparent); }
 .proxima-conquista > div { flex: 1; min-width: 0; display: grid; gap: 5px; }
 .proxima-conquista .selo { flex: none; margin: 0; width: 84px; height: 84px; }
@@ -115,3 +158,26 @@
   .proxima-conquista { gap: 14px; }
   .proxima-conquista .selo { width: 62px; height: 62px; }
 }
+
+/* ---------- desenhos das conquistas (js/desenhos.js) ---------- */
+.selo-desenho { display: grid; place-items: center; width: 84px; height: 84px; margin-bottom: 4px; flex: none; }
+.selo-desenho svg { width: 100%; height: 100%; overflow: visible; }
+.desenho-conquista { --selo-fundo: var(--rar); --selo-borda: color-mix(in oklab, var(--rar) 55%, white); --selo-tinta: var(--rar-sobre); --selo-brilho: rgb(255 255 255 / .22); color: var(--selo-tinta); }
+.dc-fundo { fill: var(--selo-fundo); stroke: var(--selo-borda); stroke-width: 2; stroke-linejoin: round; }
+.dc-brilho { fill: var(--selo-brilho); }
+.dc-anel { fill: none; stroke: var(--selo-tinta); stroke-width: 1.2; opacity: .35; }
+.dc-gema { fill: var(--selo-tinta); opacity: .5; }
+.dc-faisca, .dc-coroa { fill: var(--rar); }
+.dc-coroa { stroke: var(--selo-borda); stroke-width: 1; stroke-linejoin: round; }
+.dc-desenho { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.dc-placa { fill: var(--selo-tinta); opacity: .85; }
+.dc-numero { fill: var(--selo-fundo); font: 750 7.5px var(--corpo); }
+/* bloqueada: a cor do nível bem mais apagada; secreta: cinza neutro (a cor vem de .selo-cartao.secreta) */
+.bloqueada .desenho-conquista, .selo-desenho.bloqueada .desenho-conquista {
+  --selo-fundo: color-mix(in oklab, var(--rar) 22%, var(--cartao2)); --selo-borda: color-mix(in oklab, var(--rar) 40%, var(--linha));
+  --selo-tinta: color-mix(in oklab, var(--rar-texto) 80%, var(--suave)); --selo-brilho: transparent; }
+.bloqueada .dc-coroa, .bloqueada .dc-faisca, .selo-desenho.bloqueada .dc-coroa, .selo-desenho.bloqueada .dc-faisca { fill: color-mix(in oklab, var(--rar) 40%, var(--cartao2)); }
+.perto .selo-desenho { width: 44px; height: 44px; margin: 0; }
+.proxima-conquista .selo-desenho { width: 92px; height: 92px; margin: 0; }
+.festa .selo-desenho { width: 120px; height: 120px; margin: 0 auto 6px; }
+@media (max-width: 560px) { .proxima-conquista .selo-desenho { width: 66px; height: 66px; } }

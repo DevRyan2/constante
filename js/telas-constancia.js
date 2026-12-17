@@ -8,6 +8,10 @@
 // O que estudar agora: { prox, titulo, detalhe, miniatura, botao }.
 // Mostra sempre o próximo vídeo, com o Pomodoro parado, rodando ou pausado. O Pomodoro aparece à parte, em focoDeAgora().
 function passoDeAgora(curso) {
+  // Prática pendente: o próximo passo é ela (o vídeo novo espera).
+  const trava = Pratica.trava(curso);
+  if (trava) return { titulo: trava.tipo === 'desafio' ? 'Antes de seguir: 1 desafio' : 'Antes de seguir: 1 prática de 10 min', detalhe: `Você concluiu ${trava.feitos} vídeos. Aulas já vistas, revisões e o Pomodoro continuam abertos.`,
+    botao: `<button class="botao principal grande" data-acao="abrirPratica" data-id="${curso.id}">${icone('iniciar')}Fazer a prática</button>` };
   const prox = Progresso.proximo(curso);
   if (!prox) {
     const vazio = !curso.videos.length;

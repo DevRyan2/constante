@@ -54,6 +54,7 @@ const ICONES = {
   javascript: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M11 10.5v4.7a1.6 1.6 0 0 1-3.1.5"/><path d="M17 11.9c-.2-.9-.8-1.4-1.7-1.4s-1.700.5-1.7 1.4c0 2 3.5 1.2 3.5 3.3 0 1-.8 1.6-1.8 1.6s-1.700-.5-1.9-1.4"/>',
   lupa: '<circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 4 4"/>',
   lapis: '<path d="M4.5 19.5h4l10-10-4-4-10 10z"/><path d="m13 7 4 4"/>',
+  ferramenta: '<path d="M14.500 4a5 5 0 0 0-4.600 7L4 16.900A1.900 1.900 0 0 0 6.700 19.600l5.900-5.900A5 5 0 0 0 19 9l-2.800 1-1.900-1.900 1-2.800z"/>',
   python: '<path d="M8.5 12H6a2.5 2.5 0 0 1-2.5-2.500v-1A2.5 2.5 0 0 1 6 6h2.500V5.500A2.5 2.5 0 0 1 11 3h2a2.5 2.5 0 0 1 2.5 2.500V9a3 3 0 0 1-3 3h-4z"/><path d="M15.5 12H18a2.5 2.5 0 0 1 2.5 2.500v1A2.5 2.5 0 0 1 18 18h-2.500v.5A2.5 2.5 0 0 1 13 21h-2a2.5 2.5 0 0 1-2.5-2.500V15a3 3 0 0 1 3-3h4z"/><path d="M11.5 6h.01M12.5 18h.01" stroke-width="2.2"/>',
 };
 const icone = (nome, classe = '') => `<svg class="icone ${classe}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[nome] || ICONES.alvo}</svg>`;
@@ -200,7 +201,8 @@ const Interface = {
     const conquistas = eventos.filter(e => e.tipo === 'conquista');
     if (conquistas.length > 1) {
       const nomes = conquistas.slice(0, 4).map(e => e.titulo).join(', ') + (conquistas.length > 4 ? ` e mais ${conquistas.length - 4}` : '');
-      eventos = [...eventos.filter(e => e.tipo !== 'conquista'), { tipo: 'conquista', grande: true, icone: 'trofeu', titulo: `${conquistas.length} conquistas`, texto: `${nomes}.`, raridade: Math.max(...conquistas.map(e => e.raridade || 0)) }];
+      const raridade = Math.max(...conquistas.map(e => e.raridade || 0));
+      eventos = [...eventos.filter(e => e.tipo !== 'conquista'), { tipo: 'conquista', grande: true, icone: 'trofeu', conquista: { id: 'varias', ganhou: true, raridade, desenho: 'trofeu' }, titulo: `${conquistas.length} conquistas`, texto: `${nomes}.`, raridade }];
     }
     if (eventos.some(e => e.mini)) this.confete({ quantidade: 40, forca: 0.7 });
     eventos.forEach(e => { if (e.grande) this.fila.push(e); else this.aviso(`${e.titulo}${/[!?.]$/.test(e.titulo) ? '' : '.'} ${e.texto}`, 'fogo'); });
@@ -222,7 +224,7 @@ const Interface = {
     el.setAttribute('role', 'status');
     el.classList.add(`festa-${e.tipo}`);
     if (e.raridade !== undefined) el.classList.add(`rar-${e.raridade}`);
-    const figura = e.tipo === 'recorde' ? `<span class="festa-chama">${chama(true, '', Progresso.sequencia().atual)}</span>` : `<span class="selo ganhou">${icone(e.icone || 'lista')}</span>`;
+    const figura = e.tipo === 'recorde' ? `<span class="festa-chama">${chama(true, '', Progresso.sequencia().atual)}</span>` : e.conquista ? `<span class="selo-desenho festa-desenho">${desenhoConquista({ ...e.conquista, ganhou: true })}</span>` : `<span class="selo ganhou">${icone(e.icone || 'lista')}</span>`;
     el.innerHTML = `<span class="raios" aria-hidden="true"></span><div class="festa-cartao">${figura}${e.raridade !== undefined ? `<span class="raridade">${RARIDADES[e.raridade]}</span>` : ''}<h2>${esc(e.titulo)}</h2><p>${esc(e.texto)}</p>${this.fila.length ? `<small class="miudo">Tem mais ${this.fila.length}</small>` : ''}</div>`;
     document.body.append(el);
     this.confete();
@@ -272,7 +274,7 @@ const Interface = {
       balao.style.left = `${limitar(r.left + r.width / 2 - b.width / 2, 8, innerWidth - b.width - 8)}px`;
       balao.style.top = `${r.top - b.height - 8 < 8 ? r.bottom + 8 : r.top - b.height - 8}px`;
     };
-    document.addEventListener('pointerover', e => mostrar(e.target.closest?.('[data-dica]')));
+    document.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') mostrar(e.target.closest?.('[data-dica]')); });   // no toque, a dica não aparece nem fica grudada
     document.addEventListener('focusin', e => mostrar(e.target.closest?.('[data-dica]')));
     document.addEventListener('focusout', () => mostrar(null));
     document.addEventListener('click', () => mostrar(null));

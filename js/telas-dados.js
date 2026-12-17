@@ -60,12 +60,42 @@ function telaConquistas(curso) {
   const grupos = [...new Set(lista.map(c => c.grupo))], [proxima] = Progresso.proximasConquistas(so, 1);
   return `<div class="titulo-tela"><div><h1>Conquistas</h1><p class="suave">${ganhas} de ${lista.length} conquistadas. Uma conquista ganha é sua para sempre.</p></div>${filtroDeCurso(curso)}</div>
     ${cartaoNivel()}
-    ${proxima ? `<section class="cartao proxima-conquista rar-${proxima.raridade}"><span class="selo">${icone(proxima.icone)}</span><div><p class="suave">Próxima conquista</p><h2>${esc(proxima.nome)}</h2><p class="suave">${esc(proxima.texto)}</p>${barra(Math.min(100, proxima.valor / proxima.meta * 100), 'Próxima conquista')}<small>${quantoFalta(proxima)}</small></div></section>` : ''}
-    <ul class="raridades">${RARIDADES.map((nome, r) => `<li class="rar-${r}"><i></i>${nome}: ${lista.filter(c => c.raridade === r && c.ganhou).length} de ${lista.filter(c => c.raridade === r).length}</li>`).join('')}</ul>
-    ${grupos.map(g => `<section><h2 class="solto">${esc(g)}</h2><div class="selos">${lista.filter(c => c.grupo === g).map(c => {
-      const pct = Math.min(100, c.valor / c.meta * 100);
-      return `<article class="cartao selo-cartao rar-${c.raridade} ${c.ganhou ? 'ganhou' : ''}"><span class="selo ${c.ganhou ? 'ganhou' : ''}">${icone(c.icone)}</span><span class="raridade">${RARIDADES[c.raridade]}</span><h3>${esc(c.nome)}</h3><p>${esc(c.texto)}</p>${c.ganhou ? `<small>${dataCurta(chaveDia(new Date(Estado.dados.conquistas[c.id])))}</small>` : c.meta === 1 ? '' : `${barra(pct, c.nome)}<small>${quantoFalta(c)}</small>`}</article>`;
-    }).join('')}</div></section>`).join('')}`;
+    ${proxima ? `<section class="cartao proxima-conquista rar-${proxima.raridade}"><span class="selo-desenho bloqueada">${desenhoConquista(proxima)}</span><div><p class="suave">Próxima conquista</p><h2>${esc(proxima.nome)}</h2><p class="suave">${esc(proxima.texto)}</p>${barra(Math.min(100, proxima.valor / proxima.meta * 100), 'Próxima conquista')}<small>${quantoFalta(proxima)}</small></div></section>` : ''}
+    ${filtroDeNivel(lista)}
+    ${grupos.map(g => {
+      const cartoes = lista.filter(c => c.grupo === g && passaNoNivel(c)).map(cartaoConquista).join('');
+      return cartoes ? `<section><h2 class="solto">${esc(g)}</h2><div class="selos">${cartoes}</div></section>` : '';
+    }).join('') || '<p class="suave">Nenhuma conquista neste nível ainda.</p>'}`;
+}
+
+/* ---------- níveis: Comum (bronze), Rara (prata), Épica (roxo) e Lendária (dourado) ---------- */
+
+// Secreta: aparece como "???" até ser ganha, sem revelar nem o nível.
+const secreta = c => c.surpresa && !c.ganhou;
+const passaNoNivel = c => UI.nivelConquista === 'todos' || (UI.nivelConquista === 'secretas' ? c.surpresa : !secreta(c) && String(c.raridade) === UI.nivelConquista);
+
+function filtroDeNivel(lista) {
+  const contar = filtro => { const l = lista.filter(filtro); return `${l.filter(c => c.ganhou).length} de ${l.length}`; };
+  const botoes = [['todos', 'Todas', contar(() => true)], ...RARIDADES.map((nome, r) => [String(r), nome, contar(c => c.raridade === r && !secreta(c))]), ['secretas', 'Secretas:', `${contar(c => c.surpresa)} descobertas`]];
+  return `<div class="grupo niveis-conquista" role="group" aria-label="Filtrar por nível">${botoes.map(([id, nome, n]) => `<button class="${/^\d$/.test(id) ? `rar-${id}` : ''}" data-acao="nivelConquista" data-id="${id}" aria-pressed="${UI.nivelConquista === id}">${/^\d$/.test(id) ? '<i aria-hidden="true"></i>' : ''}${nome} <small>${n}</small></button>`).join('')}</div>`;
+}
+
+// O que aparece ao passar o mouse ou ao chegar pelo Tab.
+function dicaConquista(c) {
+  if (secreta(c)) return 'Algo especial te espera.';
+  const nivel = `Nível: ${RARIDADES[c.raridade]}.`;
+  if (c.ganhou) return `${c.nome}. ${c.texto}. ${nivel} Conquistada em ${new Date(Estado.dados.conquistas[c.id]).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })}.`;
+  return `${c.nome}. ${nivel} Para ganhar: ${c.texto}.${c.meta > 1 ? ` Agora: ${decimal(c.valor)} de ${decimal(c.meta, 0)}.` : ''}`;
+}
+
+function cartaoConquista(c) {
+  const s = secreta(c), pct = Math.min(100, c.valor / c.meta * 100);
+  return `<article class="cartao selo-cartao rar-${c.raridade} ${c.ganhou ? 'ganhou' : 'bloqueada'} ${s ? 'secreta' : ''}" tabindex="0" data-dica="${esc(dicaConquista(c))}">
+    <span class="selo-desenho">${desenhoConquista(c)}</span>
+    <span class="raridade">${s ? 'Secreta' : RARIDADES[c.raridade]}${c.ganhou ? '' : ' · bloqueada'}</span>
+    <h3>${s ? '???' : esc(c.nome)}</h3><p>${s ? '???' : esc(c.texto)}</p>
+    ${c.ganhou ? `<small>${dataCurta(chaveDia(new Date(Estado.dados.conquistas[c.id])))}</small>` : s || c.meta === 1 ? '' : `${barra(pct, c.nome)}<small>${quantoFalta(c)}</small>`}
+  </article>`;
 }
 
 /* ---------- ajustes ---------- */
@@ -82,7 +112,7 @@ function telaAjustes(curso) {
       <section class="cartao"><h2>Pomodoro</h2>
         <div class="campos">${numero('Foco', 'pomodoro.foco', p.foco, 1, 180, 'min')}${numero('Pausa curta', 'pomodoro.curta', p.curta, 1, 60, 'min')}${numero('Pausa longa', 'pomodoro.longa', p.longa, 1, 120, 'min')}${numero('Ciclos até a pausa longa', 'pomodoro.ciclos', p.ciclos, 1, 12)}</div>
         ${chaveLiga('Escurecer a tela na pausa', 'pomodoro.escurecer', p.escurecer, 'Quando o foco acaba, a pausa começa sozinha e o tempo dela aparece no meio da tela. Dá para fechar a qualquer momento')}
-        ${chaveLiga('Iniciar a pausa sozinha', 'pomodoro.autoPausa', p.autoPausa || p.escurecer, p.escurecer ? 'Já acontece com "Escurecer a tela na pausa" ligado' : '').replace('data-config="pomodoro.autoPausa"', `data-config="pomodoro.autoPausa" ${p.escurecer ? 'disabled' : ''}`)}${chaveLiga('Iniciar o próximo foco sozinho', 'pomodoro.autoFoco', p.autoFoco)}
+        ${chaveLiga('Iniciar a pausa sozinha', 'pomodoro.autoPausa', p.autoPausa || p.escurecer, p.escurecer ? 'Já acontece com "Escurecer a tela na pausa" ligado' : '').replace('data-config="pomodoro.autoPausa"', `data-config="pomodoro.autoPausa" ${p.escurecer ? 'disabled' : ''}`)}
         ${chaveLiga('Notificações do sistema', 'pomodoro.notificar', p.notificar && Aviso.permitido(), notificacoes)}
         <div class="campos"><label class="campo"><span>Som do alarme</span><select data-config="pomodoro.som">${[['sino', 'Sino'], ['digital', 'Digital'], ['suave', 'Suave'], ['nenhum', 'Sem som']].map(([v, n]) => `<option value="${v}" ${p.som === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="campo"><span>Volume</span><input type="range" min="0" max="100" value="${p.volume}" data-config="pomodoro.volume"></label></div>
@@ -120,7 +150,11 @@ function telaAjustes(curso) {
       ${!curso ? `<section class="cartao"><h2>Opções de cada curso</h2><p class="suave">Checklist e nível dos exercícios ficam dentro do curso.</p><div class="acoes">${listaDeCursos().map(x => `<a class="botao" href="#/${x.id}/ajustes">${icone(x.icone)}${esc(x.nome)}</a>`).join('')}</div></section>` : Recomendador.tem(curso) ? `<section class="cartao"><h2>${esc(curso.nome)}</h2>
         <div class="campo"><span>Seu nível nos exercícios</span><div class="acoes">${botoesDeNivel(curso)}</div></div></section>` : ''}
 
+      ${curso ? ajustesPratica(curso) : ''}
+
       ${ajustesAvancados(curso)}
+
+      ${Sobre.cartao()}
     </div>`;
 }
 

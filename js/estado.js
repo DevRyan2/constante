@@ -23,11 +23,12 @@ const TAREFAS_PADRAO = () => [
 ];
 // Ficha vazia de um curso.
 // pesos -> de vídeos e tópicos. pesosModulos -> dos módulos. nivel -> null até você responder na tela de exercícios.
-const fichaCurso = () => ({ videos: {}, pesos: {}, pesosModulos: {}, temas: {}, canal: '', ajuste: 0, nivel: null, tarefas: TAREFAS_PADRAO() });
+// praticaCada / desafioCada -> a cada quantos vídeos concluídos vem 1 exercício / 1 desafio obrigatório (0 desliga).
+const fichaCurso = () => ({ videos: {}, pesos: {}, pesosModulos: {}, temas: {}, canal: '', ajuste: 0, nivel: null, tarefas: TAREFAS_PADRAO(), praticaCada: 5, desafioCada: 12 });
 
 function estadoInicial() {
   return {
-    versao: 6,
+    versao: 8,
     criadoEm: Date.now(),
     xpDesde: Date.now(),   // a partir daqui vale a tabela nova de XP (veja XP em progresso.js)
     regrasDesde: '',       // dia em que os dados viraram versão 5. Vazio para quem começou nela
@@ -67,6 +68,14 @@ function estadoInicial() {
     avisos: {},         // explicações que você já leu, e o que elas precisam mostrar
     pomo: null,         // estado do cronômetro (veja pomodoro.js)
     ultimoCurso: null,  // para o botão "Continuar de onde parei"
+    // Histórico de vídeos (js/historico.js): { id, curso, video, quando, origem ('player', 'marcado' ou 'antigo'), seg, pos }
+    historico: [],
+    // Prática obrigatória (js/pratica.js), por curso: { feitos: [{ tipo, id, quando, dia, texto, link, turbinada }], adiado, opcoes }
+    praticas: {},
+    projetos: [],       // Vitrine (js/projetos.js): { id, origem, curso, ref, nome, data, descricao, link }
+    praticaDesde: 0,    // os vídeos vistos antes disto não contam para a prática obrigatória
+    refazer: [],        // "Estou travado" (js/travado.js): soluções vistas, para refazer depois: { chave, curso, tipo, id, dia }
+    ambiente: {},       // "Preparar ambiente" (js/ambiente.js): id do item -> dia em que marcou "já instalei"
     ultimoBackup: null,
     adiarBackup: null,
   };
@@ -210,13 +219,18 @@ const Estado = {
     for (const v of Object.values(limpo.cursos).flatMap(f => Object.values(f.videos))) {
       if (v.resumo && !ehTexto(v.resumo.texto)) delete v.resumo;
       if (v.rev && !(Array.isArray(v.rev.feitas) && Number.isInteger(v.rev.passo) && ehTexto(v.rev.proxima))) delete v.rev;
-      if (v.player) {
+      if (v.player) {   // (o Histórico é conferido logo abaixo, fora deste laço)
         const p = v.player, numero = n => Number.isFinite(n) && n >= 0;
         if (!p || typeof p !== 'object' || !numero(p.pos) || !numero(p.dur) || !Array.isArray(p.vistos)) delete v.player;
         else p.vistos = p.vistos.filter(t => Array.isArray(t) && numero(t[0]) && numero(t[1]) && t[1] >= t[0]);
       }
     }
     if (!/^[0-6]$/.test(limpo.config.descanso.dia)) limpo.config.descanso = { dia: '', desde: '' };
+    limpo.historico = limpo.historico.filter(h => h && typeof h.curso === 'string' && typeof h.video === 'string' && Number.isFinite(h.quando));
+    limpo.projetos = limpo.projetos.filter(p => p && typeof p.nome === 'string');
+    limpo.refazer = Array.isArray(limpo.refazer) ? limpo.refazer.filter(r => r && typeof r.chave === 'string') : [];
+    if (!limpo.ambiente || typeof limpo.ambiente !== 'object' || Array.isArray(limpo.ambiente)) limpo.ambiente = {};
+    for (const [id, p] of Object.entries(limpo.praticas)) if (!p || !Array.isArray(p.feitos)) delete limpo.praticas[id]; else p.feitos = p.feitos.filter(f => f && typeof f.id === 'string' && Number.isFinite(f.quando));
     for (const ficha of Object.values(limpo.cursos)) ficha.tarefas = ficha.tarefas.filter(t => t && typeof t.id === 'string' && typeof t.tipo === 'string');
     this.dados = limpo;
     this.bloqueado = '';

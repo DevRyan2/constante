@@ -13,3 +13,6 @@ backups/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Anotações e cópias de trabalho que só ficam neste computador
+notas-privadas/

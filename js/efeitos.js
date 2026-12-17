@@ -31,6 +31,38 @@ const Efeitos = {
     this.atualizar();
     this.criarFundo();
     this.ligarCartoes();
+    this.ligarConquistas();
+  },
+
+  // Conquistas com "peso": o cartão inclina seguindo o mouse e o reflexo acompanha (CSS: .selo-cartao.inclinado).
+  // Só com mouse e com os efeitos ligados; no toque e com "menos movimento", nada disso acontece.
+  // No máximo uma atualização por quadro, para a tela não ficar lenta.
+  ligarConquistas() {
+    const fino = matchMedia('(hover: hover) and (pointer: fine)');
+    let alvo = null, evento = null, quadro = 0;
+    const soltar = () => { alvo?.classList.remove('inclinado'); alvo = null; };   // a volta devagar ("assentar") vem do CSS
+    const aplicar = () => {
+      quadro = 0;
+      if (!alvo || !evento || !alvo.isConnected) return soltar();
+      const r = alvo.getBoundingClientRect(), x = (evento.clientX - r.left) / r.width, y = (evento.clientY - r.top) / r.height;
+      const graus = alvo.classList.contains('bloqueada') ? 3 : alvo.classList.contains('rar-3') ? 10 : 7;   // lendária mais intensa, bloqueada discreta
+      alvo.style.setProperty('--rx', `${((0.5 - y) * graus).toFixed(2)}deg`);
+      alvo.style.setProperty('--ry', `${((x - 0.5) * graus).toFixed(2)}deg`);
+      alvo.style.setProperty('--gx', `${(x * 100).toFixed(1)}%`);
+      alvo.style.setProperty('--gy', `${(y * 100).toFixed(1)}%`);
+      alvo.classList.add('inclinado');
+    };
+    document.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse' || !fino.matches || this.calmo()) return soltar();
+      const cartao = e.target.closest?.('.selos .selo-cartao') || null;
+      if (cartao !== alvo) soltar();
+      alvo = cartao;
+      if (!alvo) return;
+      evento = e;
+      quadro ||= requestAnimationFrame(aplicar);
+    }, { passive: true });
+    document.addEventListener('pointerleave', soltar);
+    addEventListener('blur', soltar);
   },
   // Sem este aviso, quem desligou as animações do Windows acharia que os efeitos não funcionam.
   perguntar() {

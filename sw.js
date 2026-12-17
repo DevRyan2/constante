@@ -5,7 +5,7 @@
    Todos os caminhos são relativos a este arquivo: funciona na raiz do site
    e numa subpasta do GitHub Pages, como /constante/.
    ===================================================================== */
-const CAIXA = 'constante-v13';   // mude junto com o ?v= do index.html
+const CAIXA = 'constante-v21';   // mude junto com o ?v= do index.html
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {
@@ -45,6 +45,8 @@ self.addEventListener('message', e => {
 self.addEventListener('fetch', e => {
   const { request } = e, url = new URL(request.url);
   if (request.method !== 'GET') return;
+  // "Verificar atualização" (Ajustes > Sobre este site) vai direto à internet: sem internet, falha e o site avisa.
+  if (url.searchParams.has('verificar')) return;
   // As letras não mudam: guarda uma vez e usa sempre.
   // Nada do YouTube passa por aqui (player, API e miniaturas): o navegador busca direto, sem cache do site.
   const fixos = /^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);

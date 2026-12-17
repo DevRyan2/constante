@@ -23,6 +23,7 @@ Object.assign(Progresso, {
     return [
       { tipo: 'minutos', meta: min, feito: Math.floor(this.segundosDoDia(dia) / 60), texto: `${min} min de foco` },
       { tipo: 'videos', meta: 1, feito: this.videosDoDia(dia), texto: '1 vídeo assistido' },
+      { tipo: 'pratica', meta: 1, feito: Pratica.doDia(dia), texto: '1 prática' },
       // A revisão só é oferecida quando existe uma esperando.
       ...(revisoes || this.revisoesDeHoje().length ? [{ tipo: 'revisoes', meta: 1, feito: revisoes, texto: '1 revisão' }] : []),
     ].map(c => ({ ...c, ok: c.feito >= c.meta }));
@@ -34,7 +35,7 @@ Object.assign(Progresso, {
   diasDeEstudo() {
     const fechados = Object.keys(Estado.dados.dias).filter(d => Estado.dados.dias[d].fechado);
     const revisoes = this.videosSalvos().flatMap(x => x.dados.rev?.feitas || []);
-    return new Set([...Object.keys(this.segundosPorDia()), ...this.datasDeVideos(), ...revisoes, ...fechados]);
+    return new Set([...Object.keys(this.segundosPorDia()), ...this.datasDeVideos(), ...revisoes, ...fechados, ...Pratica.dias()]);
   },
   // Quantos dias você estudou nos últimos 30. Quem começou agora é comparado só com os dias que já teve.
   consistencia(hoje = chaveDia()) {

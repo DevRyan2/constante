@@ -8,7 +8,7 @@
 // Lembra coisas só da tela (não são salvas): blocos abertos, filtros etc.
 const UI = {
   abertos: new Map(), filtro: 'todos', busca: '', periodo: 'semana', topico: '', historico: 14, paginas: 10, rascunhoCarta: '',
-  vistaRoadmap: 'mapa', situacao: 'todos', recorte: null, focar: null, modulo: {}, gaveta: undefined,   // gaveta: anotações abertas na página do vídeo
+  vistaRoadmap: 'mapa', situacao: 'todos', recorte: null, focar: null, modulo: {}, gaveta: undefined, nivelConquista: 'todos',   // gaveta: anotações abertas na página do vídeo. nivelConquista: filtro da tela Conquistas
   aberto(chave, padrao = false) { return (this.abertos.has(chave) ? this.abertos.get(chave) : padrao) ? 'open' : ''; },
 };
 
@@ -100,7 +100,7 @@ const cursoVazio = curso => `<h2>Aguardando seus vídeos</h2><p class="suave">${
 function telaHoje(curso) {
   const tarefas = Progresso.tarefas(curso), ok = tarefas.filter(t => t.ok).length;
   const t = Progresso.totais(), meta = Estado.dados.config.metaMinutos, ex = Recomendador.doDia(curso);
-  return `${avisoDoTopo(curso)}${cartaoPasso(curso)}${cartaoRevisoes()}${lembreteBackup()}${faixaModulos(curso)}
+  return `${avisoDoTopo(curso)}${cartaoPasso(curso)}<p class="atalho-historico"><a class="link" href="#/${curso.id}/historico">${icone('relogio')}Histórico de vídeos</a></p>${cartaoAmbiente(curso)}${cartaoRevisoes()}${lembreteBackup()}${faixaModulos(curso)}
   <div class="grade">
     <div class="c7 inteiro">${cartaoPomodoro()}</div>
     <div class="c5 sem-painel">${cartaoFoguinho()}</div>
@@ -194,7 +194,7 @@ function telaAulas(curso) {
     return `<section class="cartao modulo"><header><div><h2>${esc(m.nome)}</h2><p class="suave">${plural(m.videos.length, 'vídeo', 'vídeos')}, ${duracao(Progresso.tempoDeVideo(curso, m.videos))}${semDuracao ? ` (sem contar ${semDuracao} com duração a confirmar)` : ''}.</p></div>${anel(pct, { tamanho: 64, traco: 6, dentro: `<b>${decimal(pct, 0)}%</b>` })}</header>${secoes}</section>`;
   }).join('');
   const semVideo = curso.modulos.filter(m => !m.videos.length && m.conta.length);
-  return `<div class="titulo-tela"><div><h1>Aulas</h1><p class="suave">${vistos} de ${curso.videos.length} vídeos assistidos${resta ? `, faltam ${duracao(resta)}` : ''}.</p></div></div>
+  return `<div class="titulo-tela"><div><h1>Aulas</h1><p class="suave">${vistos} de ${curso.videos.length} vídeos assistidos${resta ? `, faltam ${duracao(resta)}` : ''}.</p></div>${abasDeAulas(curso, 'aulas')}</div>
     <div class="filtros"><input type="search" id="busca" placeholder="Buscar vídeo" aria-label="Buscar vídeo" value="${esc(UI.busca)}" data-digitou="busca">
       <div class="grupo" role="group" aria-label="Filtro">${[['todos', 'Todos'], ['faltam', 'Faltam'], ['essenciais', 'Essenciais'], ['notas', 'Com anotação']].map(([id, n]) => `<button data-acao="filtro" data-id="${id}" aria-pressed="${UI.filtro === id}">${n}</button>`).join('')}</div></div>
     ${modulos || '<div class="cartao vazio"><p>Nenhum vídeo com esse filtro.</p></div>'}
@@ -296,6 +296,7 @@ function corpoExercicio(curso, ex, prefixo) {
         : prever ? '' : bloco('solucao', 'Ver solução', 'codigo', `<p class="miudo">Tente por pelo menos 15 minutos antes. Existem outras soluções corretas.</p><div class="com-copia"><button class="botao pequeno" data-acao="copiar">${icone('copiar')}Copiar</button><pre class="codigo">${realcar(ex.solucao)}</pre></div>`)}
       ${ex.terminal ? bloco('terminal', 'Versão com terminal (opcional, mais difícil)', 'codigo', `<p class="miudo">O curso não usa terminal. Faça isto só depois da versão sem terminal, no PowerShell, dentro da pasta do repositório.</p><div class="com-copia"><button class="botao pequeno" data-acao="copiar">${icone('copiar')}Copiar</button><pre class="codigo">${esc(ex.terminal)}</pre></div>`) : ''}
     </div>
+    ${Travado.bloco(curso, ex, prefixo === 'semana' ? 's' : 'e')}
     ${ex.vitrine ? `<p class="miudo vitrine">${icone('bandeira')}<span>Terminou? Guarde o link do seu repositório (https://github.com/seu-usuario/nome-do-repositorio). Ele vai poder entrar na Vitrine de projetos.</span></p>` : ''}`;
 }
 
@@ -307,11 +308,13 @@ function telaExercicios(curso) {
   const todos = Recomendador.fixos(curso), topicos = [...new Set(todos.map(e => e.topicos[0]))];
   const lista = UI.topico ? todos.filter(e => e.topicos.includes(UI.topico)) : [];
   return `<div class="titulo-tela"><div><h1>Exercícios</h1><p class="suave">${esc(curso.textoExercicios || 'Escolhidos pelo que você já estudou. Aqui não há nada para marcar: faça no seu editor e compare com o gabarito.')}</p></div></div>
+    ${cartaoPratica(curso)}
+    ${cartaoRefazer(curso)}
     ${Estado.curso(curso.id).nivel ? '' : `<section class="cartao pergunta"><div><h2>Qual é o seu nível hoje?</h2><p class="suave">Serve só para acertar a dificuldade. Enquanto você não responde, vale o Básico. Dá para mudar em Ajustes.</p></div><div class="acoes">${botoesDeNivel(curso)}</div></section>`}
     <section class="cartao pratica" id="exercicio-do-dia">
       ${ex ? `<div class="titulo-secao"><h2>${esc(ex.titulo)}</h2>${etiquetasExercicio(curso, ex)}</div>${corpoExercicio(curso, ex, 'dia')}
       <footer><div class="opiniao" role="group" aria-label="Como estava a dificuldade?"><span>Como estava?</span>${[['facil', 'Fácil'], ['certo', 'No ponto'], ['dificil', 'Difícil']].map(([id, nome]) => `<button data-acao="opinar" data-id="${id}" aria-pressed="${opiniao === id}">${nome}</button>`).join('')}</div>
-      <button class="botao" data-acao="outroExercicio" data-dica="Atalho: N">${icone('trocar')}Me dê outro exercício</button></footer>` : `<p>${icone('cadeado')} ${esc(semExercicio(curso))}</p>`}
+      <button class="botao" data-acao="outroExercicio" data-dica="Atalho: N">${icone('trocar')}Me dê outro exercício</button><button class="botao principal" data-acao="fizExercicio">${icone('certo')}Fiz este exercício</button></footer>` : `<p>${icone('cadeado')} ${esc(semExercicio(curso))}</p>`}
     </section>
     ${des ? `<section class="cartao pratica desafio"><div class="titulo-secao"><div><p class="suave">Desafio da semana, até ${dataCurta(somarDias(inicioDaSemana(chaveDia()), 6))}</p><h2>${esc(des.titulo)}</h2></div>${etiquetasExercicio(curso, des)}</div>
       <details class="revelar principal" data-chave="desafio-${des.id}" ${UI.aberto(`desafio-${des.id}`)}><summary>Abrir o desafio${icone('abrir', 'giro')}</summary><div>${corpoExercicio(curso, des, 'semana')}</div></details>
@@ -323,7 +326,8 @@ function telaExercicios(curso) {
         const trava = Recomendador.bloqueio(curso, e, lib);
         return `<li>${trava ? `<div class="trancado"><span>${icone('cadeado')}${esc(e.titulo)}</span><small>${esc(trava.texto)}</small></div>` : `<button data-acao="abrirExercicio" data-id="f:${e.id}"><span>${esc(e.titulo)}</span><small>${NOMES_NIVEL[e.nivel]}</small></button>`}</li>`;
       }).join('')}</ul>${lista.some(e => !Recomendador.livre(e, lib)) ? '<p class="miudo">Os que têm cadeado abrem quando você marcar como assistido o vídeo que ensina o assunto.</p>' : ''}` : '<p class="miudo">Escolha um assunto para ver a lista.</p>'}
-    </section>`;
+    </section>
+    ${cartaoDesafiosPraticos(curso)}`;
 }
 
 // "Mais de 400 exercícios para praticar" (abaixo de 100, o número exato).

@@ -88,6 +88,7 @@ Object.assign(Progresso, {
       videos && ['play', plural(videos, 'vídeo', 'vídeos')],
       foco >= 60 && ['relogio', `${duracao(foco)} de foco`],
       revisoes && ['trocar', plural(revisoes, 'revisão', 'revisões')],
+      Pratica.doDia(dia) && ['ferramenta', plural(Pratica.doDia(dia), 'prática', 'práticas')],
       topicos && ['mapa', plural(topicos, 'tópico', 'tópicos')],
       resumos && ['ideia', plural(resumos, 'resumo', 'resumos')],
       Object.values(d.listas || {}).some(l => l.checklist) && ['lista', 'Checklist completa'],

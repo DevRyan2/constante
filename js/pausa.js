@@ -53,7 +53,8 @@ const Pausa = {
       <p class="pausa-tipo">${icone('lua')}${longa ? 'Pausa longa' : 'Pausa curta'}</p>
       <h2 id="pausa-titulo">Hora de pausar</h2>
       <time class="pomo-tempo pausa-tempo" aria-live="off">${relogio(Pomodoro.restante())}</time>
-      <p class="pausa-estado">${pausada ? 'Pausa parada. Toque em Continuar para o tempo voltar a contar.' : `Termina às ${hora(p.fim)}. Levante, beba água e descanse os olhos.`}</p>
+      <p class="pausa-frase">${esc(this.fraseDaPausa())}</p>
+      <p class="pausa-estado">${pausada ? 'Pausa parada. Toque em Continuar para o tempo voltar a contar.' : `Termina às ${hora(p.fim)}.`}</p>
       <div class="acoes">
         ${pausada ? `<button class="botao" data-pausa="continuar">${icone('iniciar')}Continuar</button>` : ''}
         <button class="botao pausa-pular" data-pausa="pular">${icone('pular')}Pular pausa</button>
@@ -92,13 +93,31 @@ const Pausa = {
     this.convidar('Pausa pulada. Bora voltar?');
   },
 
+  // Uma frase gentil por pausa (js/frases-pausa.js), sem repetir as últimas 5. A mesma frase fica até a pausa acabar.
+  frase: null,
+  fraseDaPausa() {
+    const p = Pomodoro.p, tipo = p.fase === 'longa' ? 'longa' : 'curta', chave = `${p.id}-${tipo}`;
+    if (this.frase?.chave === chave) return this.frase.texto;
+    const lista = (typeof FRASES_PAUSA === 'object' && FRASES_PAUSA[tipo]) || [];
+    if (!lista.length) return 'Levante, beba água e descanse os olhos.';
+    const recentes = Estado.dados.celebrados.frasesPausa ??= [];
+    const livres = lista.filter(f => !recentes.includes(f)), opcoes = livres.length ? livres : lista;
+    const texto = opcoes[Math.floor(Math.random() * opcoes.length)];
+    recentes.push(texto);
+    recentes.splice(0, Math.max(0, recentes.length - 5));
+    Estado.salvar();
+    this.frase = { chave, texto };
+    return texto;
+  },
+
   /* ---------- a pausa acabou ---------- */
 
+  // O vídeo NÃO volta sozinho e o foco NÃO começa sozinho: você pode não estar no computador.
+  // Os dois voltam quando você toca em "Começar o foco".
   acabou(atrasado = false) {
     this.fechar();
     this.sincronizar();
     if (!atrasado) Som.tocar();
-    this.retomarVideo();
     const foco = Pomodoro.p.status === 'rodando' && Pomodoro.p.fase === 'foco';   // "Iniciar o próximo foco sozinho" ligado
     Aviso.mostrar('Fim da pausa', foco ? 'O próximo foco já começou.' : 'Pausa acabou. Bora voltar?');
     if (foco) return Interface.aviso('Pausa acabou. O próximo foco já começou.', 'certo', { tempo: 8000 });
@@ -106,7 +125,10 @@ const Pausa = {
   },
   // Convite para o próximo foco, sem começar sozinho.
   convidar(texto) {
-    Interface.aviso(texto, 'certo', { tempo: 0, acoes: [{ texto: 'Começar o foco', fazer: () => this.voltarAoFoco() }, { texto: 'Agora não' }] });
+    Interface.aviso(texto, 'certo', { tempo: 0, acoes: [
+      { texto: 'Começar o foco', fazer: () => { this.retomarVideo(); this.voltarAoFoco(); } },   // o vídeo antes: começar o foco redesenha a tela
+      { texto: 'Agora não', fazer: () => { this.video = null; } },
+    ] });
   },
   voltarAoFoco() {
     if (Pomodoro.p.status !== 'parado' && Pomodoro.p.fase !== 'foco') Pomodoro.pular();   // ainda na pausa: sai dela
@@ -136,6 +158,7 @@ const Pausa = {
     if (this.aberta()) this.desenhar();
     const mostrar = this.mostrandoIndicador();
     mini.hidden = !mostrar;
+    if (mostrar) mini.title = this.fraseDaPausa();
     if (mostrar) mini.innerHTML = `${icone('lua')}<span>Pausa</span><time class="pomo-tempo">${relogio(Pomodoro.restante())}</time>${Pomodoro.p.status === 'pausado' ? '<small>parada</small>' : ''}`;
   },
 

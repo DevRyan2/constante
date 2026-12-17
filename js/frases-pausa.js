@@ -1,0 +1,77 @@
+/* =====================================================================
+   FRASES DA PAUSA DO POMODORO
+   ---------------------------------------------------------------------
+   Uma destas aparece na tela de pausa, sorteada a cada pausa, sem repetir
+   as últimas 5. Para acrescentar: escreva uma linha nova entre aspas,
+   com vírgula no fim, na lista certa. Frases curtas e gentis, sem prometer
+   nada de saúde. Funciona sem internet: fica tudo neste arquivo.
+   ===================================================================== */
+
+const FRASES_PAUSA = {
+  // Pausa curta (uns 5 minutos): coisas rápidas, que dá para fazer perto da mesa.
+  curta: [
+    'Olhe para algo longe da tela por uns segundos.',
+    'Pisque devagar algumas vezes. Seus olhos agradecem.',
+    'Que tal um copo de água?',
+    'Levante da cadeira e estique os braços para cima.',
+    'Gire os ombros para trás, devagar, umas cinco vezes.',
+    'Incline a cabeça para um lado, depois para o outro.',
+    'Respire fundo pelo nariz e solte devagar pela boca.',
+    'Solte a mandíbula. Ela costuma travar sem a gente perceber.',
+    'Relaxe a testa e o espaço entre as sobrancelhas.',
+    'Olhe pela janela e procure algo que se mexe lá fora.',
+    'Feche os olhos e conte até dez sem pressa.',
+    'Abra e feche as mãos algumas vezes.',
+    'Dê uma volta curta pela casa.',
+    'Encha a garrafa de água para o próximo foco.',
+    'Ajeite a postura e apoie bem os pés no chão.',
+    'Alongue os dedos e os punhos com calma.',
+    'Olhe para o canto mais distante do cômodo.',
+    'Respire três vezes, cada vez um pouco mais devagar.',
+    'Abaixe os ombros, longe das orelhas.',
+    'Fique em pé e mude o peso de uma perna para a outra.',
+    'Tire os olhos da tela, mesmo que o celular chame.',
+    'Arrume uma coisa pequena na mesa.',
+    'Abra a janela por um instante, se der.',
+    'Encoste as costas na cadeira e deixe o corpo pesar.',
+    'Massageie de leve as têmporas.',
+    'Pense em uma coisa que você entendeu agora há pouco.',
+    'Sorria um pouco: você está fazendo a sua parte.',
+    'Gire os tornozelos devagar, para um lado e para o outro.',
+    'Olhe para o céu, se der para ver daí.',
+    'Beba um gole de água, mesmo sem sede.',
+    'Deixe a mente vagar. Não precisa pensar no código agora.',
+    'Alongue o pescoço olhando para cima e depois para baixo.',
+    'Esfregue as mãos e apoie as palmas sobre os olhos fechados.',
+    'Ouça os sons em volta por alguns segundos.',
+    'Levante, beba água e descanse os olhos.',
+  ],
+  // Pausa longa (uns 15 minutos): dá para sair da frente do computador de verdade.
+  longa: [
+    'Dá para andar um pouco. Vá até a janela, a cozinha ou o quintal.',
+    'Faça um lanche leve, longe do computador.',
+    'Respire ar fresco por alguns minutos, se puder sair.',
+    'Prepare um café ou um chá com calma.',
+    'Lave o rosto com água fresca.',
+    'Faça um alongamento completo: braços, costas e pernas.',
+    'Saia da tela de verdade: o celular também conta.',
+    'Converse com alguém por alguns minutos.',
+    'Coma uma fruta e beba água.',
+    'Caminhe um pouco pela casa ou pela rua.',
+    'Deite e olhe para o teto por alguns minutos.',
+    'Ouça uma música inteira de olhos fechados.',
+    'Arrume a mesa para o próximo bloco de estudo.',
+    'Pegue um pouco de sol, se der.',
+    'Suba e desça um lance de escada, devagar.',
+    'Regue uma planta ou cuide de algo da casa.',
+    'Escreva em uma linha o que você aprendeu até agora.',
+    'Faça nada por uns minutos. Também é descanso.',
+    'Estique as pernas e alongue a parte de trás das coxas.',
+    'Troque de ambiente por um tempo: outro cômodo já ajuda.',
+    'Olhe uma paisagem ao longe e deixe a vista relaxar.',
+    'Prepare um copo de água para levar de volta à mesa.',
+    'Respire fundo umas cinco vezes, sem pressa.',
+    'Dê uma volta e volte só quando o relógio pedir.',
+    'Você foi longe hoje. Descanse sem culpa.',
+  ],
+};

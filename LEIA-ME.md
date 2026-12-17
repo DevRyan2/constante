@@ -48,12 +48,45 @@ O nome da aula, a miniatura, o botão *Assistir* e o *Começar* abrem a página 
 - **O que o site não faz:** não baixa nem copia vídeos, não esconde anúncios e não mexe em bloqueador de anúncios. O modo sem internet guarda só os arquivos do site e as letras, nunca nada do YouTube. No fim do vídeo, a tela *Fim da aula* cobre as sugestões de outros vídeos que o player mostra.
 - Tudo isso pode ser desligado em *Ajustes > Vídeos dentro do site*. Desligado, *Assistir* abre o YouTube em outra aba, como antes.
 
+## Histórico de vídeos
+
+Em *Aulas*, a aba *Histórico* (também há um atalho na tela *Hoje*) mostra o que você assistiu, agrupado por dia, como no YouTube: miniatura com a barrinha do quanto viu, título, curso, "12:40 de 29:07" e a hora. No topo, *Continuar assistindo* traz os vídeos começados e não terminados. Dá para buscar pelo título, filtrar por curso, tirar uma linha (X) ou limpar tudo. Tirar do histórico **não** desmarca a aula nem mexe no progresso ou no XP. Os vídeos marcados antes do Histórico existir entram com a data salva, sem hora. Fica tudo só neste navegador.
+
+## Prática obrigatória e desafios práticos
+
+A cada **5 vídeos** concluídos num curso, o próximo vídeo **novo** desse curso espera você fazer 1 exercício. A cada **12**, espera 1 desafio prático (um mini-projeto). Os números mudam por curso em *Ajustes > Prática obrigatória* (0 desliga). Aparecem 3 opções liberadas pelo que você já estudou; o site não corrige: você confere o *Deu certo quando…* e marca *Fiz*.
+
+- **Nunca trava:** revisões, aulas já vistas, anotações, histórico e Pomodoro. Sem exercício ou desafio liberado, também não trava.
+- **Válvulas:** *Hoje foi difícil* suspende a trava no dia, e cada bloco aceita 1 *Adiar até amanhã*. Nenhuma das duas quebra a ofensiva.
+- **Conta:** exercício feito vale 10 XP e desafio 40 XP. Uma prática feita também conta para a ofensiva, o dia mínimo e as metas.
+- **Desafio relâmpago:** em *Exercícios*, um desafio de 15 minutos sorteado por dia, sem obrigação.
+- **Registro do desafio:** 1 ou 2 frases do que você fez e, se quiser, o link do GitHub. Ele vai sozinho para a página *Projetos*.
+
+## Estou travado
+
+Embaixo de cada exercício e desafio há um botão discreto, *Estou travado*. A ajuda vem em 3 degraus, um por vez: (1) uma dica de direção, com a aula que ensina o assunto; (2) uma dica mais específica; (3) a solução comentada, só depois de confirmar (*Tem certeza? Tentar mais 10 min costuma ensinar mais*). Pedir ajuda não tira XP nem ofensiva. Quem vê a solução recebe o item de volta no dia seguinte, em *Exercícios > Para refazer sozinho*, com o botão *Refiz*.
+
+As dicas dos desafios práticos e das missões de Git estão em `cursos/ia/ajuda.js` e `cursos/git-ajuda.js`. Os outros exercícios usam a própria `dica` e `solucao`, com uma dica de direção pelo assunto (`DICAS_POR_TEMA` em `js/travado.js`). As soluções marcadas com `testada: false` não foram rodadas (precisam de biblioteca ou programa instalado) e avisam isso na tela.
+
+## Preparar ambiente
+
+Cada curso tem a página *Preparar ambiente* (atalho na tela *Hoje* enquanto falta algo, e em *Exercícios*): o que instalar, para que serve, tamanho do download, link oficial, como conferir que funcionou e como desinstalar. Cada item tem *Já instalei*, que vale para todos os cursos que usam o mesmo item. Não trava nada. Links, versões e os tamanhos marcados como confirmados foram conferidos nas páginas oficiais em 17/12/2026; o resto está escrito como palpite, e nada foi instalado para testar.
+
+## Projetos
+
+A página *Projetos* (menu da esquerda) mostra o seu título (sobe com os desafios feitos), *O que eu já sei fazer* (habilidades que acendem quando você registra um desafio ou projeto ligado a elas) e a *Vitrine*: os desafios registrados e os projetos que você colocar à mão, com nome, data, descrição e link. Projetos de fase do mapa e missões de Git que pedem repositório aparecem como sugestão para registrar.
+
+## Desenhos das conquistas
+
+Cada conquista tem um desenho em SVG (sem imagens de fora), com a moldura do nível: bronze, prata (com anel), roxo (com gemas) e dourado (com coroa e faíscas). A biblioteca fica em `js/desenhos.js`, com 40 desenhos. Para uma conquista nova escolher o seu, escreva uma linha em `DESENHO_DA_CONQUISTA`, por exemplo `'minha-conquista': 'foguete',`. O "Primeiro Vídeo" de cada curso usa o campo `desenho` do arquivo do curso.
+
 ## Tela de pausa
 
 Quando o foco acaba, a pausa começa sozinha e o site escurece de leve, com o tempo dela grande no meio da tela (*Hora de pausar*, curta ou longa). Se um vídeo estava tocando, ele para e volta de onde estava quando a pausa acabar ou for pulada.
 
 - **Sair a qualquer momento:** `Esc`, o X, *Pular pausa*, clicar fora do cartão, deslizar o cartão para baixo ou o botão voltar do celular. Fechar não cancela a pausa: o tempo continua num indicador pequeno no canto (*Pausa 03:12*), que reabre a tela. Na página do vídeo, quem faz esse papel é o Pomodoro do topo.
-- **Quando a pausa acaba:** toca o aviso, a tela fecha sozinha e aparece *Pausa acabou. Bora voltar?*, com o botão para o próximo foco. O foco não começa sozinho (a não ser que *Iniciar o próximo foco sozinho* esteja ligado).
+- **Quando a pausa acaba:** toca o aviso, a tela fecha sozinha e aparece *Pausa acabou. Bora voltar?*, com o botão *Começar o foco*. O foco não começa sozinho e o vídeo não volta sozinho: os dois só voltam quando você toca no botão, porque você pode não estar no computador.
+- **Frases da pausa:** cada pausa mostra uma frase sorteada (sem repetir as últimas 5), com listas próprias para pausa curta e longa. Para acrescentar frases, abra `js/frases-pausa.js` e escreva uma linha nova entre aspas, com vírgula no fim, na lista `curta` ou `longa`.
 - O tempo usa a hora real: com a aba escondida ou a tela do celular apagada, ao voltar o tempo está certo, ou a tela já fechou. A pausa não soma horas de foco.
 - Para desligar: *Ajustes > Pomodoro > Escurecer a tela na pausa*. Desligada, tudo volta a ser como antes.
 
@@ -146,6 +179,12 @@ Depois ligue as notificações em *Ajustes > Pomodoro*.
 
 **Nível e XP** somam todos os cursos: 2 XP por minuto de foco, 5, 10 ou 20 por vídeo conforme a importância, 10 por tópico, 20 por dia fechado e 50 por voltar depois de uma parada (no máximo 1 vez a cada 7 dias). Cada revisão dá 3 XP, contando no máximo 5 por dia (revisões feitas antes de 16/12/2026 continuam sem XP). Dá para desligar em *Ajustes > Memória e diário*. Resumos não dão XP, e o tempo de vídeo também não vira minutos de foco. O que você marcou antes desta versão mantém o valor antigo.
 
+## Subir a versão do site
+
+Depois de mudar qualquer arquivo do site, rode `python ferramentas/subir-versao.py` dentro desta pasta (não precisa instalar nada).
+Ela sobe o `?v=` do `index.html`, troca o cache do `sw.js` e grava a data e hora em `js/versao.js`, tudo de uma vez.
+A versão aparece em *Ajustes > Sobre este site*, com o botão *Verificar atualização*. A data é a de quando você rodou a ferramenta, não a do envio ao GitHub.
+
 ## Os arquivos
 
 | Onde | O que tem |
@@ -165,6 +204,9 @@ Depois ligue as notificações em *Ajustes > Pomodoro*.
 | `cursos/git.js` | Git e GitHub: os 13 vídeos em lista de texto, o que cada um ensina, missões e "Falta aprender" |
 | `cursos/git-exercicios.js` | Exercícios e desafios de Git, sem terminal (o terminal é opcional) |
 | `cursos/javascript.js` | Curso pronto, esperando a lista de vídeos |
+| `cursos/ia/ajuda.js`, `cursos/git-ajuda.js` | As 3 dicas do *Estou travado* de cada desafio e missão |
+| `cursos/ia/ambiente.js`, `cursos/git-ambiente.js`, `cursos/javascript-ambiente.js` | O checklist do *Preparar ambiente* de cada curso |
+| `cursos/ia/desafios-praticos.js`, `cursos/git-desafios-praticos.js`, `cursos/javascript-desafios-praticos.js` | Desafios práticos (mini-projetos) e as habilidades de *O que eu já sei fazer* |
 | `ferramentas/importar-playlist.py` | Transforma o link de uma playlist do YouTube nas linhas da lista |
 | `js/catalogo.js` | Recebe os cursos, confere e calcula os pesos |
 | `js/migracao.js` | Traz o progresso da versão anterior |
@@ -175,6 +217,9 @@ Depois ligue as notificações em *Ajustes > Pomodoro*.
 | `js/memoria.js` | Resumos, revisões, vitórias, semana, marcos e carta |
 | `js/recomendador.js` | Escolhe os exercícios |
 | `js/pomodoro.js` | O relógio |
+| `js/pratica.js`, `js/projetos.js` | Prática obrigatória, desafios práticos e a página Projetos |
+| `js/travado.js`, `js/ambiente.js` | *Estou travado* e *Preparar ambiente* (com os itens comuns: Python, VS Code, Git...) |
+| `js/historico.js`, `js/desenhos.js`, `js/frases-pausa.js`, `js/sobre.js`, `js/versao.js` | Histórico, desenhos das conquistas, frases da pausa e *Sobre este site* |
 | `js/interface.js` | Ícones, gráficos, janelas e confete |
 | `js/telas-plataforma.js` | Tela inicial, menu e painel da direita |
 | `js/telas-mapa.js` | O mapa, os módulos e o aviso da nova porcentagem |
@@ -232,6 +277,8 @@ Todo curso segue o mesmo padrão: capa, nome, duração e peso de cada vídeo, p
    - Linhas começando com `//` são comentários.
 4. Troque `id`, nome, cores e ícone. `detalhes`, `faltaAprender`, roadmap e exercícios são opcionais: apague o que não for usar.
 5. Em `cursos/lista.js`, escreva `'fastapi.js',` na lista `ARQUIVOS`.
+   - **Desafios práticos (opcional):** crie também `fastapi-desafios-praticos.js`, copiando `cursos/javascript-desafios-praticos.js`, e escreva o nome dele em `ARQUIVOS`. Cada desafio tem `requer` com os tópicos das aulas (é o que libera). A prática obrigatória já vale para o curso novo sem mexer em código: com exercícios, trava a cada 5; com desafios, a cada 12.
+   - **Ajuda e ambiente (opcional):** `fastapi-ajuda.js` (as 3 dicas de cada desafio) e `fastapi-ambiente.js` (o checklist do que instalar), como no fim do `MODELO.js`. Sem eles, o *Estou travado* usa a dica e a solução de cada exercício, e a página *Preparar ambiente* avisa que ainda não tem lista.
 6. Em `index.html`, troque todos os `?v=` pelo número seguinte, e em `sw.js` mude `CAIXA` também. Assim o navegador e o modo sem internet buscam os arquivos novos.
 
 Os pesos saem da importância de cada vídeo e já somam 100%. Para mudar: *Ajustes > Avançado > Editar pesos*. Se houver erro de digitação, o site avisa o arquivo e a linha, e os outros cursos continuam abrindo.

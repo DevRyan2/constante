@@ -159,7 +159,8 @@ const Pomodoro = {
     const proxima = fase !== 'foco' ? 'foco' : p.ciclo % this.config.ciclos === 0 ? 'longa' : 'curta';
     this.prepararFase(proxima);
     // Com "Escurecer a tela na pausa", a pausa começa sozinha, contada desde a hora em que o foco acabou.
-    const pausa = proxima !== 'foco', automatico = pausa ? this.config.autoPausa || this.config.escurecer : this.config.autoFoco;
+    // Depois de uma pausa, o foco nunca começa sozinho: você pode não estar no computador.
+    const pausa = proxima !== 'foco', automatico = pausa ? this.config.autoPausa || this.config.escurecer : false;
     if (automatico && pausa && fim + this.duracaoDe(proxima) > Date.now()) this.iniciar({ desde: fim });
     else if (automatico && !pausa && !atrasado) this.iniciar();
     else this.salvar();

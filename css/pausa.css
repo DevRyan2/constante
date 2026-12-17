@@ -25,6 +25,7 @@
 .pausa-tipo .icone { width: 18px; height: 18px; }
 .pausa-cartao h2 { font-size: clamp(1.4rem, 1.1rem + 1.4vw, 1.9rem); }
 .pausa-tempo { font: 700 clamp(4rem, 2.6rem + 9vw, 6.6rem)/1 var(--mono); letter-spacing: -.02em; color: var(--texto); font-variant-numeric: tabular-nums; }
+.pausa-frase { font-size: 1.08rem; font-weight: 600; color: var(--texto); max-width: 34ch; line-height: 1.4; }
 .pausa-estado { color: var(--suave); max-width: 34ch; }
 .pausa-cartao .acoes { justify-content: center; margin-top: 6px; }
 .pausa-cartao .acoes .botao { min-height: 48px; }

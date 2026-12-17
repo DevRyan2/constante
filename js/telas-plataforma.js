@@ -9,7 +9,7 @@ const listaDeCursos = () => Object.values(Catalogo.cursos).filter(temConteudo);
 const cursosEmBreve = () => Object.values(Catalogo.cursos).filter(c => !temConteudo(c));
 
 // Páginas da plataforma e páginas de cada curso: [endereço, nome, ícone]
-const PAGINAS = [['inicio', 'Início', 'hoje'], ['diario', 'Diário', 'nota'], ['estatisticas', 'Estatísticas', 'grafico'], ['conquistas', 'Conquistas', 'trofeu'], ['ajustes', 'Ajustes', 'ajustes']];
+const PAGINAS = [['inicio', 'Início', 'hoje'], ['diario', 'Diário', 'nota'], ['estatisticas', 'Estatísticas', 'grafico'], ['conquistas', 'Conquistas', 'trofeu'], ['projetos', 'Projetos', 'bandeira'], ['ajustes', 'Ajustes', 'ajustes']];
 // A primeira é a tela principal: o mapa, se o curso tiver roadmap, ou "Hoje".
 const abasDo = curso => [
   ...(curso.roadmap ? [['roadmap', 'Mapa', 'mapa']] : []),
@@ -88,7 +88,7 @@ function moldura(curso, aba, conteudo) {
   // Página do vídeo: limpa, sem menus nem painel. O Pomodoro aparece no topo dela.
   if (aba === 'assistir') return `<div class="casca casca-assistir ${Estado.dados.config.player.cinema ? 'cinema' : ''}"><main class="tela tela-assistir">${conteudo}</main></div>`;
   const p = Pomodoro.p, pct = curso ? Progresso.percentual(curso) : 0, abas = curso ? abasDo(curso) : PAGINAS;
-  const ativa = aba === 'pesos' ? 'aulas' : aba;
+  const ativa = ['pesos', 'historico'].includes(aba) ? 'aulas' : aba;
   const link = ([id, nome, ic]) => `<a href="${endereco(curso, id)}" ${ativa === id ? 'aria-current="page"' : ''}>${icone(ic)}<span>${nome}</span></a>`;
   // Na pausa com a tela de pausa ligada, quem aparece no canto é o indicador "Pausa 03:12" (js/pausa.js).
   const mini = ['hoje', 'inicio'].includes(aba) || p.status === 'parado' || (Pausa.ligada() && Pausa.emPausa()) ? '' : `<div class="mini-pomo fase-${p.fase}"><a href="${curso ? `#/${curso.id}/hoje` : '#/'}"><span>${NOMES_FASE[p.fase]}</span><time class="pomo-tempo">${relogio(Pomodoro.restante())}</time></a><button class="botao-icone" data-acao="pomoAlternar" data-id="mini" aria-label="${p.status === 'rodando' ? 'Pausar' : 'Continuar'}">${icone(p.status === 'rodando' ? 'pausar' : 'iniciar')}</button></div>`;
@@ -153,7 +153,7 @@ function telaInicio() {
       <section class="cartao c6"><div class="titulo-secao"><h2>Horas de foco</h2><a class="link" href="#/estatisticas">Ver estatísticas</a></div>
         <dl class="quarteto duplo">${hora('Hoje', t.hoje, 'h-hoje')}${hora('Semana', t.semana, 'h-semana')}${hora('Mês', t.mes, 'h-mes')}${hora('Ano', t.ano, 'h-ano')}</dl></section>
       <section class="cartao c6"><div class="titulo-secao"><h2>Próximas conquistas</h2><a class="link" href="#/conquistas">${ganhas} de ${conquistas.length} ganhas</a></div>
-        <ul class="perto">${perto.map(c => `<li class="rar-${c.raridade}"><span class="selo">${icone(c.icone)}</span><div><div class="linha"><span>${esc(c.nome)}</span><small>${decimal(c.valor)} de ${c.meta}</small></div>${barra(Math.min(100, c.valor / c.meta * 100), c.nome)}</div></li>`).join('') || '<li class="suave">Você ganhou todas.</li>'}</ul></section>
+        <ul class="perto">${perto.map(c => `<li class="rar-${c.raridade}"><span class="selo-desenho bloqueada">${desenhoConquista(c)}</span><div><div class="linha"><span>${esc(c.nome)}</span><small>${decimal(c.valor)} de ${c.meta}</small></div>${barra(Math.min(100, c.valor / c.meta * 100), c.nome)}</div></li>`).join('') || '<li class="suave">Você ganhou todas.</li>'}</ul></section>
       <section class="cartao c12"><div class="titulo-secao"><h2>Calendário de constância</h2><span class="suave">Estudo em qualquer curso conta</span></div>${calendario()}</section>
     </div>`;
 }

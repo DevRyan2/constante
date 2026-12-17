@@ -19,6 +19,7 @@ registrarCurso({
   nome: 'Git e GitHub',
   descricao: 'Versionar projetos e montar portfólio, sem terminal',
   icone: 'ramo',
+  desenho: 'ramo',   // desenho das conquistas do curso (biblioteca em js/desenhos.js)
   playlist: 'https://www.youtube.com/playlist?list=PLHz_AreHm4dm7ZULPAmadvNhH6vk9oNZA',
   textoExercicios: 'Práticas no GitHub, liberadas pelos vídeos que você já assistiu. Faça no GitHub Desktop e no navegador, e confira o que deve aparecer no GitHub.',
   cores: {

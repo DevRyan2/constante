@@ -1,0 +1,69 @@
+/* =====================================================================
+   SOBRE ESTE SITE (Ajustes, no fim, recolhido)
+   ---------------------------------------------------------------------
+   Mostra a versão que está rodando (js/versao.js), a data em que ela foi
+   preparada, o cache do modo sem internet em uso e, ao tocar em
+   "Verificar atualização", se existe uma versão mais nova publicada.
+   A versão sobe com a ferramenta ferramentas/subir-versao.py.
+   ===================================================================== */
+
+const Sobre = {
+  resultado: '',   // a última resposta de "Verificar atualização"
+
+  dataBonita: iso => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? 'desconhecida' : `${d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })}, às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; },
+
+  cartao() {
+    const v = typeof VERSAO === 'object' ? VERSAO : { site: '?', cache: '?', data: '' };
+    return `<details class="cartao sobre-site" id="sobre-site" data-chave="sobre-site" ${UI.aberto('sobre-site')}><summary><h2>Sobre este site</h2>${icone('abrir', 'giro')}</summary>
+      <dl class="sobre-lista">
+        <div><dt>Versão do site</dt><dd>${esc(v.site)}</dd></div>
+        <div><dt>Preparada em</dt><dd>${esc(this.dataBonita(v.data))}</dd></div>
+        <div><dt>Modo sem internet</dt><dd id="sobre-cache">${esc(v.cache)}</dd></div>
+      </dl>
+      <p class="miudo">A data é de quando o código foi preparado, não de quando foi enviado ao GitHub. A prova do envio é esta versão aparecer no site publicado.</p>
+      <div class="acoes"><button class="botao" data-acao="verificarAtualizacao">${icone('trocar')}Verificar atualização</button></div>
+      <p class="sobre-resultado" role="status">${this.resultado}</p>
+    </details>`;
+  },
+
+  // Depois de desenhar Ajustes: conta qual cache do modo sem internet está guardado neste navegador.
+  async preencher() {
+    const caixa = $('#sobre-cache');
+    if (!caixa || !('caches' in window)) return;
+    try {
+      const nomes = (await caches.keys()).filter(n => n.startsWith('constante-'));
+      const ok = nomes.includes(VERSAO.cache);
+      caixa.textContent = !nomes.length ? 'ainda não guardado neste navegador' : ok ? `${VERSAO.cache} (o desta versão)` : `${nomes.join(', ')} (vai trocar para ${VERSAO.cache} na próxima abertura)`;
+    } catch { /* sem acesso ao cache: fica o nome esperado */ }
+  },
+
+  mostrar(html) {
+    this.resultado = html;
+    const p = $('.sobre-resultado');
+    if (p) p.innerHTML = html;
+  },
+
+  // Busca o versao.js publicado, sem cache, e compara com o que está rodando.
+  async verificar() {
+    if (!navigator.onLine) return this.mostrar('Sem internet para verificar.');
+    this.mostrar('Verificando…');
+    try {
+      // "verificar" no endereço faz o modo sem internet deixar este pedido passar direto (veja sw.js).
+      const resposta = await fetch(`js/versao.js?verificar=${Date.now()}`, { cache: 'no-store' });
+      if (!resposta.ok) throw new Error(resposta.status);
+      const texto = await resposta.text(), site = Number(texto.match(/site:\s*(\d+)/)?.[1]), data = texto.match(/data:\s*'([^']*)'/)?.[1];
+      if (!site) throw new Error('formato');
+      if (site > VERSAO.site) return this.mostrar(`Há uma versão nova (${site}, preparada em ${esc(this.dataBonita(data))}). <button class="botao principal" data-acao="atualizarAgora">Atualizar agora</button>`);
+      this.mostrar(`${icone('certo')} Você está na versão mais recente (${VERSAO.site}).`);
+    } catch {
+      this.mostrar('Sem internet para verificar.');
+    }
+  },
+
+  // Pede ao navegador o service worker novo e recarrega a página.
+  async atualizarAgora() {
+    this.mostrar('Atualizando…');
+    try { await (await navigator.serviceWorker?.getRegistration())?.update(); } catch { /* segue mesmo assim */ }
+    location.reload();
+  },
+};

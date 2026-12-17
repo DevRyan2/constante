@@ -21,11 +21,19 @@ const ARQUIVOS = [
   'ia/simulados.js',
   'ia/matematica-dados.js',
   'ia/projetos.js',
+  'ia/desafios-praticos.js',   // mini-projetos liberados por assunto e "O que eu já sei fazer"
+  'ia/ajuda.js',               // "Estou travado": as 3 dicas de cada desafio
+  'ia/ambiente.js',            // "Preparar ambiente": o que instalar
 
   // JavaScript ainda espera a lista de vídeos. Git e GitHub já tem.
   'javascript.js',
+  'javascript-desafios-praticos.js',
+  'javascript-ambiente.js',
   'git.js',
   'git-exercicios.js',   // exercícios e desafios de Git, depois do curso
+  'git-desafios-praticos.js',
+  'git-ajuda.js',
+  'git-ambiente.js',
 
   // Escreva os próximos aqui, um por linha.
 ];
