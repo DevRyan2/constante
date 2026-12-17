@@ -34,6 +34,7 @@ function estadoInicial() {
     regrasDesde: '',       // dia em que os dados viraram versão 5. Vazio para quem começou nela
     playerDesde: '',       // dia em que os dados viraram versão 6 (player dentro do site). Vazio para quem começou nela
     config: {
+      nuvemBackup: false,   // backup na nuvem (js/sincronia.js): só com conta, e começa desligado
       tema: 'escuro',
       efeitos: 'auto',   // 'auto' segue o sistema, 'ligados' ou 'desligados'
       metaMinutos: 45,
@@ -141,6 +142,7 @@ const Estado = {
     try {
       localStorage.setItem(CHAVE, JSON.stringify(this.dados));
       this.falhou = false;
+      if (typeof Sincronia === 'object') Sincronia.mudou();   // backup na nuvem (só se estiver ligado)
     } catch (erro) {
       console.error('Não consegui salvar:', erro);
       if (!this.falhou && typeof Interface !== 'undefined') Interface.aviso('O navegador não deixou salvar. Exporte um backup agora em Ajustes.', 'alerta');
@@ -186,7 +188,7 @@ const Estado = {
   // Da mais nova para a mais velha: [{ chave, dia, antiga }]
   copias() {
     const achar = (inicio, antiga) => Object.keys(localStorage).filter(k => k.startsWith(inicio)).map(chave => ({ chave, dia: chave.slice(-10), antiga }));
-    return [...achar(CHAVE_COPIA, false), ...achar(CHAVE_ANTES, true), ...achar(CHAVE_COPIA_ANTIGA, true)].sort((a, b) => b.dia.localeCompare(a.dia) || a.antiga - b.antiga);
+    return [...achar(CHAVE_COPIA, false), ...achar(CHAVE_ANTES, true), ...achar(CHAVE_COPIA_ANTIGA, true), ...achar('constante:antes-da-nuvem:', true)].sort((a, b) => b.dia.localeCompare(a.dia) || a.antiga - b.antiga);
   },
   restaurarCopia(chave) {
     this.importar(localStorage.getItem(chave));

@@ -832,3 +832,71 @@ a.hist-titulo:hover { text-decoration: underline; }
 
 /* Modo dono (js/dono.js) */
 .cartao.dono { border-style: dashed; }
+
+/* Conta na nuvem (js/conta.js) */
+.botao.perigo { color: #E5484D; border-color: color-mix(in oklab, #E5484D 45%, var(--linha)); }
+.botao.perigo:hover { background: color-mix(in oklab, #E5484D 12%, transparent); }
+.erro-form { min-height: 1.2em; color: #E5484D; font-weight: 600; margin: 0; }
+.erro-form:empty { min-height: 0; }
+.avatar { display: inline-grid; place-items: center; width: 44px; height: 44px; flex: none; }
+.avatar svg { width: 100%; height: 100%; }
+.avatar.grande { width: 64px; height: 64px; }
+.avatar.enorme { width: 96px; height: 96px; }
+.avatares { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 8px; border: 0; padding: 0; margin: 8px 0; }
+.avatares legend { font-weight: 600; margin-bottom: 6px; }
+.avatar-opcao { position: relative; display: grid; place-items: center; padding: 6px; border-radius: 14px; border: 2px solid transparent; cursor: pointer; }
+.avatar-opcao input { position: absolute; opacity: 0; pointer-events: none; }
+.avatar-opcao:has(input:checked) { border-color: var(--acento); background: var(--cartao2); }
+.avatar-opcao:has(input:focus-visible) { outline: 2px solid var(--acento); outline-offset: 2px; }
+.privacidade { padding: 12px 14px; border-radius: 12px; background: var(--cartao2); margin: 8px 0; }
+.privacidade h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 1rem; }
+.privacidade h3 .icone { width: 18px; height: 18px; }
+.privacidade ul, .conta details ul { padding-left: 18px; display: grid; gap: 4px; margin: 0; list-style: disc; }
+.conta-quem { display: flex; align-items: center; gap: 14px; margin: 8px 0 14px; }
+.conta-quem > div { flex: 1; min-width: 0; }
+.conta-quem strong { display: block; font-size: 1.1rem; }
+.conta-quem small { color: var(--suave); }
+.conta-email { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin-top: 14px; }
+.conta-email .campo { flex: 1 1 240px; margin: 0; }
+
+/* Backup na nuvem (js/sincronia.js) */
+.backup-nuvem { padding: 12px 0; border-top: 1px solid var(--linha); border-bottom: 1px solid var(--linha); margin-bottom: 12px; }
+.backup-nuvem .miudo { margin: 6px 0; }
+.sync-escolha { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; margin: 14px 0; }
+.opcao-sync { display: grid; gap: 4px; justify-items: start; text-align: left; padding: 16px; border-radius: 14px; border: 1px solid var(--linha-forte); background: var(--cartao2); color: var(--texto); cursor: pointer; font: inherit; }
+.opcao-sync:hover, .opcao-sync:focus-visible { border-color: var(--acento); }
+.opcao-sync .icone { width: 24px; height: 24px; color: var(--acento-texto); }
+.opcao-sync strong { font-size: 1.05rem; }
+.opcao-sync small { color: var(--suave); }
+
+/* Comunidade: ficha de perfil, rank e pessoas (js/comunidade.js) */
+.ficha-topo { display: flex; align-items: center; gap: 18px; }
+.ficha-topo h2 { margin: 0; font-size: 1.5rem; }
+.ficha-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 18px 0; }
+.ficha-numeros div { padding: 12px; border-radius: 12px; background: var(--cartao2); }
+.ficha-numeros dt { color: var(--suave); font-size: .85rem; }
+.ficha-numeros dd { margin: 2px 0 0; font-size: 1.3rem; font-weight: 700; }
+.ficha h3 { margin: 10px 0 8px; }
+.ficha-conquistas { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
+.ficha-conquistas li { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.ficha-conquistas .selo-desenho { width: 58px; height: 58px; margin: 0; }
+.ficha-conquistas small { font-size: .74rem; color: var(--suave); line-height: 1.2; }
+.rank { list-style: none; padding: 0; display: grid; gap: 6px; margin: 14px 0; }
+.rank li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 14px; background: var(--cartao); border: 1px solid var(--linha); }
+.rank li.sou-eu { border-color: var(--acento); background: color-mix(in oklab, var(--acento) 10%, var(--cartao)); }
+.rank-pos { font: 700 1.1rem var(--mono); color: var(--suave); text-align: center; }
+.rank li:nth-child(-n+3) .rank-pos { color: var(--acento-texto); }
+.rank-valor { font-weight: 650; white-space: nowrap; }
+.rank-eu { margin: 6px 0 14px; }
+.pessoa { display: flex; align-items: center; gap: 10px; min-width: 0; background: none; border: 0; padding: 0; color: var(--texto); font: inherit; cursor: pointer; text-align: left; }
+.pessoa strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pessoa:hover strong { text-decoration: underline; }
+.pessoas { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.pessoas li { padding: 10px 12px; border-radius: 14px; background: var(--cartao); border: 1px solid var(--linha); }
+@media (max-width: 600px) { .rank li { grid-template-columns: 28px minmax(0, 1fr); } .rank-valor { grid-column: 2; font-size: .9rem; color: var(--suave); } }
+
+/* Tela Dono com a nuvem (js/dono.js) */
+.denuncias { display: grid; gap: 4px; }
+.denuncias li { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--linha); }
+.denuncias li > div:first-child { min-width: 0; flex: 1 1 260px; }
+.denuncias p { margin: 4px 0; }

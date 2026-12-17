@@ -20,13 +20,21 @@ const CHAVE_DONO = 'constante:dono';
 const NOME_IMPORTANCIA_ARQUIVO = { alto: 'alta', medio: 'média', minimo: 'mínima' };
 
 const Dono = {
-  ligado() { try { return localStorage.getItem(CHAVE_DONO) === '1'; } catch { return false; } },
+  // Com a nuvem configurada, dono é quem está na tabela "donos" (verificado pelo banco).
+  // O interruptor local (#/dono, 7 toques) só vale quando NÃO há nuvem configurada.
+  ligado() {
+    if (typeof Nuvem === 'object' && Nuvem.configurada()) return Nuvem.logado() && Nuvem.dono;
+    return this.local();
+  },
+  local() { try { return localStorage.getItem(CHAVE_DONO) === '1'; } catch { return false; } },
+  porNuvem: () => typeof Nuvem === 'object' && Nuvem.configurada(),
   ligar(sim) {
     try { if (sim) localStorage.setItem(CHAVE_DONO, '1'); else localStorage.removeItem(CHAVE_DONO); } catch { /* navegador sem armazenamento */ }
   },
   // 7 toques no nome do site em poucos segundos ligam ou desligam.
   toques: [],
   tocouNaMarca() {
+    if (this.porNuvem()) return;   // com nuvem, o dono vem do banco
     const agora = Date.now();
     this.toques = [...this.toques.filter(t => agora - t < 4000), agora];
     if (this.toques.length < 7) return;
@@ -86,6 +94,7 @@ const Dono = {
 
 // Página #/dono: liga ou desliga, explicando o que é (e o que não é).
 function telaDono() {
+  if (Dono.porNuvem()) return telaDonoNuvem();
   const on = Dono.ligado();
   return `<div class="titulo-tela"><div><h1>Modo dono</h1><p class="suave">Mostra, só neste navegador, as ferramentas para configurar os cursos.</p></div></div>
     <section class="cartao dono"><p>${on ? 'O modo dono está <b>ligado</b> neste navegador.' : 'O modo dono está <b>desligado</b> neste navegador.'}</p>
@@ -99,8 +108,45 @@ function cartaoDono() {
   if (!Dono.ligado()) return '';
   const n = Dono.alteracoes().reduce((t, x) => t + x.linhas.filter(l => l.tipo !== 'linha').length, 0);
   return `<section class="cartao dono"><h2>Dono</h2>
-    <p class="miudo">${TEXTO_HONESTO_DONO}</p>
+    <p class="miudo">${Dono.porNuvem() ? 'Você é dono porque a sua conta está na tabela donos do banco. As suas edições pelo lápis valem para todos.' : TEXTO_HONESTO_DONO}</p>
     <p>${n ? `Você mudou ${plural(n, 'coisa', 'coisas')} nos cursos pela tela (peso, duração ou link). Isso vale só neste navegador.` : 'Nenhuma alteração nos cursos feita pela tela.'}</p>
-    <div class="acoes"><button class="botao principal" data-acao="exportarAlteracoes" ${n ? '' : 'disabled'}>${icone('baixar')}Exportar alterações dos cursos</button><button class="botao" data-acao="alternarDono">Desligar o modo dono</button></div>
+    <div class="acoes"><button class="botao principal" data-acao="exportarAlteracoes" ${n ? '' : 'disabled'}>${icone('baixar')}Exportar alterações dos cursos</button>${Dono.porNuvem() ? '<a class="botao" href="#/dono">Abrir a tela Dono</a>' : '<button class="botao" data-acao="alternarDono">Desligar o modo dono</button>'}</div>
     <p class="miudo">O arquivo é um resumo do que mudou, com as linhas novas prontas para colar nos arquivos dos cursos. Depois rode <code>python ferramentas/subir-versao.py</code> e envie ao GitHub: aí vale para todos.</p></section>`;
+}
+
+/* ---------- tela Dono com a nuvem (só para quem está na tabela donos) ---------- */
+const DonoNuvem = {
+  dados: null,   // { denuncias, perfis: { id: perfil }, ocultos }
+  async carregar() {
+    const [d, o] = await Promise.all([Nuvem.denuncias(), Nuvem.pedir(Nuvem.rest('perfis', 'select=id,apelido,avatar,publico,oculto&oculto=eq.true&order=apelido.asc&limit=200'))]);
+    if (!d.ok) { this.dados = { erro: d.erro }; return desenhar(); }
+    const ids = [...new Set(d.dados.map(x => x.alvo))], p = await Nuvem.perfisPorIds(ids);
+    this.dados = { denuncias: d.dados, perfis: Object.fromEntries((p.dados || []).map(x => [x.id, x])), ocultos: o.ok ? o.dados : [] };
+    if (rota().aba === 'dono') desenhar();
+  },
+  async ocultar(id, sim) {
+    const r = await Nuvem.marcarOculto(id, sim);
+    Interface.aviso(r.ok ? (sim ? 'Perfil escondido.' : 'Perfil visível de novo.') : r.erro, r.ok ? 'certo' : 'alerta');
+    await this.carregar();
+  },
+  async resolver(id) {
+    const r = await Nuvem.apagarDenuncia(id);
+    if (!r.ok) Interface.aviso(r.erro, 'alerta');
+    await this.carregar();
+  },
+};
+function telaDonoNuvem() {
+  if (!Nuvem.logado() || !Nuvem.dono) return `<div class="titulo-tela"><div><h1>Dono</h1></div></div><section class="cartao hist-vazio">${icone('cadeado')}<h2>Só para o dono do site</h2><p class="suave">Com a nuvem ligada, o dono é quem está na tabela "donos" do banco. Veja nuvem/PASSO-A-PASSO.md.</p></section>`;
+  const d = DonoNuvem.dados;
+  if (!d) { DonoNuvem.carregar(); return `<div class="titulo-tela"><div><h1>Dono</h1></div></div><p class="suave">Carregando…</p>`; }
+  const linhaPerfil = (p, extra = '') => p ? `<span class="pessoa">${avatar(p.avatar)}<strong>${esc(p.apelido)}</strong></span>${extra}` : '<span class="suave">(perfil apagado)</span>';
+  return `<div class="titulo-tela"><div><h1>Dono</h1><p class="suave">Só você vê esta tela. As ações daqui são conferidas pelo banco.</p></div><button class="botao" data-acao="recarregarDono">${icone('trocar')}Atualizar</button></div>
+    ${d.erro ? `<p class="recado">${icone('alerta')}<span>${esc(d.erro)}</span></p>` : ''}
+    <section class="cartao"><div class="titulo-secao"><h2>Denúncias</h2><span class="suave">${plural((d.denuncias || []).length, 'denúncia', 'denúncias')}</span></div>
+      ${(d.denuncias || []).length ? `<ul class="denuncias">${d.denuncias.map(x => { const p = d.perfis[x.alvo]; return `<li><div>${linhaPerfil(p, p?.oculto ? ' <span class="etiqueta">escondido</span>' : '')}<p>${esc(x.motivo)}</p><small class="suave">${new Date(x.criado_em).toLocaleString('pt-BR')}</small></div>
+        <div class="acoes">${p ? `<button class="botao pequeno" data-acao="ocultarPerfil" data-id="${esc(x.alvo)}|${p.oculto ? '0' : '1'}">${p.oculto ? 'Mostrar perfil' : 'Esconder perfil'}</button>` : ''}<button class="botao pequeno" data-acao="resolverDenuncia" data-id="${x.id}">${icone('certo')}Resolvida</button></div></li>`; }).join('')}</ul>` : '<p class="suave">Nenhuma denúncia.</p>'}</section>
+    <section class="cartao"><h2>Perfis escondidos</h2>
+      ${(d.ocultos || []).length ? `<ul class="denuncias">${d.ocultos.map(p => `<li><div>${linhaPerfil(p)}</div><div class="acoes"><button class="botao pequeno" data-acao="ocultarPerfil" data-id="${esc(p.id)}|0">Mostrar perfil</button></div></li>`).join('')}</ul>` : '<p class="suave">Nenhum perfil escondido.</p>'}
+      <p class="miudo">Esconder tira o perfil das listas, do rank e da visita de outras pessoas, sem apagar nada.</p></section>
+    <p class="recado">${icone('alerta')}<span>Para apagar uma conta de vez, use o painel do Supabase: Authentication > Users (a pessoa também pode apagar a própria conta em Ajustes > Conta).</span></p>`;
 }

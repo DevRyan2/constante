@@ -122,6 +122,7 @@ function telaAjustes(curso) {
   const notificacoes = !Aviso.disponivel() ? 'Funcionam no site publicado.' : Notification.permission === 'denied' ? 'Bloqueadas no navegador. Libere no cadeado ao lado do endereço.' : 'Aparecem mesmo com a aba escondida.';
   return `<div class="titulo-tela"><div><h1>Ajustes</h1><p class="suave">Tudo é salvo na hora, neste navegador. ${curso ? 'Checklist e pesos são só deste curso. O resto vale para todos.' : 'Estas opções valem para todos os cursos.'}</p></div></div>
     <div class="ajustes">
+      ${curso ? '' : cartaoConta()}
       <section class="cartao"><h2>Pomodoro</h2>
         <div class="campos">${numero('Foco', 'pomodoro.foco', p.foco, 1, 180, 'min')}${numero('Pausa curta', 'pomodoro.curta', p.curta, 1, 60, 'min')}${numero('Pausa longa', 'pomodoro.longa', p.longa, 1, 120, 'min')}${numero('Ciclos até a pausa longa', 'pomodoro.ciclos', p.ciclos, 1, 12)}</div>
         ${chaveLiga('Escurecer a tela na pausa', 'pomodoro.escurecer', p.escurecer, 'Quando o foco acaba, a pausa começa sozinha e o tempo dela aparece no meio da tela. Dá para fechar a qualquer momento')}

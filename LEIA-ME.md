@@ -153,9 +153,16 @@ O site não tem servidor: tudo que uma pessoa muda fica só no navegador dela. Q
 
 Por isso, o que é configuração do conteúdo fica escondido de quem não é o dono: peso, duração e link de cada aula (o lápis, em *Avançado*), *Editar pesos*, *Todos os tópicos do mapa*, *Zerar ajuste de dificuldade*, os detalhes técnicos de *Sobre este site* (com *Verificar atualização*) e os avisos de erro nos arquivos dos cursos. O estudo continua igual para todos: marcar aula, anotações, resumo, memória.
 
-- **Ligar ou desligar:** abra o endereço do site com `#/dono` no fim (por exemplo `https://devryan2.github.io/constante/#/dono`) e toque no botão, ou toque 7 vezes seguidas no nome *Constante* do menu. Fica guardado só neste navegador.
+- **Com a nuvem configurada**, o dono é quem está na tabela `donos` do banco (veja `nuvem/PASSO-A-PASSO.md`, passo 7), e o interruptor abaixo deixa de valer.
+- **Ligar ou desligar (só sem nuvem):** abra o endereço do site com `#/dono` no fim (por exemplo `https://devryan2.github.io/constante/#/dono`) e toque no botão, ou toque 7 vezes seguidas no nome *Constante* do menu. Fica guardado só neste navegador.
 - **Honestidade:** isso só esconde menus. Não é senha nem segurança de verdade, e não dá poder sobre os dados de ninguém.
 - **Exportar alterações dos cursos** (*Ajustes > Dono*): baixa um resumo (`alteracoes-dos-cursos-DATA.md`) com o que você mudou pela tela (pesos, duração e link) e a *linha nova* de cada vídeo, pronta para colar no arquivo do curso. Depois rode `python ferramentas/subir-versao.py` e envie ao GitHub: aí vale para todos.
+
+## Nuvem, conta, perfil e rank (opcional)
+
+Sem configurar nada, o site é igual a antes: tudo no navegador, funcionando sem internet. Para ligar contas grátis (backup na nuvem, perfil, Comunidade e rank da semana), siga `nuvem/PASSO-A-PASSO.md`: criar o projeto no Supabase (plano grátis), rodar `nuvem/esquema.sql` e colocar a URL e a chave **pública** em `js/nuvem-config.js`. **Nunca** coloque a chave `service_role` / `secret` no site. Depois, teste com um amigo usando `nuvem/TESTE-COM-DUAS-CONTAS.md`.
+
+**Edições do dono valem para todos:** com a nuvem ligada e você logado como dono (tabela `donos`), o que você muda pelo lápis (duração, link, importância e peso) e em *Editar pesos* vai para a tabela `configuracao_curso` e vale para todo mundo. **Os arquivos dos cursos continuam sendo a base**: a nuvem só ajusta por cima, com validação (valor inválido é ignorado; os pesos de cada curso continuam somando 100%) e cache no navegador para funcionar sem internet. Se a nuvem falhar, o site usa o cache; sem cache, os arquivos. O XP de cada vídeo continua usando a importância do arquivo, para uma edição nunca mudar o XP de ninguém. Para deixar uma mudança fixa de vez, passe-a para o arquivo do curso (o *Exportar alterações dos cursos* ajuda).
 
 ## Boas-vindas
 
@@ -242,6 +249,11 @@ A versão aparece em *Ajustes > Sobre este site*, com o botão *Verificar atuali
 | `js/pomodoro.js` | O relógio |
 | `js/pratica.js`, `js/projetos.js` | Prática obrigatória, desafios práticos e a página Projetos |
 | `js/novidades.js` | Os textos da janela *Novidades*, um por versão |
+| `js/nuvem-config.js` | A URL e a chave **pública** do Supabase (vazias = sem nuvem). Nunca a `service_role` |
+| `js/nuvem.js` | A única porta para a nuvem (API REST com `fetch`, login PKCE) |
+| `js/nuvem-simulada.js` | Nuvem de mentira, só para testes (liga com `constante:nuvem-simulada` = 1) |
+| `js/conta.js`, `js/sincronia.js`, `js/comunidade.js`, `js/config-cursos.js` | Conta e privacidade, backup na nuvem, Comunidade e rank, edições do dono para todos |
+| `nuvem/esquema.sql`, `nuvem/PASSO-A-PASSO.md`, `nuvem/TESTE-COM-DUAS-CONTAS.md` | O banco (tabelas e regras), como ligar e como testar com um amigo |
 | `js/dono.js`, `js/boas-vindas.js` | Modo dono (com *Exportar alterações dos cursos*) e as boas-vindas de 3 passos |
 | `js/travado.js`, `js/ambiente.js` | *Estou travado* e *Preparar ambiente* (com os itens comuns: Python, VS Code, Git...) |
 | `js/historico.js`, `js/desenhos.js`, `js/frases-pausa.js`, `js/sobre.js`, `js/versao.js` | Histórico, desenhos das conquistas, frases da pausa e *Sobre este site* |

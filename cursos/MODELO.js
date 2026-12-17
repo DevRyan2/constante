@@ -16,6 +16,7 @@ registrarCurso({
   id: 'fastapi',             // só letras minúsculas, números e hífen. Não mude depois de usar.
   nome: 'FastAPI',
   descricao: 'APIs em Python',
+  // (Com a nuvem ligada, o dono pode ajustar duração, link, importância e peso pela tela: vale por cima deste arquivo.)
   icone: 'codigo',           // o ícone do curso (cartão, menu, listas). Nomes disponíveis: veja ICONES em js/interface.js.
                              // Se faltar ou o nome não existir, aparece o ícone genérico 'livro', nunca um espaço vazio.
   linguagem: 'python',       // cores do código nos exercícios: 'python' ou 'javascript'

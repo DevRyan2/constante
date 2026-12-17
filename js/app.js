@@ -6,7 +6,7 @@
 
 // Telas de um curso e telas da plataforma. Estatísticas, conquistas e ajustes servem para os dois.
 const TELAS = { hoje: telaHoje, aulas: telaAulas, roadmap: telaRoadmap, exercicios: telaExercicios, estatisticas: telaEstatisticas, conquistas: telaConquistas, ajustes: telaAjustes, pesos: telaPesos, assistir: telaAssistir, ambiente: telaAmbiente };
-const TELAS_GERAIS = { inicio: telaInicio, diario: telaDiario, estatisticas: telaEstatisticas, conquistas: telaConquistas, projetos: telaProjetos, historico: telaHistorico, ajustes: telaAjustes, dono: telaDono };
+const TELAS_GERAIS = { inicio: telaInicio, diario: telaDiario, estatisticas: telaEstatisticas, conquistas: telaConquistas, projetos: telaProjetos, historico: telaHistorico, ajustes: telaAjustes, dono: telaDono, comunidade: telaComunidade };
 
 // #/ é a tela inicial, #/estatisticas é da plataforma e #/ia/aulas é de um curso.
 // #/git/assistir/a05 é a página do vídeo a05 (id é o terceiro pedaço).
@@ -58,6 +58,7 @@ function desenhar() {
   app.innerHTML = moldura(curso, aba, curso ? TELAS[aba](curso) : TELAS_GERAIS[aba](null));
   atualizarTitulo();
   if (aba === 'historico') ligarHistorico();   // carrega mais linhas ao rolar
+  if (aba === 'comunidade' && trocou) Comunidade.atualizar();   // rank e pessoas: busca ao abrir (com cache)
 
   const cal = $('.calendario-rolagem');
   if (cal) cal.scrollLeft = trocou || calendarioX === undefined ? cal.scrollWidth : calendarioX;
@@ -293,8 +294,28 @@ const Acoes = {
   },
   registrarProjeto(id) { janelaProjeto(id || ''); },
   verNovidades() { Novidades.verTodas(); },
-  alternarDono() { Dono.ligar(!Dono.ligado()); Interface.aviso(Dono.ligado() ? 'Modo dono ligado neste navegador.' : 'Modo dono desligado.', 'certo'); desenhar(); },
+  // Conta na nuvem (js/conta.js)
+  entrarGoogle() { Conta.entrarGoogle(); },
+  criarPerfil() { Conta.abrirCadastro(); },
+  sairConta() { Interface.fechar(); Conta.sair(); },
+  mudarApelido() { Conta.abrirMudarApelido(); },
+  exportarConta() { Conta.exportar(); },
+  apagarConta() { Conta.abrirApagar(); },
+  backupNuvem(_, el) { Sincronia.ligar(el.checked); },
+  // Comunidade (js/comunidade.js)
+  abaComunidade(id) { UI.comunidade = id; desenhar(); Comunidade.atualizar(); },
+  rankTipo(id) { UI.rankTipo = id; desenhar(); Comunidade.atualizar(); },
+  verPerfil(id) { Comunidade.abrirPerfil(id); },
+  denunciarPerfil(id) { const apelido = $('#janela').dataset.apelido || 'este perfil'; Interface.fechar(); Conta.denunciar(id, apelido); },
+  async perfilPublico(_, el) { await Conta.mudar(el.checked ? { publico: true } : { publico: false, participa_rank: false }); Comunidade.enviarResumo({ forcar: true }); },
+  async participarRank(_, el) { await Conta.mudar({ participa_rank: el.checked }); Comunidade.cache = {}; Comunidade.enviarResumo({ forcar: true }); },
+  enviarBackup() { Sincronia.enviarAgora().then(() => Interface.aviso(Sincronia.ler().pendente ? 'Ainda não deu: sem conexão.' : 'Backup na nuvem em dia.', Sincronia.ler().pendente ? 'alerta' : 'certo')); },
+  resolverBackup() { Sincronia.conferir(); },
+  alternarDono() { if (Dono.porNuvem()) return; Dono.ligar(!Dono.ligado()); Interface.aviso(Dono.ligado() ? 'Modo dono ligado neste navegador.' : 'Modo dono desligado.', 'certo'); desenhar(); },
   exportarAlteracoes() { Dono.exportar(); },
+  recarregarDono() { DonoNuvem.dados = null; desenhar(); },
+  ocultarPerfil(id) { const [alvo, sim] = id.split('|'); DonoNuvem.ocultar(alvo, sim === '1'); },
+  resolverDenuncia(id) { DonoNuvem.resolver(id); },
   async removerSessao(id) {
     const s = Estado.dados.sessoes[Number(id)];
     if (!s || !await Interface.confirmar('Remover esta sessão?', `${duracao(s.seg)} de foco saem das estatísticas. As outras sessões continuam iguais.`, 'Remover')) return;
@@ -530,16 +551,23 @@ const Mudancas = {
   desafioCada(valor) { Estado.curso(cursoAtual().id).desafioCada = limitar(Math.round(Number(valor)) || 0, 0, 100); Estado.salvar(); desenhar(); },
   pomoVideo(id) { Pomodoro.escolherAssunto(Pomodoro.p.curso, Pomodoro.p.modulo, id); },
   pesoModulo(valor, id) { this.peso(valor, id, 'pesosModulos'); },
-  peso(valor, id, onde = 'pesos') {
+  peso(valor, id, quem) {
+    const onde = typeof quem === 'string' ? quem : 'pesos';   // vindo da tela, o 3º valor é o próprio campo (não o lugar)
     const n = Number(valor);
     if (valor === '' || !Number.isFinite(n) || n < 0 || n > 100) { Interface.aviso('O peso precisa ser um número de 0 a 100.', 'alerta'); return desenhar(); }
+    if (onde === 'pesos' && paraTodos()) return gravarParaTodos(id, 'peso', String(Math.round(n * 1e6) / 1e6), () => { delete Estado.curso(cursoAtual().id).pesos[id]; });
     Estado.curso(cursoAtual().id)[onde][id] = n;
     $('#janela').open ? Estado.salvar() : mudou();
   },
-  duracao(valor, id) { Estado.video(cursoAtual().porId[id]).duracao = valor.trim(); Estado.salvar(); },
+  duracao(valor, id) {
+    if (paraTodos()) return gravarParaTodos(id, 'duracao', valor.trim(), () => { delete Estado.video(cursoAtual().porId[id]).duracao; });
+    Estado.video(cursoAtual().porId[id]).duracao = valor.trim(); Estado.salvar();
+  },
+  importancia(valor, id) { if (paraTodos()) gravarParaTodos(id, 'importancia', valor); },
   link(valor, id) {
     const limpo = valor.trim();
     if (limpo && !/^https?:\/\//.test(limpo)) return Interface.aviso('O link precisa começar com https://', 'alerta');
+    if (paraTodos() && limpo) return gravarParaTodos(id, 'link', limpo, () => { delete Estado.video(cursoAtual().porId[id]).link; });
     Estado.video(cursoAtual().porId[id]).link = limpo; Estado.salvar();
   },
   canal(valor) { Estado.curso(cursoAtual().id).canal = valor.trim(); Estado.salvar(); },
@@ -602,6 +630,12 @@ async function mudarConfig(campo) {
 
 /* ---------- eventos da página ---------- */
 
+// Formulário "Receber link por e-mail" (Ajustes > Conta). O e-mail vai só para o Supabase.
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'form-link') return;
+  e.preventDefault();
+  Conta.pedirLink(new FormData(e.target).get('email'));
+});
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-acao]');
   if (e.target === $('#janela')) return Interface.fechar();   // clique fora da janela
@@ -737,12 +771,29 @@ function telaBloqueada() {
   };
 }
 
+// Dono logado com nuvem: as edições do lápis e de "Editar pesos" valem para todos (js/config-cursos.js).
+const paraTodos = () => Dono.porNuvem() && Dono.ligado();
+async function gravarParaTodos(id, campo, valor, limparLocal) {
+  const c = cursoAtual(), v = c.porId[id];
+  const r = await ConfigCursos.gravar(v ? v.dono : c.id, v ? v.idDono : id, campo, valor);
+  if (r.ok && limparLocal) { limparLocal(); Estado.salvar(); }   // o valor de todos passa a valer também aqui
+  if (!$('#janela').open) desenhar();
+}
+
+// Depois de abrir a nuvem (ou de voltar do login): avisa o que for preciso e redesenha.
+function depoisDaNuvem(retorno) {
+  if (retorno?.erro) Interface.aviso(retorno.erro, 'alerta', { tempo: 10000 });
+  if (typeof Conta === 'object') Conta.aoIniciar(retorno);
+  desenhar();
+}
+
 function iniciarSite() {
   if (!Object.keys(Catalogo.cursos).length) {
     $('#app').innerHTML = `<main class="tela parada"><section class="cartao"><h1>Nenhum curso foi carregado</h1><p>Confira a lista em cursos/lista.js. Seu progresso não foi mexido.</p>${Catalogo.problemas.map(p => `<p class="suave">${esc(p)}</p>`).join('')}</section></main>`;
     return;
   }
   ligarCursos();
+  ConfigCursos.aplicar();   // edições do dono que valem para todos (cache local; a nuvem atualiza depois)
   Estado.carregar();
   if (Estado.bloqueado) return telaBloqueada();
   // Primeira visita: boas-vindas, e as novidades desta versão já contam como vistas (são para quem já usava).
@@ -784,6 +835,8 @@ function iniciarSite() {
   if (parado && rota().aba !== 'assistir') Interface.aviso(`Você parou ${nomeComArtigo(parado.video)} em ${minuto(parado.pos)}. Continuar?`, '', { tempo: 15000, acoes: [{ texto: 'Continuar', fazer: () => { location.hash = linkAssistir(parado.curso, parado.video); } }, { texto: 'Agora não' }] });
   Pomodoro.ligarRelogio();
   conferirLembrete();
+  // Nuvem (opcional): só faz algo se js/nuvem-config.js estiver preenchido. Nunca trava o site.
+  if (Nuvem.configurada()) { Sincronia.ligarEventos(); Comunidade.ligarEventos(); setInterval(() => { if (rota().aba === 'comunidade') Comunidade.atualizar(); }, CACHE_COMUNIDADE); Nuvem.iniciar().then(r => depoisDaNuvem(r)).catch(() => {}); ConfigCursos.atualizar().catch(() => {}); }
   if (BoasVindas.pendente()) setTimeout(() => BoasVindas.abrir(), 900);
   else setTimeout(() => Novidades.talvezMostrar(), 1200);   // depois de uma atualização, uma vez (espera o player, o foco e a pausa)
 

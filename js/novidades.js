@@ -2,7 +2,8 @@
    NOVIDADES: o que mudou, mostrado uma vez depois de uma atualização
    ---------------------------------------------------------------------
    Uma entrada por versão (o número de VERSAO.site em js/versao.js).
-   Escreva de 3 a 6 itens curtos, em português simples. Versão sem
+   Escreva de 3 a 6 itens curtos, em português simples. Com soComNuvem: true,
+   a entrada só aparece quando a nuvem estiver configurada. Versão sem
    entrada: nada aparece. Quem abre o site pela primeira vez não vê
    (vê só as boas-vindas).
 
@@ -51,13 +52,41 @@ const NOVIDADES = [
       'Ajustes > Sobre este site mostra a versão e as novidades.',
     ],
   },
+  {
+    versao: 45, soComNuvem: true, titulo: 'Conta grátis (opcional)',
+    itens: [
+      'Agora dá para criar uma conta grátis em Ajustes > Conta, com Google ou com um link no e-mail. Sem senha.',
+      'Você escolhe um apelido e um desenho. O seu e-mail nunca aparece para ninguém.',
+      'Sem conta, tudo continua funcionando neste aparelho, como sempre.',
+      'Dá para exportar ou apagar a conta e os dados quando quiser.',
+    ],
+  },
+  {
+    versao: 46, soComNuvem: true, titulo: 'Backup na nuvem',
+    itens: [
+      'Com conta, ligue "Backup na nuvem" em Ajustes > Conta: o seu progresso vai sozinho para a nuvem.',
+      'Em outro aparelho, entre na mesma conta para continuar de onde parou.',
+      'Se o aparelho e a nuvem estiverem diferentes, o site pergunta qual manter. Nada é trocado sem você escolher.',
+      'Sem internet, as mudanças esperam e vão depois.',
+    ],
+  },
+  {
+    versao: 47, soComNuvem: true, titulo: 'Comunidade e rank da semana',
+    itens: [
+      'Novo menu Comunidade: o seu perfil, os perfis públicos e o rank da semana.',
+      'O rank tem duas abas: XP da semana e Constância (dias estudados). Zera toda segunda. Não existe rank de horas.',
+      'Você escolhe: perfil público e rank começam desligados.',
+      'Viu algo estranho num perfil? Use "Denunciar".',
+    ],
+  },
 ];
 
 const Novidades = {
   // As entradas ainda não vistas, da mais nova para a mais antiga.
   pendentes() {
     const vista = Estado.dados.versaoVista || 0;
-    return NOVIDADES.filter(n => n.versao > vista && n.versao <= VERSAO.site).sort((a, b) => b.versao - a.versao);
+    // soComNuvem: novidades de conta só aparecem quando a nuvem está configurada (js/nuvem-config.js).
+    return NOVIDADES.filter(n => n.versao > vista && n.versao <= VERSAO.site && (!n.soComNuvem || Nuvem.configurada())).sort((a, b) => b.versao - a.versao);
   },
   // Agora não é hora? (player aberto, Pomodoro rodando, pausa na tela, outra janela aberta)
   ocupado() {
@@ -78,7 +107,7 @@ const Novidades = {
     this.abrir(lista);
   },
   // Ajustes > Sobre este site > Ver novidades: as mais recentes, mesmo já vistas.
-  verTodas() { this.abrir(NOVIDADES.filter(n => n.versao <= VERSAO.site).sort((a, b) => b.versao - a.versao)); },
+  verTodas() { this.abrir(NOVIDADES.filter(n => n.versao <= VERSAO.site && (!n.soComNuvem || Nuvem.configurada())).sort((a, b) => b.versao - a.versao)); },
   abrir(lista, i = 0) {
     const d = $('#novidades'), n = lista[i];
     if (!d || !n) return;

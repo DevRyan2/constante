@@ -1,0 +1,253 @@
+/* =====================================================================
+   NUVEM SIMULADA (só para testes, sem internet)
+   ---------------------------------------------------------------------
+   Imita o pedaço do Supabase que o site usa (login PKCE, tabelas e
+   funções de nuvem/esquema.sql), com as MESMAS regras de acesso:
+   cada pessoa só lê os próprios dados privados, o resumo público só
+   muda pela função enviar_resumo, só o dono lê denúncias, etc.
+   Assim os testes passam pelo mesmo código que fala com o banco real.
+
+   Fica desligada. Liga só com localStorage 'constante:nuvem-simulada' = '1'
+   (feito pelos testes). Os "dados do servidor" ficam neste navegador,
+   em 'constante:nuvem-simulada-banco'. Não fala com nenhum servidor.
+
+   'constante:nuvem-simulada-fora' = '1' imita a nuvem fora do ar.
+   'constante:nuvem-simulada-quem' = e-mail de quem "entra com Google".
+   ===================================================================== */
+
+const NuvemSimulada = {
+  config: { url: 'https://simulada.invalid', chavePublica: 'chave-publica-de-teste' },
+  CHAVE: 'constante:nuvem-simulada-banco',
+  TETO_XP_DIA: 1500,
+
+  banco() {
+    let b = null;
+    try { b = JSON.parse(localStorage.getItem(this.CHAVE) || 'null'); } catch { /* recomeça */ }
+    return b || { usuarios: {}, codigos: {}, tokens: {}, renovar: {}, perfis: [], dados: [], resumos: [], donos: [], denuncias: [], config: [], ultimoLink: '', proximaDenuncia: 1 };
+  },
+  guardar(b) { localStorage.setItem(this.CHAVE, JSON.stringify(b)); },
+  limpar() { localStorage.removeItem(this.CHAVE); },
+  aleatorio: () => Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join(''),
+  uuid() { const h = this.aleatorio(); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`; },
+  usuario(b, email) {
+    const achado = Object.entries(b.usuarios).find(([, u]) => u.email === email);
+    if (achado) return achado[0];
+    const id = this.uuid();
+    b.usuarios[id] = { email, criado: Date.now() };
+    return id;
+  },
+  async base64urlSha(t) { return Nuvem.base64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))); },
+
+  /* ---------- ajudantes dos testes ---------- */
+  // Cria outra pessoa já com perfil e resumo (ex.: um amigo).
+  semear({ email, apelido, avatar = 'estrela', publico = true, rank = true, resumo = null, criadoHa = 30 }) {
+    const b = this.banco(), id = this.usuario(b, email);
+    b.perfis = b.perfis.filter(p => p.id !== id);
+    b.perfis.push({ id, apelido, avatar, publico, participa_rank: rank, oculto: false, criado_em: new Date(Date.now() - criadoHa * 864e5).toISOString() });
+    if (resumo) { b.resumos = b.resumos.filter(r => r.id !== id); b.resumos.push({ id, semana: this.segunda(), conquistas: [], nivel: 1, titulo: '', curso_atual: 'ia', xp_total: 0, xp_semana: 0, dias_semana: 0, sequencia_atual: 0, sequencia_maxima: 0, ...resumo, atualizado_em: new Date(Date.now() - 3600e3).toISOString() }); }
+    b.dados = b.dados.filter(d => d.id !== id);
+    b.dados.push({ id, conteudo: 'txt:{"segredo":"dados privados de ' + apelido + '"}', versao: 8, revisao: 1, atualizado_em: new Date().toISOString() });
+    this.guardar(b);
+    return id;
+  },
+  tornarDono(email) { const b = this.banco(), id = this.usuario(b, email); if (!b.donos.some(d => d.id === id)) b.donos.push({ id }); this.guardar(b); return id; },
+  ultimoLink() { return this.banco().ultimoLink; },
+  segunda() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return chaveDia(d); },
+
+  // "Entrar com Google" simulado: o Google devolve para o site com ?code=.
+  navegar(url) {
+    const u = new URL(url), b = this.banco(), email = localStorage.getItem('constante:nuvem-simulada-quem') || 'voce@teste.local';
+    const id = this.usuario(b, email), codigo = 'cod-' + this.aleatorio();
+    b.codigos[codigo] = { id, desafio: u.searchParams.get('code_challenge') };
+    this.guardar(b);
+    location.assign(`${u.searchParams.get('redirect_to')}?code=${codigo}`);
+  },
+
+  /* ---------- o "servidor" ---------- */
+  async fetch(endereco, opcoes = {}) {
+    if (localStorage.getItem('constante:nuvem-simulada-fora') === '1') throw new TypeError('Failed to fetch');
+    const u = new URL(endereco), metodo = (opcoes.method || 'GET').toUpperCase(), b = this.banco();
+    const token = String(opcoes.headers?.Authorization || '').replace(/^Bearer /, ''), sessao = b.tokens[token];
+    const eu = sessao && sessao.expira > Date.now() ? sessao.id : null;
+    const corpo = opcoes.body ? JSON.parse(opcoes.body) : null;
+    const resposta = (status, dados) => { this.guardar(b); return new Response(dados === undefined || status === 204 ? null : JSON.stringify(dados), { status, headers: { 'Content-Type': 'application/json' } }); };
+    const proibido = () => resposta(403, { code: '42501', message: 'permission denied' });
+    const ehDono = id => b.donos.some(d => d.id === id);
+    const caminho = u.pathname;
+
+    // ---- login ----
+    if (caminho === '/auth/v1/token') {
+      const tipo = u.searchParams.get('grant_type');
+      let id = null;
+      if (tipo === 'pkce') {
+        const c = b.codigos[corpo?.auth_code];
+        delete b.codigos[corpo?.auth_code];
+        if (!c || await this.base64urlSha(corpo.code_verifier || '') !== c.desafio) return resposta(400, { error: 'invalid_grant', error_description: 'código inválido' });
+        id = c.id;
+      } else if (tipo === 'refresh_token') {
+        id = b.renovar[corpo?.refresh_token];
+        delete b.renovar[corpo?.refresh_token];
+        if (!id || !b.usuarios[id]) return resposta(400, { error: 'invalid_grant' });
+      } else return resposta(400, { error: 'unsupported_grant_type' });
+      const at = 'at-' + this.aleatorio(), rt = 'rt-' + this.aleatorio();
+      b.tokens[at] = { id, expira: Date.now() + 3600e3 };
+      b.renovar[rt] = id;
+      return resposta(200, { access_token: at, refresh_token: rt, expires_in: 3600, token_type: 'bearer', user: { id } });
+    }
+    if (caminho === '/auth/v1/logout') { delete b.tokens[token]; return resposta(204); }
+    if (caminho === '/auth/v1/otp') {
+      const id = this.usuario(b, corpo.email), codigo = 'cod-' + this.aleatorio();
+      b.codigos[codigo] = { id, desafio: corpo.code_challenge };
+      b.ultimoLink = `${u.searchParams.get('redirect_to')}?code=${codigo}`;
+      return resposta(200, {});
+    }
+
+    // ---- funções (rpc) ----
+    if (caminho.startsWith('/rest/v1/rpc/')) {
+      const nome = caminho.slice('/rest/v1/rpc/'.length);
+      if (!eu) return resposta(401, { message: 'entre na sua conta primeiro' });
+      if (nome === 'enviar_resumo') return this.enviarResumo(b, eu, corpo, resposta);
+      if (nome === 'rank_semanal') return resposta(200, this.rankSemanal(b, eu, corpo.p_tipo));
+      if (nome === 'denunciar') {
+        if (corpo.p_alvo === eu) return resposta(400, { message: 'não dá para denunciar o próprio perfil' });
+        const motivo = String(corpo.p_motivo || '').trim();
+        if (motivo.length < 1 || motivo.length > 300) return resposta(400, { message: 'escreva o motivo (até 300 letras)' });
+        if (b.denuncias.filter(d => d.denunciante === eu && Date.now() - Date.parse(d.criado_em) < 864e5).length >= 5) return resposta(400, { message: 'limite de denúncias por hoje' });
+        if (!b.perfis.some(p => p.id === corpo.p_alvo)) return resposta(400, { message: 'perfil não existe' });
+        b.denuncias.push({ id: b.proximaDenuncia++, denunciante: eu, alvo: corpo.p_alvo, motivo, criado_em: new Date().toISOString() });
+        return resposta(204);
+      }
+      if (nome === 'marcar_oculto') {
+        if (!ehDono(eu)) return resposta(400, { message: 'só o dono do site pode fazer isso' });
+        b.perfis.filter(p => p.id === corpo.p_alvo).forEach(p => { p.oculto = Boolean(corpo.p_oculto); });
+        return resposta(204);
+      }
+      if (nome === 'apagar_minha_conta') {
+        b.denuncias = b.denuncias.filter(d => d.denunciante !== eu && d.alvo !== eu);
+        for (const t of ['resumos', 'dados', 'donos', 'perfis']) b[t] = b[t].filter(x => x.id !== eu);
+        delete b.usuarios[eu];
+        for (const [k, s] of Object.entries(b.tokens)) if (s.id === eu) delete b.tokens[k];
+        return resposta(204);
+      }
+      return resposta(404, { message: 'função não existe' });
+    }
+
+    // ---- tabelas (rest) ----
+    const tabela = caminho.replace('/rest/v1/', ''), filtros = [], p = u.searchParams;
+    for (const [k, v] of p) {
+      if (['select', 'order', 'limit', 'on_conflict'].includes(k)) continue;
+      if (v.startsWith('eq.')) filtros.push(x => String(x[k]) === v.slice(3));
+      else if (v.startsWith('in.(')) { const lista = v.slice(4, -1).split(','); filtros.push(x => lista.includes(String(x[k]))); }
+    }
+    const casa = x => filtros.every(f => f(x));
+    const colunas = (p.get('select') || '*').split(',');
+    const mostrar = linhas => {
+      let l = [...linhas];
+      const ordem = p.get('order');
+      if (ordem) { const [campo, dir] = ordem.split('.'); l.sort((a, c) => String(a[campo]).localeCompare(String(c[campo])) * (dir === 'desc' ? -1 : 1)); }
+      if (p.get('limit')) l = l.slice(0, Number(p.get('limit')));
+      return colunas.includes('*') ? l.map(x => ({ ...x })) : l.map(x => Object.fromEntries(colunas.map(c => [c, x[c]])));
+    };
+    const nomes = { perfis: 'perfis', dados_privados: 'dados', resumos_publicos: 'resumos', donos: 'donos', denuncias: 'denuncias', configuracao_curso: 'config' };
+    if (!nomes[tabela]) return resposta(404, { message: 'tabela não existe' });
+    const linhas = b[nomes[tabela]];
+
+    // Quem pode VER cada linha (as políticas de select do esquema).
+    const pode = {
+      perfis: x => eu && (x.id === eu || (x.publico && !x.oculto) || ehDono(eu)),
+      dados_privados: x => eu && x.id === eu,
+      resumos_publicos: x => eu && (x.id === eu || b.perfis.some(pf => pf.id === x.id && pf.publico && !pf.oculto) || ehDono(eu)),
+      donos: x => eu && x.id === eu,
+      denuncias: () => eu && ehDono(eu),
+      configuracao_curso: () => true,
+    }[tabela];
+
+    if (metodo === 'GET') return resposta(200, mostrar(linhas.filter(x => pode(x) && casa(x))));
+
+    if (tabela === 'perfis') {
+      if (!eu) return resposta(401, { message: 'JWT' });
+      if (metodo === 'POST') {
+        if (corpo.id !== eu || corpo.oculto) return resposta(403, { code: '42501', message: 'new row violates row-level security policy' });
+        if (!/^[A-Za-z0-9_]{3,20}$/.test(corpo.apelido || '') || !/^[a-z0-9-]{1,30}$/.test(corpo.avatar || '')) return resposta(400, { code: '23514', message: 'apelido ou avatar inválido' });
+        if (b.perfis.some(x => x.apelido.toLowerCase() === corpo.apelido.toLowerCase())) return resposta(409, { code: '23505', message: 'duplicate key' });
+        if (b.perfis.some(x => x.id === eu)) return resposta(409, { code: '23505', message: 'duplicate key' });
+        const novo = { id: eu, apelido: corpo.apelido, avatar: corpo.avatar, publico: false, participa_rank: false, oculto: false, criado_em: new Date().toISOString(), ...{ publico: Boolean(corpo.publico), participa_rank: Boolean(corpo.participa_rank) } };
+        b.perfis.push(novo);
+        return resposta(201, [novo]);
+      }
+      if (metodo === 'PATCH') {
+        if (Object.keys(corpo).some(k => !['apelido', 'avatar', 'publico', 'participa_rank'].includes(k))) return proibido();   // coluna sem permissão (ex.: oculto)
+        if (corpo.apelido !== undefined && (!/^[A-Za-z0-9_]{3,20}$/.test(corpo.apelido) || b.perfis.some(x => x.id !== eu && x.apelido.toLowerCase() === corpo.apelido.toLowerCase()))) return resposta(409, { code: '23505', message: 'duplicate key' });
+        const meus = b.perfis.filter(x => x.id === eu && casa(x));
+        meus.forEach(x => Object.assign(x, corpo));
+        return resposta(200, meus);
+      }
+      return proibido();
+    }
+    if (tabela === 'dados_privados') {
+      if (!eu) return resposta(401, { message: 'JWT' });
+      if (metodo === 'POST') {
+        if (corpo.id !== eu) return resposta(403, { code: '42501', message: 'new row violates row-level security policy' });
+        if (String(corpo.conteudo).length > 1500000) return resposta(400, { code: '23514', message: 'grande demais' });
+        if (b.dados.some(x => x.id === eu)) return resposta(409, { code: '23505', message: 'duplicate key' });
+        const novo = { id: eu, conteudo: corpo.conteudo, versao: corpo.versao, revisao: 1, atualizado_em: new Date().toISOString() };
+        b.dados.push(novo);
+        return resposta(201, [novo]);
+      }
+      if (metodo === 'PATCH') {
+        if (String(corpo.conteudo).length > 1500000) return resposta(400, { code: '23514', message: 'grande demais' });
+        const alvo = b.dados.filter(x => x.id === eu && casa(x));
+        alvo.forEach(x => Object.assign(x, { conteudo: corpo.conteudo, versao: corpo.versao, revisao: x.revisao + 1, atualizado_em: new Date().toISOString() }));
+        return resposta(200, alvo);
+      }
+      if (metodo === 'DELETE') { b.dados = b.dados.filter(x => !(x.id === eu && casa(x))); return resposta(204); }
+    }
+    if (tabela === 'denuncias' && metodo === 'DELETE') {
+      if (!eu || !ehDono(eu)) return resposta(200, []);   // RLS: não apaga nada de quem não é dono
+      b.denuncias = b.denuncias.filter(x => !casa(x));
+      return resposta(204);
+    }
+    if (tabela === 'configuracao_curso' && metodo === 'POST') {
+      if (!eu || !ehDono(eu)) return resposta(403, { code: '42501', message: 'new row violates row-level security policy' });
+      const { curso, video, campo, valor } = corpo, certo = {
+        peso: /^[0-9]{1,3}(\.[0-9]{1,6})?$/.test(valor) && Number(valor) <= 100, duracao: /^[0-9]{1,2}(:[0-5][0-9]){1,2}$/.test(valor),
+        link: /^https:\/\/[^\s<>"]{4,290}$/.test(valor), importancia: ['alto', 'medio', 'minimo'].includes(valor),
+      }[campo];
+      if (!certo || !/^[a-z0-9-]{1,40}$/.test(curso) || !/^[A-Za-z0-9_.-]{1,60}$/.test(video)) return resposta(400, { code: '23514', message: 'valor inválido' });
+      b.config = b.config.filter(x => !(x.curso === curso && x.video === video && x.campo === campo));
+      b.config.push({ curso, video, campo, valor, atualizado_em: new Date().toISOString() });
+      return resposta(201);
+    }
+    return proibido();   // resumos, donos e o resto: sem escrita direta
+  },
+
+  // As mesmas contas de enviar_resumo (nuvem/esquema.sql).
+  enviarResumo(b, eu, c, resposta) {
+    const perfil = b.perfis.find(x => x.id === eu);
+    if (!perfil) return resposta(400, { message: 'crie o seu perfil primeiro' });
+    const antes = b.resumos.find(x => x.id === eu);
+    if (antes && Date.now() - Date.parse(antes.atualizado_em) < 60e3) return resposta(400, { message: 'espere um minuto entre os envios' });
+    const hoje = chaveDia(), segunda = this.segunda(), diasNaSemana = diasEntre(segunda, hoje) + 1;
+    const diasConta = Math.max(1, diasEntre(chaveDia(new Date(perfil.criado_em)), hoje) + 1);
+    const diasDesde = antes ? Math.max(1, Math.ceil((Date.now() - Date.parse(antes.atualizado_em)) / 864e5)) : diasConta;
+    const n = (v, min = 0) => Math.max(min, Math.round(Number(v) || 0));
+    const dias = Math.min(n(c.p_dias), 7, diasNaSemana), xpSemana = Math.min(n(c.p_xp_semana), this.TETO_XP_DIA * diasNaSemana);
+    let xpTotal = antes ? Math.min(n(c.p_xp_total), antes.xp_total + this.TETO_XP_DIA * diasDesde) : Math.min(n(c.p_xp_total), 1e7);
+    xpTotal = Math.max(xpTotal, xpSemana);
+    const seq = Math.min(n(c.p_sequencia), diasConta + (antes?.sequencia_atual || 0));
+    const seqMax = Math.max(seq, Math.min(n(c.p_sequencia_max), diasConta + (antes?.sequencia_maxima || 0)));
+    const conquistas = [...new Set((c.p_conquistas || []).filter(x => /^[a-z0-9-]{1,60}$/.test(x)))].slice(0, 300);
+    const novo = { id: eu, curso_atual: String(c.p_curso || '').replace(/[^a-z0-9-]/g, '').slice(0, 40) || null, xp_total: xpTotal, semana: segunda, xp_semana: xpSemana, dias_semana: dias,
+      sequencia_atual: seq, sequencia_maxima: seqMax, conquistas, nivel: Math.min(Math.max(n(c.p_nivel, 1), 1), 1000), titulo: String(c.p_titulo || '').replace(/[<>]/g, '').slice(0, 40), atualizado_em: new Date().toISOString() };
+    b.resumos = b.resumos.filter(x => x.id !== eu);
+    b.resumos.push(novo);
+    return resposta(204);
+  },
+  rankSemanal(b, eu, tipo) {
+    const segunda = this.segunda(), cons = tipo === 'constancia';
+    const lista = b.perfis.filter(p => p.publico && p.participa_rank && !p.oculto).map(p => ({ p, r: b.resumos.find(r => r.id === p.id && r.semana === segunda) })).filter(x => x.r)
+      .map(({ p, r }) => ({ id: p.id, apelido: p.apelido, avatar: p.avatar, xp_semana: r.xp_semana, dias_semana: r.dias_semana, sequencia_atual: r.sequencia_atual }))
+      .sort((a, c) => (cons ? c.dias_semana - a.dias_semana || c.sequencia_atual - a.sequencia_atual : c.xp_semana - a.xp_semana || c.dias_semana - a.dias_semana) || a.apelido.localeCompare(c.apelido));
+    return lista.map((x, i) => ({ posicao: i + 1, ...x, sou_eu: x.id === eu })).filter(x => x.posicao <= 20 || x.sou_eu);
+  },
+};

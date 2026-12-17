@@ -220,10 +220,11 @@ function janelaVideo(curso, v) {
       <button class="botao" data-acao="estudarVideo" data-id="${v.id}">${icone('relogio')}Pomodoro neste vídeo</button>${botaoRevisao(v)}</div>
     ${situacaoRevisao(v)}
     ${!Dono.ligado() ? '' : `<details class="avancado" data-chave="avancado-video" ${UI.aberto('avancado-video')}><summary>${icone('ajustes')}Avançado${icone('abrir', 'giro')}</summary>
-      <p class="miudo">Configurações desta aula. Não mudam o que você já estudou.</p>
+      <p class="miudo">Configurações desta aula. Não mudam o que você já estudou.${Dono.porNuvem() ? ' Com a nuvem, o que você muda aqui vale para todos (os arquivos dos cursos continuam sendo a base).' : ''}</p>
       ${v.falta?.includes('peso') ? `<p class="miudo">Peso provisório: a importância desta aula ainda não foi confirmada. Dá para mudar o peso aqui ou tirar o "?" da linha no arquivo do curso.</p>` : ''}
       <div class="campos">
-        <label class="campo"><span>Importância</span><input type="text" value="${NOMES_IMPORTANCIA[v.nivel]}" readonly aria-readonly="true"></label>
+        ${Dono.porNuvem() ? `<label class="campo"><span>Importância</span><select data-mudou="importancia" data-id="${v.id}">${Object.entries(NOMES_IMPORTANCIA).map(([k, n]) => `<option value="${k}" ${v.nivel === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`
+          : `<label class="campo"><span>Importância</span><input type="text" value="${NOMES_IMPORTANCIA[v.nivel]}" readonly aria-readonly="true"></label>`}
         <label class="campo"><span>Peso no curso (%)</span><input type="number" min="0" max="100" step="any" value="${Math.round(Progresso.peso(curso, v) * 1000) / 1000}" data-mudou="peso" data-id="${v.id}"></label>
         <label class="campo"><span>Duração</span><input type="text" maxlength="12" placeholder="ex.: 24:10" value="${esc(Progresso.duracaoVideo(curso, v))}" data-mudou="duracao" data-id="${v.id}"></label>
         <label class="campo largo"><span>Link do vídeo</span><input type="url" placeholder="https://" value="${esc(d.link || Progresso.linkVideo(curso, v))}" data-mudou="link" data-id="${v.id}"></label>

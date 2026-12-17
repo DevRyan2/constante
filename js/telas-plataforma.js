@@ -9,6 +9,8 @@ const listaDeCursos = () => Object.values(Catalogo.cursos).filter(temConteudo);
 const cursosEmBreve = () => Object.values(Catalogo.cursos).filter(c => !temConteudo(c));
 
 // Páginas da plataforma e páginas de cada curso: [endereço, nome, ícone]
+// Páginas do menu. A Comunidade só aparece com a nuvem configurada e login feito (js/comunidade.js).
+const paginas = () => typeof Comunidade === 'object' && Comunidade.visivel() ? [...PAGINAS.filter(([id]) => id !== 'ajustes'), ['comunidade', 'Comunidade', 'pessoas'], ...(Nuvem.dono ? [['dono', 'Dono', 'cadeado']] : []), ...PAGINAS.filter(([id]) => id === 'ajustes')] : PAGINAS;
 const PAGINAS = [['inicio', 'Início', 'hoje'], ['diario', 'Diário', 'nota'], ['historico', 'Histórico', 'relogio'], ['estatisticas', 'Estatísticas', 'grafico'], ['conquistas', 'Conquistas', 'trofeu'], ['projetos', 'Projetos', 'bandeira'], ['ajustes', 'Ajustes', 'ajustes']];
 // A primeira é a tela principal: o mapa, se o curso tiver roadmap, ou "Hoje".
 const abasDo = curso => [
@@ -59,7 +61,7 @@ function menuLateral(curso, link, pct) {
   return `<aside class="lateral">
       <a class="marca" href="#/">${chama(true)}<span>Constante</span></a>
       ${cabeca}
-      <nav aria-label="${curso ? 'Seções do curso' : 'Páginas'}">${(curso ? abasDo(curso) : PAGINAS).map(link).join('')}</nav>
+      <nav aria-label="${curso ? 'Seções do curso' : 'Páginas'}">${(curso ? abasDo(curso) : paginas()).map(link).join('')}</nav>
       ${atalhosDeCurso}
       <div class="lateral-base">
         ${curso ? link(['ajustes', 'Ajustes', 'ajustes']) : ''}
@@ -80,7 +82,7 @@ function topo(curso, pct) {
         <div class="topo-progresso"><div class="linha">${rotulo}</div>${barra(pct, 'Progresso do curso', 'viva')}</div>${busca}`
         : `<a class="marca so-celular" href="#/">${chama(true)}<span>Constante</span></a>${busca}<span class="espaco"></span>`}
         <a class="chip-fogo ${seq.fechouHoje ? 'aceso' : ''}" href="${curso ? `#/${curso.id}/hoje` : '#/'}" data-dica="${seq.fechouHoje ? 'Dia fechado' : Progresso.descansoHoje() ? 'Dia de descanso' : 'O dia ainda está aberto'}">${chama(seq.fechouHoje)}<b>${seq.atual}</b></a>
-        ${curso ? `<a class="botao-icone so-celular" href="#/${curso.id}/ajustes" aria-label="Ajustes">${icone('ajustes')}</a>` : `<button class="botao-icone so-celular" data-acao="tema" aria-label="Trocar tema">${icone(escuro ? 'sol' : 'lua')}</button><a class="botao-icone so-celular" href="#/ajustes" aria-label="Ajustes">${icone('ajustes')}</a>`}
+        ${curso ? `<a class="botao-icone so-celular" href="#/${curso.id}/ajustes" aria-label="Ajustes">${icone('ajustes')}</a>` : `<button class="botao-icone so-celular" data-acao="tema" aria-label="Trocar tema">${icone(escuro ? 'sol' : 'lua')}</button>${typeof Comunidade === 'object' && Comunidade.visivel() ? `<a class="botao-icone so-celular" href="#/comunidade" aria-label="Comunidade">${icone('pessoas')}</a>` : ''}<a class="botao-icone so-celular" href="#/ajustes" aria-label="Ajustes">${icone('ajustes')}</a>`}
       </header>`;
 }
 

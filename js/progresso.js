@@ -347,7 +347,7 @@ const Progresso = {
     let total = Math.floor(this.totais().tudo / 60) * XP.minuto;
     const tabela = quando => quando < Estado.dados.xpDesde ? XP_ANTIGO : XP;
     for (const [id, ficha] of Object.entries(Estado.dados.cursos)) {
-      for (const [video, v] of Object.entries(ficha.videos)) if (v.visto) total += tabela(v.visto).video[Catalogo.cursos[id]?.porId[video]?.nivel || 'minimo'];
+      for (const [video, v] of Object.entries(ficha.videos)) if (v.visto) total += tabela(v.visto).video[nivelParaXp(Catalogo.cursos[id]?.porId[video]) || 'minimo'];
       for (const quando of Object.values(ficha.temas)) if (quando) total += tabela(quando).topico;
     }
     return total + Object.values(Estado.dados.dias).filter(d => d.fechado).length * XP.dia + this.voltasPremiadas().length * XP.volta + this.xpRevisoes() + Pratica.xp();
