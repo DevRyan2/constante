@@ -23,9 +23,9 @@
 
 const CADERNO = { passos: [2, 7, 21], porDia: 3, xp: 5, xpPorDia: 3, revisoesEmDia: 5 };
 const MOTIVOS_CADERNO = { travado: 'Pediu uma ajudinha', dificil: 'Dia difícil', maisoumenos: 'Entendi mais ou menos', naoentendi: 'Ainda não entendi', anotado: 'Guardei para rever' };
-const TIPOS_CADERNO = { v: ['play', 'Vídeo', 'Abrir a aula'], e: ['codigo', 'Exercício', 'Abrir o exercício'], d: ['ferramenta', 'Desafio prático', 'Abrir o desafio'], s: ['bandeira', 'Projeto da semana', 'Abrir o projeto'] };
+const TIPOS_CADERNO = { c: ['idioma', 'Cartão de Inglês', 'Ver o cartão'], v: ['play', 'Vídeo', 'Abrir a aula'], e: ['codigo', 'Exercício', 'Abrir o exercício'], d: ['ferramenta', 'Desafio prático', 'Abrir o desafio'], s: ['bandeira', 'Projeto da semana', 'Abrir o projeto'] };
 // As conquistas do caderno são só suas: nunca vão para a nuvem pública nem para a ficha que os outros veem.
-const conquistaPublica = id => !/^(caderno|carreira)-/.test(String(id));
+const conquistaPublica = id => !/^(caderno|carreira|ingles)-/.test(String(id));   // Inglês: o seu ritmo de palavras fica só com você
 
 const Caderno = {
   dados: () => Estado.dados.caderno,
@@ -36,7 +36,10 @@ const Caderno = {
   aberto(chave) { const i = this.item(chave); return i && !i.dominadoEm ? i : null; },
   // O vídeo ou exercício de um item: { curso, tipo, id, x, titulo }. x vazio: saiu da lista do curso.
   achar(chave) {
-    const [cursoId, tipo, ...resto] = chave.split('|'), id = resto.join('|'), curso = Catalogo.cursos[cursoId];
+    const [cursoId, tipo, ...resto] = chave.split('|'), id = resto.join('|');
+    // Cartão de Inglês ('ingles|c|ENG-000123'): o nome vem do deck ou, sem ele carregado, do seu registro do cartão.
+    if (cursoId === CursoIngles.id && tipo === 'c') { const c = DeckIngles.cartao(id), reg = DadosIngles.registro(id), palavra = c?.palavra || reg?.w; return { curso: CursoIngles, tipo, id, x: palavra && !DadosIngles.removido(id) ? { id, titulo: palavra } : null, titulo: palavra || 'Cartão que saiu do deck' }; }
+    const curso = Catalogo.cursos[cursoId];
     const x = !curso ? null : tipo === 'v' ? curso.porId[id] : Travado.achar(chave).x;
     return { curso, tipo, id, x: x || null, titulo: x?.titulo || 'Item que saiu do curso' };
   },
@@ -130,7 +133,7 @@ const Caderno = {
   limpar(c) {
     const texto = t => typeof t === 'string' ? t.slice(0, 600) : '', dia = d => /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '', inteiro = (n, max) => limitar(Math.floor(Number(n)) || 0, 0, max);
     const vistos = new Set();
-    const itens = c.itens.filter(i => i && typeof i.chave === 'string' && /^[\w-]+\|[veds]\|.{1,200}$/.test(i.chave) && dia(i.dia) && !vistos.has(i.chave) && vistos.add(i.chave)).map(i => {
+    const itens = c.itens.filter(i => i && typeof i.chave === 'string' && /^[\w-]+\|[vedsc]\|.{1,200}$/.test(i.chave) && dia(i.dia) && !vistos.has(i.chave) && vistos.add(i.chave)).map(i => {
       const dominadoEm = dia(i.dominadoEm);
       return { chave: i.chave, dia: i.dia, quando: Number(i.quando) || dataDaChave(i.dia).getTime(), motivo: MOTIVOS_CADERNO[i.motivo] ? i.motivo : 'anotado', vezes: Math.max(1, inteiro(i.vezes, 9999)), erro: texto(i.erro), solucao: texto(i.solucao),
         passo: inteiro(i.passo, CADERNO.passos.length - (dominadoEm ? 0 : 1)), proxima: dominadoEm ? '' : dia(i.proxima) || chaveDia(), n: inteiro(i.n, 9999), dominadoEm };
@@ -157,6 +160,7 @@ const Caderno = {
     const { curso, tipo, id, x } = this.achar(chave);
     if (!x) return Interface.aviso('Este item saiu da lista do curso.');
     Interface.fechar();
+    if (tipo === 'c') return abrirCartaoIngles(id);   // js/telas-ingles.js
     if (tipo === 'v') {
       const link = linkAssistir(curso, x);
       if (link?.startsWith('#')) return irPara(link);
@@ -238,7 +242,7 @@ function janelaCaderno(chave) {
 function revisarDoCaderno(caixa, r, topo, seguir) {
   const i = r.caderno, nota = i.erro.trim(), solucao = i.solucao.trim();
   caixa.innerHTML = `<p class="suave">${topo}${esc(r.curso.nome)} · do seu caderno</p><h2>${esc(r.titulo)}</h2>
-    <p>${r.tipo === 'v' ? 'Tente explicar a ideia com as suas palavras.' : 'Pense em como você faria hoje, passo a passo.'} Como está agora?</p>
+    <p>${r.tipo === 'c' ? `Lembra o que <b lang="en">${esc(r.x.titulo)}</b> significa e como se usa?` : r.tipo === 'v' ? 'Tente explicar a ideia com as suas palavras.' : 'Pense em como você faria hoje, passo a passo.'} Como está agora?</p>
     ${nota ? `<blockquote class="resumo-escrito">${esc(nota)}</blockquote>` : ''}
     ${solucao ? `<details class="revelar"><summary>${icone('ideia')}Como eu resolvi${icone('abrir', 'giro')}</summary><div><p>${esc(solucao)}</p></div></details>` : ''}
     <div class="acoes"><button class="botao principal" data-r="domino">${icone('certo')}Já domino</button><button class="botao" data-r="ainda">Ainda erro</button></div>

@@ -5,13 +5,17 @@
    Todos os caminhos são relativos a este arquivo: funciona na raiz do site
    e numa subpasta do GitHub Pages, como /constante/.
    ===================================================================== */
-const CAIXA = 'constante-v64';   // mude junto com o ?v= do index.html
+const CAIXA = 'constante-v74';   // mude junto com o ?v= do index.html
+// O deck de Inglês (cursos/ingles/deck/a1.json?h=...) fica numa caixa só dele, que NÃO é trocada a cada versão do site:
+// o endereço já leva o resumo do conteúdo (?h=), então só muda quando o deck muda. O índice segue o caminho normal.
+const CAIXA_DECK = 'deck-ingles';
+const ehNivelDoDeck = url => /\/cursos\/ingles\/deck\/(a1|a2|b1|b2)\.json$/.test(new URL(url).pathname);
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     const nomes = await caches.keys();
-    await Promise.all(nomes.filter(n => n.startsWith('constante-') && n !== CAIXA).map(n => caches.delete(n)));
+    await Promise.all(nomes.filter(n => n.startsWith('constante-') && n !== CAIXA).map(n => caches.delete(n)));   // a caixa do deck não começa com constante-
     await self.clients.claim();
   })());
 });
@@ -35,7 +39,8 @@ async function achar(caixa, pedido) {
 self.addEventListener('message', e => {
   if (!e.data?.guardar) return;
   const permitido = url => doSite(url) || /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(url);   // nunca o YouTube
-  e.waitUntil(caches.open(CAIXA).then(caixa => Promise.allSettled([...new Set(e.data.guardar)].filter(permitido).map(async url => {
+  e.waitUntil(Promise.all([CAIXA, CAIXA_DECK].map(n => caches.open(n))).then(([site, deck]) => Promise.allSettled([...new Set(e.data.guardar)].filter(permitido).map(async url => {
+    const caixa = ehNivelDoDeck(url) ? deck : site;   // o deck tem caixa própria
     if (await caixa.match(url)) return;   // já está guardado nesta versão
     const pedido = new Request(url), resposta = await fetch(pedido, doSite(url) ? { cache: 'no-cache' } : {});
     if (resposta.ok) await guardar(caixa, pedido, resposta);
@@ -51,6 +56,18 @@ self.addEventListener('fetch', e => {
   // Nada do YouTube passa por aqui (player, API e miniaturas): o navegador busca direto, sem cache do site.
   const fixos = /^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   if (url.origin !== location.origin && !fixos) return;
+  // Nível do deck: usa a cópia guardada (o endereço muda quando o conteúdo muda). Sem cópia, busca e guarda,
+  // tirando as versões antigas do mesmo arquivo.
+  if (ehNivelDoDeck(request.url)) {
+    e.respondWith((async () => {
+      const caixa = await caches.open(CAIXA_DECK), copia = await caixa.match(request);
+      if (copia) return copia;
+      const resposta = await fetch(request);
+      if (resposta.ok) e.waitUntil(guardar(caixa, request, resposta.clone()));
+      return resposta;
+    })());
+    return;
+  }
 
   e.respondWith((async () => {
     const caixa = await caches.open(CAIXA);

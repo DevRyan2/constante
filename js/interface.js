@@ -69,6 +69,11 @@ const ICONES = {
   lapis: '<path d="M4.5 19.5h4l10-10-4-4-10 10z"/><path d="m13 7 4 4"/>',
   ferramenta: '<path d="M14.500 4a5 5 0 0 0-4.600 7L4 16.900A1.900 1.900 0 0 0 6.700 19.600l5.900-5.900A5 5 0 0 0 19 9l-2.800 1-1.900-1.900 1-2.800z"/>',
   python: '<path d="M8.5 12H6a2.5 2.5 0 0 1-2.5-2.500v-1A2.5 2.5 0 0 1 6 6h2.500V5.500A2.5 2.5 0 0 1 11 3h2a2.5 2.5 0 0 1 2.5 2.500V9a3 3 0 0 1-3 3h-4z"/><path d="M15.5 12H18a2.5 2.5 0 0 1 2.5 2.500v1A2.5 2.5 0 0 1 18 18h-2.500v.5A2.5 2.5 0 0 1 13 21h-2a2.5 2.5 0 0 1-2.5-2.500V15a3 3 0 0 1 3-3h4z"/><path d="M11.5 6h.01M12.5 18h.01" stroke-width="2.2"/>',
+  // Curso de Inglês (cartões): balão de fala com "A", cartões, alto-falante e desfazer.
+  idioma: '<path d="M4.5 4.5h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9.5l-3.5 3v-3H4.5a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z"/><path d="m7 12.200 2.500-5.700 2.500 5.700M7.800 10.400h3.400"/><path d="M19.500 9.500a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-.5v2.500L16 18.500h-3.500"/>',
+  cartas: '<rect x="8" y="3.500" width="12" height="16" rx="2"/><path d="M5.500 7v12a2 2 0 0 0 2 2H15"/><path d="M11.500 9.500h5M11.500 13h3.500"/>',
+  som: '<path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4z"/><path d="M15.500 9a4 4 0 0 1 0 6"/><path d="M18 6.500a7.500 7.500 0 0 1 0 11"/>',
+  desfazer: '<path d="M9 14 4.500 9.500 9 5"/><path d="M4.500 9.500H14a5.500 5.500 0 0 1 0 11h-3"/>',
 };
 // Ícone de um curso: o que o arquivo do curso escolheu, ou o livro quando faltar (nunca um espaço vazio).
 const ICONE_CURSO_PADRAO = 'livro';

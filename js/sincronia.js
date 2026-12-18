@@ -27,6 +27,12 @@
      Ajustes > Cópias; o da nuvem, nas 3 versões anteriores dela
      (precisa de nuvem/migracao-perfil.sql; sem ela, fica uma cópia aqui).
 
+   INGLÊS (cartões): vai no mesmo bloco, no formato compacto (js/ingles-dados.js),
+   pela mesma fila e com o mesmo limite. Não entra no "Qual manter?": antes de
+   comparar, o Inglês da nuvem é JUNTADO ao daqui (por cartão e modo vence a
+   revisão mais recente; nada é apagado; uma cópia fica antes). Se o bloco
+   passar do limite do banco, o Inglês fica só neste aparelho (e no arquivo).
+
    Estado deste aparelho em 'constante:nuvem-sync' (fora dos dados).
    ===================================================================== */
 
@@ -42,6 +48,8 @@ const Comparar = {
   normal(dados) {
     const ordenar = v => Array.isArray(v) ? v.map(ordenar) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => [k, ordenar(v[k])])) : v;
     const { app, pomo, ultimoCurso: u, ...resto } = dados;
+    // Do Inglês, fica de fora o que é de cada aparelho (quando mudou, quando começou, a versão do deck que ele viu).
+    if (resto.ingles) { const { mudouEm, criadoEm, deck, ...ingles } = resto.ingles; resto.ingles = ingles; }
     return JSON.stringify(ordenar(resto));
   },
   // Tudo o que conta como progresso: números (quanto maior, mais avançado) e textos escritos.
@@ -59,6 +67,8 @@ const Comparar = {
       }
       for (const [id, q] of Object.entries(ficha.temas)) num(`tema:${c}:${id}`, q ? 1 : 0);
     }
+    // O Inglês não entra aqui: ele é juntado antes de comparar (conferirNuvem), então nunca decide o "Qual manter?".
+    // Ele entra só na impressão (hash): mudou um cartão, o bloco é enviado.
     for (const s of d.sessoes) num(`foco:${s.id}`, s.seg);
     for (const [dia, r] of Object.entries(d.dias)) {
       num(`dia:${dia}`, r.fechado ? 3 : r.descanso ? 2 : r.congelado ? 1 : 0);   // um dia estudado vale mais que um congelado
@@ -108,7 +118,7 @@ const Comparar = {
 
 const Sincronia = {
   // Tempos em ms (os testes encurtam).
-  tempos: { espera: 4000, intervalo: 10000, preparo: 1200, tentativas: [5000, 15000, 45000, 120000], desistiu: 300000, conferir: 60000, ocupado: 20000 },
+  tempos: { ingles: 120000, espera: 4000, intervalo: 10000, preparo: 1200, tentativas: [5000, 15000, 45000, 120000], desistiu: 300000, conferir: 60000, ocupado: 20000 },
   pausado: false,      // há uma diferença esperando a pessoa decidir
   enviando: false,
   toques: 0,           // sobe a cada mudança salva
@@ -122,7 +132,22 @@ const Sincronia = {
   ler() { try { return JSON.parse(localStorage.getItem(CHAVE_SYNC) || '{}'); } catch { return {}; } },
   gravar(mais) { try { localStorage.setItem(CHAVE_SYNC, JSON.stringify({ ...this.ler(), ...mais })); } catch { /* sem espaço */ } },
   ligado: () => Boolean(Estado.dados.config.nuvemBackup && Nuvem.logado() && !Estado.bloqueado),
-  textoLocal: () => JSON.stringify({ app: 'constante', ...Estado.dados }),
+  // Com o Inglês junto, a não ser que o bloco já tenha passado do limite (aí o Inglês fica só aqui).
+  comIngles() { const ingles = DadosIngles.dados(); return this.semIngles || this.ler().semIngles || !(ingles.revisoes.length || Object.keys(ingles.cartoes).length) ? { ...Estado.dados } : { ...Estado.dados, ingles: Pacote.empacotar(ingles) }; },
+  textoLocal() { return JSON.stringify({ app: 'constante', ...this.comIngles() }); },
+  textoPrincipal: () => JSON.stringify({ app: 'constante', ...Estado.dados }),   // sem o Inglês: para as cópias locais
+  normalLocal() { return Comparar.normal(this.comIngles()); },
+  // Cartões mudam a cada poucos segundos e o bloco inteiro vai junto: durante o estudo, no máximo 1 envio a cada 2 min.
+  // O fim da sessão (inglesTerminou) e esconder a aba mandam antes.
+  mudouIngles() {
+    this.toques++;
+    if (!this.ligado()) return;
+    this.gravar({ mudouEm: Date.now(), pendente: true });
+    this.mostrar();
+    if (this.pausado) return;
+    this.agendar(Math.max(this.tempos.espera, this.tempos.ingles - (Date.now() - (this.ler().enviadoEm || 0))));
+  },
+  inglesTerminou() { if (this.ligado() && this.ler().pendente && !this.pausado) this.agendar(this.tempos.espera); },
   abrirDados(texto) { const d = JSON.parse(texto); delete d.app; return Estado.ajeitar(Migracao.executar(d)); },
   async impressao(t) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), x => x.toString(16).padStart(2, '0')).join('').slice(0, 32); },
   hashDe(dados) { return this.impressao(Comparar.normal(dados)); },
@@ -157,8 +182,12 @@ const Sincronia = {
     this.relogio = setTimeout(() => { this.relogio = null; if (Date.now() < this.esperarAte) this.agendar(0); else this.enviar(); }, hora - agora);   // em espera depois de uma falha: não insiste
   },
   async preparar() {
-    const texto = this.textoLocal(), normal = Comparar.normal(Estado.dados);
-    this.pronto = { normal, hash: await this.impressao(normal), bloco: await Compactar.texto(texto) };
+    let texto = this.textoLocal(), normal = this.normalLocal(), bloco = await Compactar.texto(texto);
+    if (bloco.length > LIMITE_BLOCO && !this.semIngles && /"ingles":/.test(texto)) {   // grande demais: o Inglês fica só neste aparelho
+      this.semIngles = true; this.gravar({ semIngles: true });
+      texto = this.textoLocal(); normal = this.normalLocal(); bloco = await Compactar.texto(texto);
+    }
+    this.pronto = { normal, hash: await this.impressao(normal), bloco };
     return this.pronto;
   },
 
@@ -243,7 +272,8 @@ const Sincronia = {
     const nuvem = r.dados;
     let texto, la;
     try { texto = await Compactar.abrir(nuvem.conteudo); la = this.abrirDados(texto); } catch (e) { this.falhou({ status: 422, detalhe: `não abri a cópia da nuvem: ${e.message}` }); return 'erro'; }
-    const aqui = Estado.dados, hash = await this.hashDe(aqui), hashLa = await this.hashDe(la), remoto = { texto, nuvem, hash: hashLa };
+    if (la.ingles) { try { DadosIngles.mesclar(await DadosIngles.abrirQualquer(la.ingles)); } catch (e) { console.error('Inglês da nuvem:', e); } }   // o Inglês sempre junta
+    const aqui = this.comIngles(), hash = await this.hashDe(aqui), hashLa = await this.hashDe(la), remoto = { texto, nuvem, hash: hashLa };
     if (hashLa === hash) { this.gravar({ uid: eu, revisao: nuvem.revisao, hash }); this.pausado = false; return 'enviar'; }   // iguais: o envio vê que não há nada a mandar
     if (mesma && hashLa && (hashLa === s.hash || hashLa === s.emVoo)) { this.gravar({ revisao: nuvem.revisao, hash: hashLa }); this.pausado = false; return 'enviar'; }   // foi este aparelho que gravou
     const outraConta = s.uid && !mesma, parado = mesma && s.hash && hash === s.hash;
@@ -259,7 +289,9 @@ const Sincronia = {
   },
   // A versão da nuvem que vai sair: fica nas versões anteriores dela e numa cópia neste aparelho.
   async guardarDaNuvem(remoto) {
-    this.guardarTexto('constante:nuvem-substituida', remoto.texto);
+    let texto = remoto.texto;
+    try { const o = JSON.parse(texto); if (o.ingles) { delete o.ingles; texto = JSON.stringify(o); } } catch { /* fica o texto como veio */ }   // o Inglês já foi juntado aqui
+    this.guardarTexto('constante:nuvem-substituida', texto);
     await Nuvem.guardarVersaoAtual();   // sem a migração, responde "não existe" e vale só a cópia daqui
   },
   guardarTexto(chave, texto) { try { localStorage.setItem(chave, texto); return true; } catch { return false; } },
@@ -267,7 +299,7 @@ const Sincronia = {
   guardarDaqui() {
     const hora = new Date().toTimeString().slice(0, 8).replace(/:/g, ''), novas = () => Object.keys(localStorage).filter(k => /^constante:antes-da-nuvem:\d{6}:/.test(k)).sort((a, b) => (a.slice(-10) + a).localeCompare(b.slice(-10) + b));
     const velhas = novas();
-    if (!this.guardarTexto(`${CHAVE_ANTES_DA_NUVEM}${hora}:${chaveDia()}`, this.textoLocal())) return false;
+    if (!this.guardarTexto(`${CHAVE_ANTES_DA_NUVEM}${hora}:${chaveDia()}`, this.textoPrincipal())) return false;   // o Inglês não sai (é juntado) e tem cópia própria
     velhas.slice(0, Math.max(0, velhas.length - 2)).forEach(k => localStorage.removeItem(k));
     return true;
   },
@@ -286,7 +318,7 @@ const Sincronia = {
     const { pomo } = Estado.dados;
     let trocou = false;
     this.pausado = true;   // não envia nada durante a troca
-    trocarDados(() => { Estado.importar(remoto.texto); Estado.dados.pomo = pomo; Estado.dados.config.nuvemBackup = true; Estado.dados.boasVindas = 'feito'; Estado.primeiraVez = false; Estado.salvar(); trocou = true; }, novo ? 'Pronto: o seu progresso veio da nuvem.' : aviso);
+    trocarDados(() => { Estado.importar(remoto.texto, { ingles: 'mesclar' }); Estado.dados.pomo = pomo; Estado.dados.config.nuvemBackup = true; Estado.dados.boasVindas = 'feito'; Estado.primeiraVez = false; Estado.salvar(); trocou = true; }, novo ? 'Pronto: o seu progresso veio da nuvem.' : aviso);
     this.pausado = false;
     if (!trocou) return 'erro';
     this.gravar({ uid: Nuvem.usuarioId(), revisao: remoto.nuvem.revisao, hash: remoto.hash, baixadoEm: Date.now(), erro: null, emVoo: '' });
@@ -414,7 +446,7 @@ const Sincronia = {
   aoEsconder() {
     const s = this.ler();
     if (!this.ligado() || this.pausado || this.enviando || !s.pendente || s.uid !== Nuvem.usuarioId() || !s.revisao || Date.now() < Math.max((s.enviadoEm || 0) + TRAVA_DO_BANCO, this.esperarAte)) return;
-    const normal = Comparar.normal(Estado.dados), cru = `txt:${this.textoLocal()}`, p = this.pronto;
+    const normal = this.normalLocal(), cru = `txt:${this.textoLocal()}`, p = this.pronto;
     const cabe = b => new Blob([JSON.stringify(b)]).size < LIMITE_SAINDO;
     // O bloco pronto, se está em dia; senão o texto cru, se couber; senão o último pronto (o resto vai na próxima abertura).
     const bloco = p?.normal === normal && cabe(p.bloco) ? p.bloco : cabe(cru) ? cru : p && p.hash !== s.hash && cabe(p.bloco) ? p.bloco : null;

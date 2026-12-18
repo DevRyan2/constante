@@ -62,6 +62,9 @@ const DESENHOS = {
   'carreira-curriculo': '<path d="M8 4h12l5 5v19H8z"/><path d="M20 4v5h5"/><path d="M12 10h4M12 14.500h9M12 18.500h6" opacity=".75"/><path d="M14 23.500l2 2 4.500-4.500"/>',
   'carreira-projeto': '<rect x="4" y="6" width="24" height="18" rx="2.500"/><path d="M4 11h24M7.500 8.500h.1M10.500 8.500h.1"/><path d="M12 14.500l-3 3 3 3M20 14.500l3 3-3 3" opacity=".8"/><path d="M17.300 14l-2.600 7M11 28h10"/>',
   'chefao-git': '<circle cx="8" cy="25" r="3"/><circle cx="16" cy="15" r="3"/><circle cx="26" cy="22" r="3"/><path d="M8 22V13M9.500 22.500L14 17.300M19 16c4 .5 6 1.500 6.700 3"/><path d="M9 11L8 4l4.500 3L16 3l3.500 4L24 4l-1 7z"/><path d="M12 9.200h8" opacity=".7"/>',
+  cartas: '<rect x="4" y="9" width="15" height="19" rx="2" opacity=".55" transform="rotate(-12 11 18)"/><rect x="12" y="5" width="15" height="20" rx="2"/><path d="M16 11h7M16 15h5M16 19h6" opacity=".8"/>',
+  balao: '<path d="M6 6h20a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H14l-6 5v-5H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M10 18l3.500-8 3.500 8M11.300 15h4.400"/><path d="M21 10v8M19 14h4" opacity=".8"/>',
+  globo: '<circle cx="16" cy="16" r="12"/><path d="M4 16h24M16 4c4 4 4 20 0 24M16 4c-4 4-4 20 0 24"/><path d="M6.500 9.500h19M6.500 22.500h19" opacity=".7"/>',
   escada: '<path d="M4 27h6v-6h6v-6h6V9h6"/><path d="M22 5l4 0 0 4" opacity=".8"/><path d="M26 5l-5 5" opacity=".8"/>',
 };
 
@@ -85,6 +88,7 @@ const DESENHO_DA_CONQUISTA = {
   'portfolio-vivo': 'estrela', 'projeto-de-fase': 'bandeira', 'vitrine-cheia': 'coroa', turbinado: 'raio',
   'carreira-curriculo': 'carreira-curriculo', 'carreira-projeto': 'carreira-projeto',
   'caderno-1': 'caderno', 'caderno-10': 'livro', 'caderno-em-dia': 'lista',
+  'ingles-cartao-1': 'cartas', 'ingles-palavras-100': 'balao', 'ingles-palavras-500': 'balao', 'ingles-palavras-1000': 'coroa', 'ingles-dias-7': 'cartas', 'ingles-a1': 'globo',
   planejador: 'bussola', 'meu-porque': 'coracao', 'aprendi-7': 'caderno', 'aprendi-30': 'livro', 'domingo-4': 'calendario', carta: 'envelope', 'carta-aberta': 'chave',
 };
 // Conquistas de cada curso: o final do id decide o desenho. "Primeiro Vídeo" usa o desenho do curso (campo desenho no arquivo do curso).

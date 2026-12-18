@@ -1,0 +1,432 @@
+/* =====================================================================
+   INGLÊS (3/4): as telas do curso de cartões
+   ---------------------------------------------------------------------
+   #/ingles/hoje          resumo do dia, níveis e o botão de estudar
+   #/ingles/estudar       a sessão de cartões (página limpa, sem menus)
+   #/ingles/estatisticas  estados, níveis, retenção, revisões e previsão
+   #/ingles/configurar    ajustes do curso
+   #/ingles/creditos      créditos e licença do deck
+   Todo texto que vem do deck passa por textoDoDeck() (escapado).
+   ===================================================================== */
+
+const ABAS_INGLES = [['hoje', 'Hoje', 'hoje'], ['estudar', 'Estudar', 'cartas'], ['estatisticas', 'Estatísticas', 'grafico'], ['configurar', 'Ajustes', 'ajustes']];
+const NOMES_NOTA = { 1: 'Errei', 2: 'Difícil', 3: 'Bom', 4: 'Fácil' };
+const NOMES_FASE_INGLES = { novo: 'Novos', aprendendo: 'Aprendendo', jovem: 'Jovens', maduro: 'Maduros' };
+
+// O que a sessão de estudo lembra enquanto a página está aberta.
+const SessaoIngles = {
+  atual: null,          // { id, modo }
+  revelado: false,
+  digitado: '',
+  resultado: null,      // da produção: { resultado, partes }
+  inicio: 0,            // quando o cartão apareceu (tempo por cartão)
+  feitos: { respostas: 0, novos: 0 },
+  limpar() { Object.assign(this, { atual: null, revelado: false, digitado: '', resultado: null, inicio: 0 }); },
+};
+
+/* ---------- carregar o deck antes de desenhar ---------- */
+
+// true quando o índice e os níveis necessários já estão na memória. Senão, busca e redesenha depois.
+const Ingles = {
+  buscando: false,
+  pronto() {
+    if (DeckIngles.indice && DeckIngles.niveisNecessarios().every(DeckIngles.pronto)) return true;
+    if (!this.buscando) {
+      this.buscando = true;
+      DeckIngles.carregarNecessarios().catch(() => {}).finally(() => { this.buscando = false; if (ehCursoCartoes(rota().curso)) desenhar(); });
+    }
+    return false;
+  },
+  carregando() {
+    if (DeckIngles.erro && !this.buscando) return `<section class="cartao ingles-espera" role="alert">${icone('alerta')}<div><h2>O deck não abriu</h2><p class="suave">${esc(DeckIngles.erro)}</p><button class="botao" data-acao="inglesTentar">${icone('trocar')}Tentar de novo</button></div></section>`;
+    return `<section class="cartao ingles-espera" role="status">${icone('cartas')}<div><h2>Abrindo o deck</h2><p class="suave">Na primeira vez ele vem da internet. Depois, funciona até sem ela.</p></div></section>`;
+  },
+};
+
+/* ---------- pronúncia: a voz do próprio navegador, sem baixar nada ---------- */
+
+const Voz = {
+  ok: () => typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance === 'function' && speechSynthesis.getVoices().some(v => /^en[-_]/i.test(v.lang)),
+  escolher(lang) {
+    const vozes = speechSynthesis.getVoices().filter(v => /^en[-_]/i.test(v.lang));
+    return vozes.find(v => v.lang.replace('_', '-') === lang) || vozes.find(v => v.lang.replace('_', '-').startsWith(lang.slice(0, 2))) || null;
+  },
+  falar(textos) {
+    if (!this.ok()) return;
+    speechSynthesis.cancel();
+    const lang = DadosIngles.config().voz, voz = this.escolher(lang);
+    for (const t of textos.filter(Boolean)) {
+      const u = new SpeechSynthesisUtterance(String(t).replace(/<[^>]+>/g, ''));
+      u.lang = voz?.lang || lang; if (voz) u.voice = voz; u.rate = 0.92;
+      speechSynthesis.speak(u);
+    }
+  },
+};
+// As vozes chegam depois de a página abrir: quando chegam, o botão de ouvir aparece.
+if (typeof speechSynthesis !== 'undefined') speechSynthesis.addEventListener?.('voiceschanged', () => { if (typeof rota === 'function' && Object.keys(Catalogo.cursos).length && ehCursoCartoes(rota().curso) && !$('dialog[open]')) desenhar(); });
+
+/* ---------- pedaços de tela ---------- */
+
+const numeroIngles = (n, nome, classe = '') => `<div class="${classe}"><dt>${nome}</dt><dd>${decimal(n, 0)}</dd></div>`;
+const linkCreditos = () => `<p class="miudo ingles-rodape"><a class="link" href="#/ingles/creditos">Créditos do deck</a> · conteúdo sob a licença CC BY-SA 4.0</p>`;
+
+function cartaoNiveis(t) {
+  return `<section class="cartao c6"><div class="titulo-secao"><h2>Palavras por nível</h2><span class="suave">aprendidas / total</span></div>
+    <ul class="ingles-niveis">${NIVEIS_INGLES.map(n => { const total = DeckIngles.total(n), feitas = t.aprendidasNivel[n] || 0;
+      return `<li><div class="linha"><span><b class="selo-nivel">${n}</b> ${decimal(feitas, 0)} de ${decimal(total, 0)}</span><small>${decimal(t.dominadas[n] || 0, 0)} dominadas</small></div>${barra(total ? feitas / total * 100 : 0, `Nível ${n}`)}</li>`; }).join('')}</ul></section>`;
+}
+function textoPrevisaoNivel() {
+  const alvo = NIVEIS_INGLES.find(n => (DadosIngles.contar().aprendidasNivel[n] || 0) < DeckIngles.total(n)) || 'B2', p = DadosIngles.previsaoNivel(alvo);
+  if (!p) return `<p class="suave">Estude alguns dias e eu calculo quando você termina o nível ${alvo}.</p>`;
+  if (!p.faltam) return '<p>Você já passou por todos os cartões do deck. Agora é manter as revisões.</p>';
+  return `<p>No seu ritmo, você aprende o nível <b>${alvo}</b> em <b>${dataCurta(p.dia)}</b>.</p><p class="miudo suave">Faltam ${plural(p.faltam, 'cartão', 'cartões')}. Ritmo: ${decimal(DadosIngles.ritmo(), 1)} novos por dia de estudo, nos últimos 14 dias de estudo.</p>`;
+}
+
+// Uma linha por nível que ainda falta, no ritmo real.
+function previsaoPorNivel() {
+  const linhas = NIVEIS_INGLES.map(n => [n, DadosIngles.previsaoNivel(n)]).filter(([, p]) => p && p.faltam);
+  return linhas.length > 1 ? `<ul class="ingles-termina">${linhas.map(([n, p]) => `<li><span class="selo-nivel">${n}</span> até o fim do ${n}: <b>${dataCurta(p.dia)}${p.dia.slice(0, 4) !== DadosIngles.hoje().slice(0, 4) ? ` de ${p.dia.slice(0, 4)}` : ''}</b></li>`).join('')}</ul>` : '';
+}
+
+/* ---------- Hoje ---------- */
+
+function telaInglesHoje() {
+  if (!Ingles.pronto()) return tituloIngles('Inglês', 'Cartões de vocabulário com repetição espaçada.') + Ingles.carregando();
+  const f = DadosIngles.resumoDaFila(), total = f.aprendendo + f.revisoes + f.novos, dia = DadosIngles.doDia(), meta = DadosIngles.config().metaDia, t = DadosIngles.contar();
+  const amanha = DadosIngles.previsao(2)[1];
+  return `${tituloIngles('Inglês', `${decimal(DeckIngles.indice.total, 0)} cartões do A1 ao B2, na ordem das palavras mais usadas.`)}
+    <div class="grade">
+      <section class="cartao c7 ingles-hoje">
+        <h2>${total ? `${plural(total, 'cartão', 'cartões')} para hoje` : dia.respostas ? 'Tudo em dia' : 'Nada vencendo agora'}</h2>
+        <dl class="trio">${numeroIngles(f.novos, 'Novos', 'n-novo')}${numeroIngles(f.aprendendo, 'Aprendendo', 'n-aprendendo')}${numeroIngles(f.revisoes, 'Revisões', 'n-revisao')}</dl>
+        ${total ? `<a class="botao principal grande" href="#/ingles/estudar">${icone('iniciar')}Estudar agora</a>` : `<p class="suave">${dia.respostas ? `Amanhã ${amanha ? `vencem ${plural(amanha, 'revisão', 'revisões')}` : 'não vence nenhuma revisão'}.` : 'Volte amanhã, ou estude mais palavras novas.'}</p><button class="botao" data-acao="inglesMais">${icone('mais')}Mais 10 palavras novas</button>`}
+      </section>
+      <section class="cartao c5 ingles-meta"><h2>Meta do dia</h2>${anel(Math.min(100, dia.respostas / meta * 100), { tamanho: 96, traco: 8, dentro: `<b>${decimal(Math.min(dia.respostas, 999), 0)}</b>` })}
+        <p>${dia.respostas >= meta ? 'Meta de cartões cumprida: o dia de estudo está garantido.' : `Mais ${plural(meta - dia.respostas, 'cartão', 'cartões')} e o dia conta para a sua sequência.`}</p>
+        <p class="miudo suave">+${XP_INGLES.cartao} XP por cartão, até ${XP_INGLES.tetoDia} XP por dia.</p></section>
+      ${cartaoNiveis(t)}
+      <section class="cartao c6"><h2>Quando você termina</h2>${textoPrevisaoNivel()}<p class="miudo"><a class="link" href="#/ingles/estatisticas">Ver estatísticas</a></p></section>
+    </div>
+    ${linkCreditos()}`;
+}
+const tituloIngles = (titulo, texto) => `<div class="titulo-tela"><div><h1>${esc(titulo)}</h1><p class="suave">${esc(texto)}</p></div></div>`;
+
+/* ---------- Estudar ---------- */
+
+function telaInglesEstudar() {
+  const topo = conteudo => `<header class="estudo-topo"><a class="botao-icone" href="#/ingles/hoje" aria-label="Sair do estudo">${icone('voltar')}</a>${conteudo}</header>`;
+  if (!Ingles.pronto()) return topo('<span class="espaco"></span>') + Ingles.carregando();
+  const f = DadosIngles.resumoDaFila(), desfazer = DadosIngles.desfazer ? `<button class="botao-icone" data-acao="inglesDesfazer" aria-label="Desfazer a última resposta (Z)" data-dica="Desfazer (Z)">${icone('desfazer')}</button>` : '';
+  const contadores = `<p class="estudo-contadores" aria-label="Faltam ${f.novos} novos, ${f.aprendendo} aprendendo e ${f.revisoes} revisões"><span class="n-novo" data-dica="Novos">${f.novos}</span><span class="n-aprendendo" data-dica="Aprendendo">${f.aprendendo}</span><span class="n-revisao" data-dica="Revisões">${f.revisoes}</span></p>`;
+  // O cartão atual continua o mesmo ao redesenhar; só muda depois de responder.
+  if (!SessaoIngles.atual || !DeckIngles.cartao(SessaoIngles.atual.id)) {
+    SessaoIngles.limpar();
+    const prox = DadosIngles.proximo();
+    if (prox) Object.assign(SessaoIngles, { atual: { id: prox.id, modo: prox.modo }, inicio: Date.now() });
+  }
+  if (!SessaoIngles.atual) return topo(`<span class="espaco"></span>${desfazer}`) + resumoDoEstudo();
+  const { id, modo } = SessaoIngles.atual, c = DeckIngles.cartao(id), x = DadosIngles.registro(id), revelado = SessaoIngles.revelado;
+  // O cartão (visual do deck do Anki do Ryan): só a frente ou só o verso. As ações e os botões de resposta ficam fora dele.
+  const frente = modo === 'r'
+    ? `<div class="ci-frente">${cabecaCartao('r')}
+        <div class="question-area"><h2 class="front-word ci-palavra" lang="en">${textoDoDeck(c.palavra)}</h2>
+          ${c.exemplo ? `<p class="context-sentence" lang="en">${textoDoDeck(c.exemplo)}</p>` : ''}
+          <p class="prompt">O que isso significa <strong>neste contexto</strong>?</p></div>
+        ${botaoOuvir('Ouvir a palavra e o exemplo')}</div>`
+    : `<div class="ci-frente">${cabecaCartao('p')}
+        <div class="question-area production-question"><p class="prompt prompt-top">Complete a lacuna em inglês.</p>
+          <p class="cloze-sentence ci-lacuna" lang="en">${lacunaHtml(c)}</p>
+          <p class="prompt ci-dica">Dica: ${textoDoDeck(c.pt)}</p>
+          <div class="type-area">${formLacuna()}</div></div></div>`;
+  const acoes = `<div class="ci-acoes" role="group" aria-label="Ações deste cartão">
+      <button class="link" data-acao="inglesSuspender">${icone('parar')}Suspender este cartão</button><button class="link" data-acao="inglesAdiar">${icone('agenda')}Adiar para amanhã</button>
+      <button class="link" data-acao="inglesAnotar">${icone('lapis')}${x?.nota ? 'Editar a nota' : 'Anotar'}</button><button class="link" data-acao="inglesDificil" ${x?.dificil ? 'disabled' : ''}>${icone('caderno')}${x?.dificil ? 'Marcado como difícil' : 'Marcar como difícil'}</button></div>`;
+  const base = revelado ? botoesResposta(id, modo)
+    : modo === 'r' ? `<button class="ci-virar" data-acao="inglesVirar">Mostrar a resposta <kbd>Espaço</kbd></button>`
+    : `<button class="ci-virar" type="submit" form="form-lacuna">Conferir <kbd>Enter</kbd></button>`;
+  return `${topo(`${contadores}<span class="espaco"></span>${desfazer}`)}
+    <article class="cartao-ingles paleta-ingles card-shell modo-${modo} ${revelado ? 'virado' : ''}" aria-live="polite">
+      ${revelado ? versoHtml(c, x, modo) : frente}
+    </article>
+    ${revelado ? acoes : ''}
+    <div class="ci-base paleta-ingles">${base}
+      <p class="ci-teclas">${revelado ? 'Teclas: 1 Errei · 2 Difícil · 3 Bom · 4 Fácil · Z desfaz · V ouve' : modo === 'r' ? 'Espaço ou toque no cartão para virar · V ouve' : 'Enter confere a resposta'}</p></div>`;
+}
+// O selo do modo (e o do nível, no verso), como no deck.
+const cabecaCartao = (modo, nivel = '') => `<div class="card-head"><span class="mode-badge ${modo === 'r' ? 'mode-recognition' : 'mode-production'}" lang="en">${modo === 'r' ? 'RECOGNITION' : 'PRODUCTION'}</span>${nivel ? `<span class="level-badge">${esc(nivel)}</span>` : ''}</div>`;
+// O botão de ouvir: um círculo com o triângulo de play (desenho próprio). Some sem voz em inglês no navegador.
+const SVG_OUVIR = '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14.5" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="2"/><path d="M13 10.5v11l9-5.5z" fill="currentColor"/></svg>';
+const botaoOuvir = rotulo => Voz.ok() ? `<div class="audio-row"><button class="replay-button ouvir" data-acao="inglesOuvir" aria-label="${rotulo} (V)" data-dica="Ouvir (V)">${SVG_OUVIR}</button></div>` : '';
+// A frase com as lacunas destacadas (o texto em volta vem escapado).
+const lacunaHtml = c => textoDoDeck(c.lacuna).replace(/_+/g, '<span class="ci-buraco" aria-label="lacuna">_____</span>');
+function formLacuna() {
+  return `<form id="form-lacuna" class="ci-form" autocomplete="off"><label class="so-leitor" for="lacuna-resposta">Sua resposta em inglês</label><input id="lacuna-resposta" class="typeans" name="resposta" lang="en" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="80" placeholder="digite aqui" value="${esc(SessaoIngles.digitado)}"></form>`;
+}
+// No verso da produção: o que você escreveu comparado com a resposta.
+function resultadoLacuna(c) {
+  const r = SessaoIngles.resultado || { resultado: 'errado' }, nomes = { certo: 'Certo!', quase: 'Quase!', errado: 'Não foi dessa vez' };
+  return `<div class="typed-result ci-resultado r-${r.resultado}" role="status"><p class="ci-veredito">${icone(r.resultado === 'errado' ? 'fechar' : 'certo')}<b>${nomes[r.resultado]}</b></p>
+    <p><span class="ci-rot">Você escreveu</span> <code class="typed" lang="en">${esc(SessaoIngles.digitado) || '(nada)'}</code></p>
+    <p><span class="ci-rot">Resposta</span> <code class="typed typed-certo" lang="en">${textoDoDeck(c.resposta)}</code></p></div>`;
+}
+// O verso, na ordem do deck. Cada bloco só aparece se o campo tiver conteúdo.
+function versoHtml(c, x, modo) {
+  const t = textoDoDeck, bloco = (classe, rotulo, valor) => valor ? `<section class="${classe}"><div class="section-label" lang="en">${rotulo}</div><div lang="en">${t(valor)}</div></section>` : '';
+  const nota = (rotulo, valor, outro = false) => valor ? `<section class="note-block"><span class="section-label" ${outro ? '' : 'lang="en"'}>${rotulo}</span><span>${outro ? esc(valor) : t(valor)}</span></section>` : '';
+  const grade = (classe, itens) => itens.join('') ? `<div class="${classe}">${itens.join('')}</div>` : '';
+  return `<div class="ci-verso">${cabecaCartao(modo, c.nivel)}
+    ${modo === 'p' ? `<section class="cloze-recap"><p class="ci-recap-frase" lang="en">${lacunaHtml(c)}</p>${resultadoLacuna(c)}</section>` : ''}
+    <div class="answer-area"><p class="answer-word ci-resposta" lang="en">${t(c.palavra)}</p><p class="answer-meaning">${t(c.pt)}</p>
+      ${c.ipa || c.classe ? `<p class="meta-row">${c.ipa ? `<span lang="en">${t(c.ipa)}</span>` : ''}${c.classe ? `<span lang="en">${t(c.classe)}</span>` : ''}</p>` : ''}</div>
+    ${c.exemplo ? `<section class="primary-context"><p class="example-en" lang="en">${t(c.exemplo)}</p>${c.exemploPt ? `<p class="example-pt">${t(c.exemploPt)}</p>` : ''}</section>` : ''}
+    ${c.definicao ? `<section class="info-block"><div class="section-label" lang="en">DEFINITION</div><div class="support-text" lang="en">${t(c.definicao)}</div></section>` : ''}
+    ${grade('accent-grid', [bloco('info-block accent-block accent-amber', 'COLLOCATIONS', c.colocacoes), bloco('info-block accent-block accent-purple', 'PATTERNS', c.padroes)])}
+    ${grade('secondary-grid', [bloco('mini-block', 'SYNONYMS', c.sinonimos), bloco('mini-block', 'ANTONYMS', c.antonimos), bloco('mini-block', 'WORD FAMILY', c.familia), bloco('mini-block', 'INFLECTIONS', c.formas), bloco('mini-block', 'IRREGULAR', c.irregulares)])}
+    ${nota('USAGE', c.uso)}${nota('WATCH OUT', c.erro)}${x?.nota ? `<section class="note-block ci-minha-nota"><span class="section-label">MINHA NOTA</span><span>${esc(x.nota)}</span></section>` : ''}
+    ${botaoOuvir('Ouvir a palavra e o exemplo')}
+  </div>`;
+}
+function botoesResposta(id, modo) {
+  const previsao = DadosIngles.botoes(id, modo), sugerida = modo === 'p' ? Lacuna.sugestao[SessaoIngles.resultado?.resultado || 'errado'] : 0;
+  return `<div class="ci-respostas" role="group" aria-label="Como foi?">${previsao.map(({ nota, dias }) => `<button class="ci-nota nota-${nota} ${sugerida === nota ? 'sugerida' : ''}" data-acao="inglesResponder" data-id="${nota}" ${sugerida === nota ? 'aria-describedby="nota-sugerida"' : ''}><span class="ci-intervalo">${intervaloTexto(dias)}</span><b>${NOMES_NOTA[nota]}</b><kbd>${nota}</kbd></button>`).join('')}</div>${sugerida ? `<p id="nota-sugerida" class="ci-sugestao">Sugestão pelo resultado: <b>${NOMES_NOTA[sugerida]}</b>. Você escolhe.</p>` : ''}`;
+}
+function resumoDoEstudo() {
+  const dia = DadosIngles.doDia(), amanha = DadosIngles.previsao(2)[1], meta = DadosIngles.config().metaDia;
+  const aprendeu = Object.values(DadosIngles.dados().cartoes).filter(x => x.inicio && DadosIngles.diaDe(x.inicio) === DadosIngles.hoje()).length;
+  return `<section class="cartao ingles-fim" role="status"><span class="ingles-fim-desenho" aria-hidden="true">${desenhoFimIngles()}</span>
+    <h1>${dia.respostas ? 'Fila de hoje concluída!' : 'Nada para estudar agora'}</h1>
+    <p>${dia.respostas ? `Você revisou ${plural(dia.respostas - dia.novos, 'cartão', 'cartões')} e aprendeu ${plural(aprendeu, 'palavra nova', 'palavras novas')} hoje.` : 'Os cartões de hoje já foram, ou ainda não venceram.'} Amanhã ${amanha ? `vencem ${plural(amanha, 'revisão', 'revisões')}` : 'não vence nenhuma revisão'}.</p>
+    ${dia.respostas >= meta ? '<p class="suave">A meta de cartões fechou o seu dia de estudo. Bom trabalho.</p>' : dia.respostas ? `<p class="suave">Faltam ${plural(meta - dia.respostas, 'cartão', 'cartões')} para a meta do dia.</p>` : ''}
+    <div class="acoes"><button class="botao" data-acao="inglesMais">${icone('mais')}Estudar mais 10 novas</button><a class="botao" href="#/ingles/hoje">Voltar ao Inglês</a></div></section>`;
+}
+// Desenho próprio: dois cartões e um visto.
+const desenhoFimIngles = () => `<svg viewBox="0 0 96 80" width="96" height="80"><rect x="18" y="14" width="46" height="58" rx="7" fill="var(--cartao2)" stroke="var(--linha-forte)" stroke-width="2" transform="rotate(-9 41 43)"/><rect x="32" y="8" width="46" height="58" rx="7" fill="var(--cartao)" stroke="var(--acento)" stroke-width="2.5"/><path d="m44 38 8 8 15-17" fill="none" stroke="var(--acento)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+/* ---------- Estatísticas ---------- */
+
+function graficoContagem(dados, resumo) {
+  const maior = Math.max(...dados.map(d => d.valor), 4), passo = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500].find(p => maior / p <= 4) || 1000, topo = Math.ceil(maior / passo) * passo;
+  const linhas = Array.from({ length: Math.round(topo / passo) + 1 }, (_, i) => i * passo), cada = Math.ceil(dados.length / 10);
+  return `<div class="grafico grafico-contagem" role="img" aria-label="${esc(resumo)}"><div class="grafico-area">${linhas.map(v => `<div class="grafico-linha" style="bottom:${v / topo * 100}%"><span>${v}</span></div>`).join('')}
+    <div class="grafico-barras">${dados.map(d => `<div class="grafico-coluna ${d.destaque ? 'destaque' : ''}" data-dica="${esc(d.dica)}"><i style="height:${d.valor / topo * 100}%"></i></div>`).join('')}</div></div>
+    <div class="grafico-rotulos">${dados.map((d, i) => `<span class="${d.destaque ? 'destaque' : ''}">${i % cada === 0 ? d.rotulo : ''}</span>`).join('')}</div></div>`;
+}
+function telaInglesEstatisticas() {
+  if (!Ingles.pronto()) return tituloIngles('Estatísticas do Inglês', 'Seus cartões, níveis e revisões.') + Ingles.carregando();
+  const t = DadosIngles.contar(), hoje = DadosIngles.hoje(), porDia = DadosIngles.porDia(), alvo = DadosIngles.config().retencao;
+  const ultimos = Array.from({ length: 30 }, (_, i) => somarDias(hoje, i - 29));
+  const r30 = ultimos.reduce((a, d) => { const x = porDia[d]; if (x) { a.em += x.emRevisao; a.ok += x.acertos; } return a; }, { em: 0, ok: 0 });
+  const retencao = r30.em ? r30.ok / r30.em : null;
+  const comCartoes = ultimos.filter(d => porDia[d]?.respostas).length, descanso = ultimos.filter(d => !porDia[d]?.respostas && Estado.dados.dias[d]?.descanso).length;
+  const respostas = Object.values(porDia).reduce((s, x) => s + x.respostas, 0), ms = Object.values(porDia).reduce((s, x) => s + x.ms, 0);
+  const prev = DadosIngles.previsao(7), nomesDia = i => i === 0 ? 'hoje' : i === 1 ? 'amanhã' : DIAS[dataDaChave(somarDias(hoje, i)).getDay()];
+  const fases = ['novo', 'aprendendo', 'jovem', 'maduro'], semEstado = DeckIngles.indice.total - Object.values(DadosIngles.dados().cartoes).filter(x => x.r).length;
+  return `${tituloIngles('Estatísticas do Inglês', 'Cada sentido de palavra é um cartão. A produção conta à parte.')}
+    <div class="grade">
+      <section class="cartao c6"><h2>Cartões por estado</h2><dl class="quarteto ingles-estados">${fases.map(f => `<div class="f-${f}"><dt>${NOMES_FASE_INGLES[f]}</dt><dd>${decimal(f === 'novo' ? semEstado : t[f], 0)}</dd></div>`).join('')}</dl>
+        <p class="miudo suave">Maduro: revisão com intervalo de 21 dias ou mais. ${t.suspensos ? `${plural(t.suspensos, 'cartão suspenso', 'cartões suspensos')}. ` : ''}${t.conhecidos ? `${plural(t.conhecidos, 'presumido conhecido', 'presumidos conhecidos')}.` : ''}</p></section>
+      <section class="cartao c6"><h2>Retenção real</h2>${retencao === null ? '<p class="suave">Aparece quando você tiver revisões dos últimos 30 dias.</p>' : `<p class="numero">${decimal(retencao * 100, 1)}%</p>${barra(retencao * 100, 'Retenção real')}<p class="miudo">${retencao >= alvo - 0.03 ? 'Perto' : retencao > alvo ? 'Acima' : 'Abaixo'} da meta de ${decimal(alvo * 100, 0)}%, em ${plural(r30.em, 'revisão', 'revisões')} nos últimos 30 dias.</p>`}
+        <p class="miudo suave">${plural(comCartoes, 'dia', 'dias')} com cartões nos últimos 30${descanso ? ` (${plural(descanso, 'dia de descanso', 'dias de descanso')} não conta${descanso === 1 ? '' : 'm'} como falta)` : ''}. Tempo médio: ${respostas ? `${decimal(ms / respostas / 1000, 1)} s por cartão` : 'ainda sem respostas'}.</p></section>
+      ${cartaoNiveis(t)}
+      <section class="cartao c6"><h2>Próximos 7 dias</h2><ul class="ingles-previsao">${prev.map((n, i) => `<li><span>${nomesDia(i)}</span>${barra(Math.max(...prev) ? n / Math.max(...prev) * 100 : 0, `Revisões ${nomesDia(i)}`)}<b>${n}</b></li>`).join('')}</ul></section>
+      <section class="cartao c12"><div class="titulo-secao"><h2>Respostas por dia</h2><span class="suave">últimos 30 dias</span></div>${graficoContagem(ultimos.map(d => ({ rotulo: dataCurta(d), valor: porDia[d]?.respostas || 0, destaque: d === hoje, dica: `${dataCurta(d)}: ${plural(porDia[d]?.respostas || 0, 'resposta', 'respostas')}${porDia[d]?.novos ? `, ${porDia[d].novos} novos` : ''}` })), 'Respostas de cartões por dia nos últimos 30 dias')}</section>
+      <section class="cartao c12"><h2>Quando você termina</h2>${textoPrevisaoNivel()}${previsaoPorNivel()}</section>
+    </div>${linkCreditos()}`;
+}
+
+/* ---------- Ajustes do curso ---------- */
+
+function telaInglesAjustes() {
+  const c = DadosIngles.config(), campo = (id, nome, ajuda, controle) => `<label class="campo"><span>${nome}</span>${controle}<small class="suave">${ajuda}</small></label>`;
+  const numero = (id, min, max, passo = 1) => `<input type="number" inputmode="numeric" data-mudou="ingles" data-id="${id}" min="${min}" max="${max}" step="${passo}" value="${c[id]}">`;
+  const busca = (UI.inglesBusca || '').trim().toLowerCase(), achados = busca && DeckIngles.indice ? DeckIngles.ordenados().filter(x => x.palavra.toLowerCase().startsWith(busca) && DadosIngles.registro(x.id)).slice(0, 8) : [];
+  return `${tituloIngles('Ajustes do curso', 'Valem só para o Inglês e só neste navegador.')}
+    <div class="grade">
+      <section class="cartao c6"><h2>Ritmo</h2>
+        ${campo('retencao', 'Retenção desejada', 'Chance de lembrar na revisão. Mais alta = revisões mais frequentes. De 80% a 97%; o padrão é 90%.', `<select data-mudou="ingles" data-id="retencao">${[0.8, 0.85, 0.88, 0.9, 0.92, 0.94, 0.95, 0.97].map(v => `<option value="${v}" ${Math.abs(c.retencao - v) < 0.001 ? 'selected' : ''}>${decimal(v * 100, 0)}%${v === 0.9 ? ' (padrão)' : ''}</option>`).join('')}</select>`)}
+        ${campo('novosDia', 'Cartões novos por dia', 'De 0 a 50. O padrão é 10.', numero('novosDia', 0, 50))}
+        ${campo('revisoesDia', 'Revisões por dia', '0 = sem limite. O padrão é 100.', numero('revisoesDia', 0, 9999))}
+        ${campo('intervaloMax', 'Intervalo máximo (dias)', 'O maior espaço entre duas revisões. O padrão é 365.', numero('intervaloMax', 7, 36500))}
+        ${campo('metaDia', 'Meta do dia (cartões)', 'Responder isso conta como dia de estudo na sua sequência. O padrão é 10.', numero('metaDia', 5, 50))}
+      </section>
+      <section class="cartao c6"><h2>Ordem e voz</h2>
+        ${campo('ordem', 'Ordem dos novos', 'Frequência: as palavras mais usadas primeiro. Nível: termina o A1 antes do A2.', `<select data-mudou="ingles" data-id="ordem"><option value="frequencia" ${c.ordem === 'frequencia' ? 'selected' : ''}>Frequência (padrão)</option><option value="nivel" ${c.ordem === 'nivel' ? 'selected' : ''}>Por nível</option></select>`)}
+        ${campo('voz', 'Sotaque da voz', Voz.ok() ? 'Usa a voz do seu navegador. Nada é baixado.' : 'Este navegador não tem voz em inglês. O botão de ouvir fica escondido.', `<select data-mudou="ingles" data-id="voz"><option value="en-US" ${c.voz === 'en-US' ? 'selected' : ''}>Inglês americano (en-US)</option><option value="en-GB" ${c.voz === 'en-GB' ? 'selected' : ''}>Inglês britânico (en-GB)</option></select>`)}
+        <label class="liga"><span>Lembrar dos cartões<small>Junto do lembrete do seu plano se-então, só com o site aberto: avisa quantos cartões há para hoje.</small></span><input type="checkbox" role="switch" data-mudou="ingles" data-id="lembrar" ${c.lembrar ? 'checked' : ''}></label>
+      </section>
+      <section class="cartao c6"><h2>Reiniciar um cartão</h2><p class="suave">O cartão volta a ser novo nos dois modos. As respostas antigas continuam nas estatísticas.</p>
+        <label class="campo"><span>Procurar uma palavra que você já estudou</span><input type="search" id="ingles-busca" data-digitou="inglesBusca" value="${esc(UI.inglesBusca || '')}" lang="en" autocomplete="off"></label>
+        ${busca ? achados.length ? `<ul class="ingles-achados">${achados.map(x => `<li><span><b lang="en">${textoDoDeck(x.palavra)}</b> <small>${textoDoDeck(x.classe)} · ${textoDoDeck(x.pt)}</small></span><button class="botao pequeno" data-acao="inglesReiniciar" data-id="${esc(x.id)}">Reiniciar</button></li>`).join('')}</ul>` : '<p class="miudo suave">Nenhuma palavra estudada começa assim.</p>' : ''}</section>
+      ${cartaoCopiasIngles()}
+      <section class="cartao c6 perigo"><h2>Apagar meu progresso de Inglês</h2><p class="suave">Apaga só os cartões e as respostas do Inglês. Antes, o site baixa uma cópia para você e guarda outra no navegador. Os outros cursos não mudam.</p>
+        <button class="botao perigo" data-acao="inglesApagar">${icone('lixo')}Apagar meu progresso de Inglês</button></section>
+    </div>${linkCreditos()}`;
+}
+
+/* ---------- Créditos do deck ---------- */
+
+function telaInglesCreditos() {
+  const v = DeckIngles.indice?.versao;
+  return `${tituloIngles('Créditos do deck', 'De onde vêm as palavras do curso de Inglês.')}
+    <section class="cartao creditos-deck">
+      <p>Cartões criados por Ryan. A seleção de palavras e os níveis se baseiam em listas públicas de vocabulário, entre elas a New General Service List (NGSL, de Browne, Culligan e Phillips, licenciada em CC BY-SA 4.0) e as listas Oxford 3000/5000 (© Oxford University Press).</p>
+      <p>O conteúdo do deck é compartilhado sob a licença Creative Commons Atribuição-CompartilhaIgual 4.0 Internacional (CC BY-SA 4.0): <a class="link" href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br" target="_blank" rel="noopener noreferrer">ler a licença${icone('externo')}</a>.</p>
+      <p class="suave">Você pode copiar e adaptar o deck, desde que dê os créditos e compartilhe pela mesma licença. O seu progresso nos cartões não faz parte do deck: ele fica só no seu navegador.</p>
+      <p class="miudo suave">${v ? `Versão do deck: ${v}. ` : ''}${DeckIngles.indice ? `${decimal(DeckIngles.indice.total, 0)} cartões, ${decimal(DeckIngles.indice.palavras, 0)} palavras.` : ''}</p>
+      <p><a class="botao" href="#/ingles/hoje">${icone('voltar')}Voltar ao Inglês</a></p>
+    </section>`;
+}
+
+// "Ver o cartão" no Caderno de erros: o verso numa janela, sem contar como revisão.
+async function abrirCartaoIngles(id) {
+  try { await DeckIngles.abrir(); if (!DeckIngles.cartao(id)) await Promise.all(NIVEIS_INGLES.map(n => DeckIngles.carregarNivel(n))); } catch { return Interface.aviso('Não consegui abrir o deck agora. Confira a internet.', 'alerta'); }
+  const c = DeckIngles.cartao(id);
+  if (!c) return Interface.aviso('Este cartão saiu do deck.');
+  Interface.janela(`<div class="cartao-ingles paleta-ingles card-shell virado janela-cartao">${versoHtml(c, DadosIngles.registro(id), 'r')}</div><div class="acoes fim"><button class="botao" data-acao="fecharJanela">Fechar</button></div>`, { classe: 'larga' });
+}
+
+const TELAS_INGLES = { hoje: telaInglesHoje, estudar: telaInglesEstudar, estatisticas: telaInglesEstatisticas, configurar: telaInglesAjustes, creditos: telaInglesCreditos };
+
+/* ---------- card do Início e atalho no menu ---------- */
+
+function cartaoCursoIngles() {
+  const c = CursoIngles, t = DadosIngles.contar(), total = DeckIngles.indice?.total || 5200, hoje = DadosIngles.vencendoSemDeck();
+  return `<a class="curso-cartao ativo curso-cartoes" href="#/ingles" style="${coresDoCartao(c)}">
+    <span class="curso-fundo" aria-hidden="true">${iconeCurso(c)}</span><span class="brilho" aria-hidden="true"></span>
+    <span class="curso-icone" style="view-transition-name:icone-${c.id}">${iconeCurso(c)}</span>
+    <h3>${esc(c.nome)}</h3><p>${esc(c.descricao)}</p>
+    <div class="curso-base"><p class="curso-atual">${hoje.revisoes ? `Hoje: <b>${plural(hoje.revisoes, 'revisão', 'revisões')}</b>${hoje.vencidas ? `, ${hoje.vencidas} atrasada${hoje.vencidas === 1 ? '' : 's'}` : ''} e ${plural(hoje.novos, 'nova', 'novas')}` : `Hoje: <b>${plural(hoje.novos, 'palavra nova', 'palavras novas')}</b>`}</p>
+      <div class="linha"><span>${decimal(t.aprendidas, 0)} de ${decimal(total, 0)} cartões</span><b>${porcento(t.aprendidas / total * 100)}</b></div>${barra(t.aprendidas / total * 100, 'Progresso em Inglês', 'viva')}</div>
+  </a>`;
+}
+
+// As cópias automáticas do Inglês (antes de apagar, restaurar ou juntar com outro aparelho), com "Voltar para esta".
+const MOTIVOS_COPIA_INGLES = { apagar: 'antes de apagar', restaurar: 'antes de restaurar', mesclar: 'antes de juntar com outro aparelho', 'formato-1': 'formato antigo, antes da atualização' };
+function cartaoCopiasIngles() {
+  const lista = DadosIngles.copias();
+  if (!lista.length) return '';
+  const data = ms => new Date(ms).toLocaleString('pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return `<section class="cartao c6"><h2>Cópias do Inglês</h2><p class="suave">O site guarda as 3 últimas, neste navegador. Voltar para uma delas guarda antes uma cópia do progresso de agora.</p>
+    <ul class="copias">${lista.map(c => `<li><span>${esc(data(c.quando))} <small class="suave">(${esc(MOTIVOS_COPIA_INGLES[c.motivo] || c.motivo)})</small></span><button class="botao pequeno" data-acao="inglesVoltarCopia" data-id="${esc(c.chave)}" aria-label="Voltar para a cópia de ${esc(data(c.quando))}">Voltar</button></li>`).join('')}</ul></section>`;
+}
+
+// Na tela Estatísticas geral (Todos os cursos): um resumo curto, só depois de começar.
+function cartaoInglesNasEstatisticas() {
+  const d = DadosIngles.dados();
+  if (!d.revisoes.length) return '';
+  const t = DadosIngles.contar(), hoje = DadosIngles.doDia(), dias = DadosIngles.dias().filter(x => x >= somarDias(chaveDia(), -29)).length;
+  return `<section class="cartao c12 ingles-nas-estatisticas"><div class="titulo-secao"><h2>Inglês</h2><a class="link" href="#/ingles/estatisticas">Ver as estatísticas do curso</a></div>
+    <dl class="quarteto"><div><dt>Cartões hoje</dt><dd>${decimal(hoje.respostas, 0)}</dd></div><div><dt>Palavras aprendidas</dt><dd>${decimal(t.aprendidas, 0)}</dd></div><div><dt>Dias com cartões (30 dias)</dt><dd>${decimal(dias, 0)}</dd></div><div><dt>Respostas desde o início</dt><dd>${decimal(d.revisoes.length, 0)}</dd></div></dl></section>`;
+}
+// Uma frase para o lembrete do plano (só se você ligou "Lembrar dos cartões" e há cartões hoje).
+function lembreteDeCartoes() {
+  if (!DadosIngles.config().lembrar || !DadosIngles.dados().revisoes.length) return '';
+  const r = DadosIngles.vencendoSemDeck();
+  return r.revisoes ? ` Inglês: ${plural(r.revisoes, 'cartão para revisar', 'cartões para revisar')}.` : '';
+}
+
+/* ---------- ações (botões com data-acao) ---------- */
+
+const AcoesIngles = {
+  inglesTentar() { DeckIngles.erro = ''; desenhar(); },
+  inglesVirar() { if (!SessaoIngles.atual || SessaoIngles.revelado) return; SessaoIngles.revelado = true; desenhar(); $('.ci-nota.nota-3')?.focus({ preventScroll: true }); },
+  inglesResponder(nota) {
+    const a = SessaoIngles.atual;
+    if (!a || !SessaoIngles.revelado) return;
+    const r = DadosIngles.responder(a.id, a.modo, Number(nota), Date.now() - SessaoIngles.inicio);
+    if (!r) return;
+    if (a.modo === 'r' && !DadosIngles.desfazer.existia) SessaoIngles.feitos.novos++;
+    SessaoIngles.feitos.respostas++;
+    SessaoIngles.limpar();
+    Progresso.verificar && Interface.comemorar(Progresso.verificar());   // meta do dia, sequência e conquistas
+    desenhar();
+    if (!SessaoIngles.atual && typeof Sincronia === 'object') Sincronia.inglesTerminou();   // acabou a fila: o backup na nuvem vai já
+  },
+  inglesDesfazer() {
+    const u = DadosIngles.desfazerUltima();
+    if (!u) return Interface.aviso('Não há resposta para desfazer.');
+    Object.assign(SessaoIngles, { atual: { id: u.id, modo: u.modo }, revelado: true, inicio: Date.now(), resultado: null, digitado: '' });
+    Progresso.verificar({ silencioso: true });
+    desenhar();
+    Interface.aviso('Resposta desfeita. Escolha de novo.', 'certo');
+  },
+  inglesOuvir() { const a = SessaoIngles.atual, c = a && DeckIngles.cartao(a.id); if (c) Voz.falar(a.modo === 'p' && !SessaoIngles.revelado ? [] : [c.palavra, c.exemplo]); },
+  inglesSuspender() {
+    const a = SessaoIngles.atual; if (!a) return;
+    const copia = JSON.parse(JSON.stringify(DadosIngles.registro(a.id) || null));
+    DadosIngles.mudarSituacao(a.id, 'suspenso'); SessaoIngles.limpar(); desenhar();
+    Interface.aviso('Cartão suspenso. Ele não aparece mais até você reativar.', 'certo', { acoes: [{ texto: 'Desfazer', fazer: () => { const d = DadosIngles.dados(); if (copia) d.cartoes[a.id] = copia; else delete d.cartoes[a.id]; DadosIngles.salvar(); Object.assign(SessaoIngles, { atual: a, revelado: true, inicio: Date.now() }); desenhar(); } }] });
+  },
+  inglesAdiar() { const a = SessaoIngles.atual; if (!a) return; DadosIngles.adiar(a.id); SessaoIngles.limpar(); desenhar(); Interface.aviso('Adiado para amanhã.', 'certo'); },
+  inglesAnotar() {
+    const a = SessaoIngles.atual, c = a && DeckIngles.cartao(a.id); if (!c) return;
+    Interface.janela(`<form id="form-nota-ingles"><h2>Nota sobre <span lang="en">${textoDoDeck(c.palavra)}</span></h2><label class="campo"><span>Só você vê. Até 300 letras.</span><textarea name="nota" maxlength="300" rows="4">${esc(DadosIngles.registro(a.id)?.nota || '')}</textarea></label><div class="acoes"><button class="botao">Guardar</button><button class="botao" type="button" data-acao="fecharJanela">Cancelar</button></div></form>`);
+    $('#form-nota-ingles textarea')?.focus();
+  },
+  inglesDificil() {
+    const a = SessaoIngles.atual, c = a && DeckIngles.cartao(a.id); if (!c) return;
+    DadosIngles.marcarDificil(a.id);
+    Caderno.anotar(`ingles|c|${a.id}`, 'anotado');
+    desenhar();
+    Interface.aviso(`"${c.palavra}" foi para o seu Caderno de erros.`, 'certo');
+  },
+  inglesMais() { DadosIngles.estudarMais(10); SessaoIngles.limpar(); location.hash = '#/ingles/estudar'; desenhar(); },
+  inglesReiniciar(id) {
+    const c = DeckIngles.cartao(id); if (!c) return;
+    Interface.confirmar(`Reiniciar "${c.palavra}"?`, 'O cartão volta a ser novo. As respostas antigas continuam nas estatísticas.', 'Reiniciar').then(ok => { if (!ok) return; DadosIngles.reiniciar(id); desenhar(); Interface.aviso('Cartão reiniciado.', 'certo'); });
+  },
+  async inglesVoltarCopia(chave) {
+    if (!await Interface.confirmar('Voltar para esta cópia do Inglês?', 'O progresso de Inglês de agora fica guardado numa cópia nova. Os outros cursos não mudam.', 'Voltar')) return;
+    try { await DadosIngles.voltarParaCopia(chave); SessaoIngles.limpar(); trocarDados(() => {}, 'Pronto: o Inglês voltou para a cópia.'); } catch (erro) { Interface.aviso(`Não deu para voltar: ${erro.message} Nada mudou.`, 'alerta', { tempo: 9000 }); }
+  },
+  async inglesApagar() {
+    if (!await Interface.confirmar('Apagar o progresso de Inglês?', 'Todos os cartões voltam a ser novos e as respostas saem das estatísticas. Os outros cursos não mudam.', 'Continuar')) return;
+    if (!await Interface.confirmar('Tem certeza?', 'Vou baixar uma cópia antes de apagar. Isto não pode ser desfeito pelo site.', 'Apagar de vez')) return;
+    baixarTexto(JSON.stringify({ app: 'constante-ingles', ...Pacote.empacotar(DadosIngles.dados()) }), `constante-ingles-antes-de-apagar-${chaveDia()}.json`);
+    DadosIngles.apagarTudo(); SessaoIngles.limpar(); Progresso.verificar({ silencioso: true }); desenhar();
+    Interface.aviso('Progresso de Inglês apagado. A cópia foi baixada.', 'certo');
+  },
+};
+
+// Teclado na sessão de estudo. Devolve true quando a tecla foi usada aqui.
+function teclaIngles(e) {
+  const { curso, aba } = rota();
+  if (!ehCursoCartoes(curso) || aba !== 'estudar' || !SessaoIngles.atual) return false;
+  const t = e.key.toLowerCase();
+  if ((t === ' ' || t === 'enter') && !SessaoIngles.revelado && SessaoIngles.atual.modo === 'r') { e.preventDefault(); AcoesIngles.inglesVirar(); return true; }
+  if (/^[1-4]$/.test(t) && SessaoIngles.revelado) { e.preventDefault(); AcoesIngles.inglesResponder(t); return true; }
+  if (t === 'z') { AcoesIngles.inglesDesfazer(); return true; }
+  if (t === 'v') { AcoesIngles.inglesOuvir(); return true; }
+  return ['1', '2', '3', '4', 'm', 's', 'n', 'p'].includes(t);   // na sessão, essas teclas não trocam de página
+}
+
+// Formulários do Inglês: conferir a lacuna e guardar a nota.
+document.addEventListener('submit', e => {
+  if (e.target.id === 'form-lacuna') {
+    e.preventDefault();
+    const a = SessaoIngles.atual, c = a && DeckIngles.cartao(a.id); if (!c) return;
+    SessaoIngles.digitado = String(new FormData(e.target).get('resposta') || '').slice(0, 80);
+    SessaoIngles.resultado = Lacuna.comparar(SessaoIngles.digitado, c);
+    SessaoIngles.revelado = true;
+    desenhar();
+    $(`.ci-nota.nota-${Lacuna.sugestao[SessaoIngles.resultado.resultado]}`)?.focus({ preventScroll: true });
+  } else if (e.target.id === 'form-nota-ingles') {
+    e.preventDefault();
+    const a = SessaoIngles.atual; if (!a) return Interface.fechar();
+    DadosIngles.anotar(a.id, new FormData(e.target).get('nota'));
+    Interface.fechar(); desenhar();
+  }
+});
+// Toque no cartão (fora dos botões) também vira.
+document.addEventListener('click', e => {
+  if (e.target.closest('.cartao-ingles.modo-r:not(.virado) .ci-frente') && !e.target.closest('button, a') && !getSelection()?.toString()) AcoesIngles.inglesVirar();   // selecionar texto não vira
+});
+// Outra aba mudou o progresso de Inglês: recarrega daqui.
+addEventListener('storage', e => { if (e.key === CHAVE_INGLES) { DadosIngles.carregar(); if (ehCursoCartoes(rota().curso) && !$('#janela').open) desenhar(); } });
+
+// Campos dos ajustes do curso (data-mudou="ingles") e a busca de "Reiniciar um cartão".
+// Saiu da tela de estudo: o que ficou para a nuvem vai já (durante o estudo, vai de 2 em 2 minutos).
+addEventListener('hashchange', e => { if (/#\/ingles\/estudar/.test(e.oldURL) && !/#\/ingles\/estudar/.test(e.newURL) && typeof Sincronia === 'object') Sincronia.inglesTerminou(); });
+
+const MudancasDoIngles = { ingles(valor, campo, el) { DadosIngles.mudarConfig(campo, el?.type === 'checkbox' ? el.checked : valor); SessaoIngles.limpar(); desenhar(); } };
+const DigitacaoDoIngles = { inglesBusca(valor) { UI.inglesBusca = valor; desenhar(); } };

@@ -45,12 +45,15 @@ const MelhorHorario = {
     Reuso.videos().forEach(v => item(v.visto));
     Reuso.temasFeitos().forEach(item);
     Pratica.feitos().forEach(f => item(f.quando));
+    // Cartões de Inglês: o tempo gasto em cada resposta (até 2 minutos cada).
+    const cartoes = {};
+    for (const l of DadosIngles.dados().revisoes) if (l[0] >= desde && l[0] <= agora) { const seg = Math.min(l[7] || 0, 120000) / 1000; if (seg > 0) this.repartir(cartoes, l[0] - seg * 1000, l[0], seg); }
 
     const porDia = {};
-    for (const k of new Set([...Object.keys(foco), ...Object.keys(video), ...Object.keys(itens)])) {
+    for (const k of new Set([...Object.keys(foco), ...Object.keys(video), ...Object.keys(itens), ...Object.keys(cartoes)])) {
       const [dia, bloco] = k.split('|');
       if (Progresso.descansou(dia)) continue;
-      (porDia[dia] ??= Array(12).fill(0))[bloco] += Math.max(foco[k] || 0, video[k] || 0) / 60 + Math.min(itens[k] || 0, HORARIO.maximoItens) * HORARIO.porItem;
+      (porDia[dia] ??= Array(12).fill(0))[bloco] += Math.max(foco[k] || 0, video[k] || 0, cartoes[k] || 0) / 60 + Math.min(itens[k] || 0, HORARIO.maximoItens) * HORARIO.porItem;
     }
     const dias = Object.keys(porDia);
     if (dias.length < HORARIO.minimo) return { situacao: 'coletando', dias: dias.length };

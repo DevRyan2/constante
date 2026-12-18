@@ -46,6 +46,7 @@ function telaEstatisticas(curso) {
         ${graficoBarras(g.dados, { meta: g.meta, resumo: `Foco no período: ${duracao(totalPeriodo)}. Os valores por dia estão no histórico abaixo.` })}</section>
       <section class="cartao c12"><div class="titulo-secao"><h2>Calendário de constância</h2><span class="suave">${plural(t.diasAtivos, 'dia com foco', 'dias com foco')}</span></div>${calendario(id)}<p class="miudo">A cor compara o dia com a sua meta. Cada vídeo assistido vale como 10 minutos.</p></section>
       ${cartaoMelhorHorario()}
+      ${so ? '' : cartaoInglesNasEstatisticas()}
       ${so && so.modulos.length > 1 ? `<section class="cartao c6"><h2>Tempo por módulo</h2>${ranking(porModulo, m => Progresso.modulo(so, m)?.nome || 'Estudo livre')}</section>`
         : `<section class="cartao c6"><h2>Tempo por curso</h2>${ranking(porCurso, c => Catalogo.cursos[c]?.nome || 'Estudo livre')}</section>`}
       <section class="cartao c6"><h2>Tempo por aula ou tópico</h2>${ranking(porVideo, (c, v) => Progresso.nomeDoEstudo(Catalogo.cursos[c], v))}</section>
@@ -178,7 +179,7 @@ function telaAjustes(curso) {
         <div class="acoes"><button class="botao" data-acao="verNovidades">${icone('faisca')}Ver novidades</button><a class="botao" href="#/funcoes">${icone('ideia')}O que o Constante faz</a></div></section>`,
     copia: () => `<section class="cartao"><h2>Cópia de segurança</h2>
         <p class="data-backup">${icone(Estado.dados.ultimoBackup ? 'certo' : 'alerta')}<span>${Estado.dados.ultimoBackup ? `Última cópia de segurança: <b>${dataDoBackup()}</b>.` : 'Você ainda não exportou nenhuma cópia de segurança.'}</span></p>
-        <p class="suave">O arquivo leva todos os cursos. Limpar os dados do navegador apaga o progresso, então guarde uma cópia fora dele.</p>
+        <p class="suave">O arquivo leva todos os cursos, incluindo o seu progresso de Inglês (só o progresso: as palavras do curso não vão). Limpar os dados do navegador apaga o progresso, então guarde uma cópia fora dele.</p>
         <div class="acoes"><button class="botao principal" data-acao="exportar">${icone('baixar')}Exportar tudo</button><button class="botao" data-acao="importar">${icone('enviar')}Importar arquivo</button></div>
         ${copias.length ? `<h3>Cópias automáticas</h3><p class="miudo">O site guarda uma cópia por dia de uso e mantém as 5 últimas. Elas ficam neste mesmo navegador e não substituem o arquivo exportado.</p><ul class="copias">${copias.map(x => `<li><span>${dataCurta(x.dia)}${x.antiga ? ` <small class="suave">(${x.chave.startsWith('constante:antes-da-nuvem:') ? 'antes de trazer a da nuvem' : x.chave.startsWith(CHAVE_ANTES_DA_COPIA) ? 'antes de copiar o progresso de um curso' : 'cópia antes da atualização'})</small>` : ''}</span><button class="link" data-acao="restaurar" data-id="${x.chave}">Restaurar</button></li>`).join('')}</ul>` : ''}</section>`,
     conta: () => cartaoConta(),

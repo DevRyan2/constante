@@ -224,7 +224,8 @@ const Progresso = {
     const condicoes = this.condicoes(dia);
     const cumpriu = condicoes.length > 0 && (Estado.dados.config.regra.modo === 'todas' ? condicoes.every(c => c.ok) : condicoes.some(c => c.ok))
       || this.diaPequeno(dia) && this.condicoesMinimas(dia).some(c => c.ok)
-      || Pratica.doDia(dia) > 0;   // uma prática feita (exercício ou desafio) também fecha o dia
+      || Pratica.doDia(dia) > 0   // uma prática feita (exercício ou desafio) também fecha o dia
+      || DadosIngles.cumpriuMeta(dia);   // a meta de cartões de Inglês do dia (padrão: 10) também
     // Estudou em um dia congelado ou de descanso? O congelador e o descanso voltam para você.
     if (cumpriu) { const d = Estado.dia(dia); d.fechado = true; delete d.congelado; delete d.descanso; }
     else if (dia === chaveDia()) delete Estado.dia(dia).fechado;
@@ -349,7 +350,7 @@ const Progresso = {
     const tabela = quando => quando < Estado.dados.xpDesde ? XP_ANTIGO : XP;
     for (const v of Reuso.videos()) total += tabela(v.visto).video[nivelParaXp(v.video) || 'minimo'];
     for (const quando of Reuso.temasFeitos()) total += tabela(quando).topico;
-    return total + Object.values(Estado.dados.dias).filter(d => d.fechado).length * XP.dia + this.voltasPremiadas().length * XP.volta + this.xpRevisoes() + Pratica.xp() + Caderno.xp() + Missoes.xp();
+    return total + Object.values(Estado.dados.dias).filter(d => d.fechado).length * XP.dia + this.voltasPremiadas().length * XP.volta + this.xpRevisoes() + Pratica.xp() + Caderno.xp() + Missoes.xp() + DadosIngles.xp();
   },
   // Cada nível pede 100 XP a mais que o anterior: 100, 200, 300...
   nivel(xp = this.xp()) {
@@ -408,6 +409,7 @@ const Progresso = {
       // Projetos e desafios práticos (js/pratica.js e js/projetos.js). Contam o que você construiu, nunca horas a mais.
       ...this.conquistasDeProjetos(c, unica),
       ...Chefao.conquistas(c),
+      ...this.conquistasDeIngles(c),
 
       ...seLigado('resumo', [c('resumo-1', 'Memória', 'Com Minhas Palavras', 'ideia', resumos, 1, 'resumo de vídeo'), c('resumo-20', 'Memória', 'Caderno da Memória', 'ideia', resumos, 20, 'resumos de vídeos', 1)]),
       ...seLigado('revisoes', [
@@ -426,6 +428,17 @@ const Progresso = {
         unica('carta', 'Reflexão', 'Carta para o Futuro', 'enviar', Estado.dados.cartas.length, 'Escrever uma carta para você ler depois'),
         unica('carta-aberta', 'Reflexão', 'Cápsula do Tempo', 'enviar', Estado.dados.cartas.some(x => x.aberta), 'Abrir uma carta que você escreveu', 1, true),
       ]),
+    ];
+  },
+  // Curso de Inglês (cartões). Ficam só no seu Constante: não vão para o perfil público (conquistaPublica).
+  conquistasDeIngles(c) {
+    const t = DadosIngles.contar(), dias = DadosIngles.diasSeguidos(), respondidos = DadosIngles.dados().revisoes.length;
+    const a1 = DeckIngles.indice ? Math.max(1, DeckIngles.total('A1') - DadosIngles.suspensosDoNivel('A1')) : 1225;
+    return [
+      c('ingles-cartao-1', 'Inglês', 'Primeiro Cartão', 'cartas', respondidos, 1, 'cartão respondido'),
+      ...[[100, 'Cem Palavras', 1], [500, 'Quinhentas Palavras', 2], [1000, 'Mil Palavras', 3]].map(([n, nome, r]) => c(`ingles-palavras-${n}`, 'Inglês', nome, 'idioma', t.aprendidas, n, 'palavras aprendidas', r)),
+      c('ingles-dias-7', 'Inglês', 'Semana de Cartões', 'cartas', dias, 7, 'dias seguidos com cartões', 1),
+      c('ingles-a1', 'Inglês', 'A1 Dominado', 'idioma', t.dominadas.A1 || 0, a1, '', 2, { texto: 'Dominar todos os cartões do nível A1 (lembrados com intervalo de 21 dias ou mais)' }),
     ];
   },
   conquistasDeProjetos(c, unica) {

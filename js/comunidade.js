@@ -34,13 +34,14 @@ const Comunidade = {
       for (const x of Progresso.videosSalvos()) for (const dia of x.dados.rev?.feitas || []) if (dia >= seg && dia >= XP_REVISAO_DESDE) porDia[dia] = (porDia[dia] || 0) + 1;
       xp += Object.values(porDia).reduce((t, n) => t + Math.min(n, MAXIMO_REVISOES), 0) * XP.revisao;
     }
+    xp += DadosIngles.dias().filter(dia => dia >= seg).reduce((t, dia) => t + DadosIngles.xpDoDia(dia), 0);   // já com o teto do dia
     return xp + Pratica.feitos().filter(f => f.dia >= seg).reduce((t, f) => t + (XP_PRATICA[f.tipo] || 0), 0);
   },
   // completo: para o Meu perfil. Para a nuvem, as conquistas só vão se "Mostrar conquistas" estiver ligado.
   meuResumo({ completo = false } = {}) {
     const seg = inicioDaSemana(chaveDia()), s = Progresso.sequencia(), n = Progresso.nivel();
     return {
-      curso: ultimoCurso()?.id || '', xpTotal: Math.round(Progresso.xp()), xpSemana: Math.round(this.xpDaSemana()),
+      curso: cursoDoResumo(), xpTotal: Math.round(Progresso.xp()), xpSemana: Math.round(this.xpDaSemana()),
       dias: Object.entries(Estado.dados.dias).filter(([dia, r]) => dia >= seg && r.fechado).length,
       sequencia: s.atual, sequenciaMax: Math.max(s.recorde, s.atual),
       conquistas: !completo && !Perfil.eu().mostrarConquistas ? [] : Progresso.listaConquistas().filter(c => c.ganhou).map(c => c.id).filter(id => /^[a-z0-9-]{1,60}$/.test(id) && (completo || conquistaPublica(id))).slice(0, 300),

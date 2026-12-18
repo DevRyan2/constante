@@ -15,6 +15,8 @@ function rota() {
   let [, primeiro, aba, id] = location.hash.split('/');
   if (primeiro === Migracao.DE) primeiro = Migracao.PARA;   // endereços antigos: #/python/...
   if (aba === 'trilha') aba = 'roadmap';
+  // Curso de cartões (Inglês): telas próprias, fora da lista de cursos de vídeo (js/telas-ingles.js).
+  if (primeiro === CursoIngles.id) return { curso: CursoIngles, aba: TELAS_INGLES[aba] ? aba : 'hoje', id: '' };
   // Curso "em breve" (sem vídeos ainda) não abre: volta para a tela inicial.
   const curso = listaDeCursos().find(c => c.id === primeiro) || null;
   // #/u/APELIDO é o perfil público de alguém, e #/ajustes/conta abre os Ajustes já nessa seção.
@@ -57,7 +59,7 @@ function desenhar() {
   const cursor = foco?.selectionStart, rolagem = scrollY, calendarioX = $('.calendario-rolagem')?.scrollLeft;
 
   aplicarTema(curso);
-  app.innerHTML = moldura(curso, aba, curso ? TELAS[aba](curso) : TELAS_GERAIS[aba](null));
+  app.innerHTML = moldura(curso, aba, curso ? (ehCursoCartoes(curso) ? TELAS_INGLES : TELAS)[aba](curso) : TELAS_GERAIS[aba](null));
   atualizarTitulo();
   if (aba === 'ajustes' && trocou && id) abrirAjuste(id);   // #/ajustes/conta
   if (aba === 'historico') ligarHistorico();   // carrega mais linhas ao rolar
@@ -114,7 +116,8 @@ const assuntoDe = prox => ({ modulo: prox?.modulo.id || null, video: prox ? (pro
 
 /* ---------- ações dos botões (data-acao) ---------- */
 
-const cursoAtual = () => rota().curso || ultimoCurso();
+// Nas telas do Inglês, o "curso atual" das contas de vídeo (Pomodoro, Continuar) é o último curso de vídeos.
+const cursoAtual = () => (ehCursoCartoes(rota().curso) ? null : rota().curso) || ultimoCurso();
 
 // Muda de endereço. Se já estiver nele, só desenha de novo.
 function irPara(endereco) {
@@ -127,6 +130,7 @@ const Acoes = {
   ...AcoesDoChefao,   // js/chefao.js
   ...AcoesDaRetro,   // js/retrospectiva.js
   ...AcoesDaCarreira,   // js/telas-carreira.js
+  ...AcoesIngles,   // js/telas-ingles.js
   ir(id) { location.hash = endereco(rota().curso || (TELAS_GERAIS[id] ? null : cursoAtual()), id); },
   paleta() { Paleta.abrir(); },
   recorte(id) { UI.recorte = id; desenhar(); },
@@ -477,7 +481,7 @@ const Acoes = {
   maisHistorico() { UI.historico += 30; desenhar(); },
 
   // ajustes e backup
-  exportar() { Estado.exportar(); desenhar(); Interface.aviso('Backup exportado para a pasta de downloads.', 'certo'); },
+  async exportar() { await Estado.exportar(); desenhar(); Interface.aviso('Backup exportado para a pasta de downloads.', 'certo'); },
   adiarBackup() { Estado.dados.adiarBackup = chaveDia(); Estado.salvar(); desenhar(); },
   importar() {
     const campo = document.createElement('input');
@@ -485,7 +489,15 @@ const Acoes = {
     campo.onchange = async () => {
       if (!campo.files[0]) return;
       const texto = await campo.files[0].text();
-      if (await Interface.confirmar('Importar esta cópia de segurança?', 'O progresso atual de todos os cursos neste navegador será substituído pelo do arquivo.', 'Importar')) trocarDados(() => Estado.importar(texto));
+      let so = null;
+      try { so = JSON.parse(texto); } catch { /* o importar explica o erro */ }
+      if (so?.app === 'constante-ingles') {   // o arquivo que "Apagar meu progresso de Inglês" baixa
+        if (!await Interface.confirmar('Restaurar o progresso de Inglês deste arquivo?', 'Só o Inglês muda. O site guarda uma cópia do Inglês atual antes.', 'Restaurar')) return;
+        delete so.app;
+        try { await DadosIngles.restaurar({ formato: 'json', dados: JSON.stringify(so) }); trocarDados(() => {}, 'Progresso de Inglês restaurado.'); } catch (erro) { Interface.aviso(erro.message, 'alerta', { tempo: 8000 }); }
+        return;
+      }
+      if (await Interface.confirmar('Importar esta cópia de segurança?', 'O progresso atual de todos os cursos neste navegador será substituído pelo do arquivo. O Inglês só muda se o arquivo tiver Inglês, e uma cópia do atual fica guardada.', 'Importar')) trocarDados(() => Estado.importar(texto));
     };
     campo.click();
   },
@@ -578,6 +590,7 @@ function trocarDados(fazer, aviso = 'Progresso restaurado.') {
 
 const Mudancas = {
   ...MudancasDaCarreira,   // js/telas-carreira.js
+  ...MudancasDoIngles,   // js/telas-ingles.js
   descanso(valor) { mudarDescanso(valor); mudou(); },
   lembrar(_, __, el) { Estado.dados.plano.lembrar = el.checked; Estado.salvar(); if (el.checked) liberarLembrete(); },
   // Trocar de curso ou de módulo já sugere o próximo passo dele. Vídeo vazio quer dizer estudo livre.
@@ -625,6 +638,7 @@ const Mudancas = {
 };
 const Digitacao = {
   ...DigitacaoDaCarreira,   // js/telas-carreira.js
+  ...DigitacaoDoIngles,   // js/telas-ingles.js
   // Salva logo. As conquistas esperam você parar de escrever.
   depois(tempo, conferir = true) {
     Estado.salvar();
@@ -721,6 +735,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'aprendi') return e.target.blur();
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || $('dialog[open]')) return;
   if (e.target.closest('input, textarea, select')) return;
+  if (teclaIngles(e)) return;   // sessão de cartões de Inglês: Espaço, 1 a 4, Z e V
   const tecla = e.key.toLowerCase(), curso = rota().curso, abas = curso ? abasDo(curso) : PAGINAS;
   if (tecla === 'p') Acoes.pomoAlternar();
   // Na página do vídeo: N anota o minuto. M e os números ficam desligados, para não sair da aula sem querer.

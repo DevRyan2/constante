@@ -250,21 +250,28 @@ const Estado = {
 
   /* ---------- exportar e importar ---------- */
 
-  exportar() {
+  // O Inglês vai num bloco separado e comprimido (só o seu progresso; o deck não vai).
+  async exportar() {
     this.dados.ultimoBackup = Date.now();
     this.dados.adiarBackup = null;
     this.salvar();
-    baixarTexto(JSON.stringify({ app: 'constante', ...this.dados }, null, 1), `constante-backup-${chaveDia()}.json`);
+    let ingles = null;
+    try { if (Object.keys(DadosIngles.dados().cartoes).length || DadosIngles.dados().revisoes.length) ingles = await DadosIngles.comprimido(); } catch (erro) { console.error('Inglês fora do backup:', erro); }
+    baixarTexto(JSON.stringify({ app: 'constante', ...this.dados, ...(ingles ? { ingles } : {}) }, null, 1), `constante-backup-${chaveDia()}.json`);
   },
 
   // Recebe o texto do arquivo. Lança um erro claro se não for um backup válido.
-  importar(texto) {
+  // ingles: 'trocar' (arquivo importado: o Inglês do arquivo substitui o daqui, com cópia antes) ou
+  // 'mesclar' (veio da nuvem: junta por cartão, nada é apagado). Backup sem Inglês não mexe no Inglês.
+  importar(texto, { ingles: modoIngles = 'trocar' } = {}) {
     let novo;
     try { novo = JSON.parse(texto); } catch { throw new Error('Este arquivo não é um JSON válido.'); }
     if (!novo || typeof novo !== 'object' || !(Number.isInteger(novo.versao) && novo.versao >= 1 && novo.versao <= Migracao.ATUAL) || !novo.cursos || typeof novo.cursos !== 'object' || !Array.isArray(novo.sessoes)) {
       throw new Error('Este arquivo não parece ser um backup do Constante.');
     }
     delete novo.app;
+    const blocoIngles = novo.ingles;
+    delete novo.ingles;
     const juntar = novo.versao < 13, limpo = this.ajeitar(Migracao.executar(novo));   // backup de uma versão anterior é convertido aqui
     // Só aceita o que tem o formato esperado, para um arquivo estranho não quebrar as telas.
     const diaOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d);
@@ -306,6 +313,21 @@ const Estado = {
     if (juntar) Reuso.darConquistas();
     this.bloqueado = '';
     this.salvar();
+    if (blocoIngles) this.inglesImportado = this.importarIngles(blocoIngles, modoIngles);
+  },
+  // Depois da troca (a descompressão é assíncrona). Erro aqui não desfaz o resto: só avisa.
+  async importarIngles(bloco, modo) {
+    try {
+      if (modo === 'mesclar') DadosIngles.mesclar(await DadosIngles.abrirQualquer(bloco));
+      else { const novo = await DadosIngles.abrirQualquer(bloco); await DadosIngles.copiar('restaurar'); DadosIngles.d = novo; DadosIngles.desfazer = null; DadosIngles.salvar(); }
+      Progresso.verificar({ silencioso: true });
+      if (typeof desenhar === 'function') desenhar();
+      return true;
+    } catch (erro) {
+      console.error('Inglês do backup:', erro);
+      Interface.aviso(`O resto do progresso entrou, mas o Inglês não: ${erro.message} O seu Inglês daqui ficou como estava.`, 'alerta', { tempo: 10000 });
+      return false;
+    }
   },
 
   diasSemBackup() {

@@ -8,6 +8,7 @@ Cada curso é um arquivo, ou alguns, desta pasta. A ordem em que eles carregam e
 | Python | `python.js` | lê o módulo Python do curso de IA |
 | Git e GitHub | `git*.js` | próprio |
 | JavaScript | `javascript*.js` | ainda sem vídeos (*Em breve*) |
+| Inglês (cartões) | `ingles/deck/` + `js/ingles-*.js` | deck próprio, gerado por `ferramentas/gerar-deck.py` |
 
 ## Três jeitos de fazer um curso
 
@@ -51,8 +52,17 @@ O que é igual fica salvo uma vez só, na ficha do curso de origem. O campo `em`
 
 **XP, conquistas gerais e totais contam uma vez só:** o mesmo vídeo, tópico, exercício, desafio ou chefão feito nos dois cursos vale pela primeira vez. As regras estão em `js/reuso.js`.
 
+## O curso de cartões (Inglês)
+
+É de outro tipo (`tipo: 'cartoes'`) e não passa por `registrarCurso`. Ele não tem módulos nem vídeos, e não entra em `Catalogo.cursos`. O objeto do curso é `CursoIngles` (`js/ingles-deck.js`), e `ehCursoCartoes(curso)` separa as telas dele (`TELAS_INGLES`) das telas dos cursos de vídeo.
+
+- `ingles/deck/indice.json`: versão do deck, total, campos públicos, um resumo (hash) por nível e os IDs que saíram (`removidos`).
+- `ingles/deck/a1.json` … `b2.json`: os cartões em colunas (`campos` + uma lista por cartão). São gerados por `ferramentas/gerar-deck.py`. Não edite à mão.
+- O progresso não fica nos dados dos cursos (`constante:plataforma`): fica numa gaveta só dele, `constante:ingles`, guardada no formato compacto descrito em `js/ingles-dados.js`. É guardado por **ID do cartão** (`ENG-000123`), nunca pela posição.
+
 ## Nunca faça
 
 - Mudar a ordem ou apagar linhas de um curso em uso. O progresso é guardado pela posição (`a01`, `a02`…).
 - Mudar o `id` de um curso, vídeo, módulo ou chefão já publicado.
+- Mudar o `ID` de um cartão do Inglês já publicado, ou reaproveitar o ID de um cartão que saiu: o progresso é guardado pelo ID.
 - Usar o id `python`: era o nome antigo do curso de IA, e links e backups antigos ainda apontam para ele. Por isso o curso Python é `py`.

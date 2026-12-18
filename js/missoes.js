@@ -70,6 +70,12 @@ const TIPOS_MISSAO = {
   comeco: { icone: 'bandeira', padrao: 1, texto: () => 'Começar a semana até terça', dica: 'Um dia de estudo na segunda ou na terça.',
     conta: (a, b) => Math.min(1, [...Progresso.diasDeEstudo()].filter(d => d >= a && d <= b && d <= somarDias(a, 1)).length),
     pode: (n, fim) => Missoes.hoje() === somarDias(fim, -6) && !Progresso.descansoPlanejado(somarDias(fim, -6)) && !Progresso.descansoPlanejado(somarDias(fim, -5)), soComHistorico: true },
+  // Curso de Inglês (cartões): só para quem já começou. Uma por semana (mesma família).
+  cartoes: { icone: 'cartas', padrao: 2, familia: 'ingles', texto: n => n === 1 ? 'Revisar cartões de Inglês em 1 dia' : `Revisar cartões de Inglês em ${n} dias`, dica: 'Qualquer quantidade de cartões conta. O descanso não conta como falta.',
+    conta: (a, b) => DadosIngles.dias().filter(d => d >= a && d <= b).length, pode: () => DadosIngles.dados().revisoes.length > 0 },
+  palavras: { icone: 'idioma', padrao: 5, familia: 'ingles', texto: n => `Aprender ${n} palavras novas de Inglês`, dica: 'Cartões novos que você viu pela primeira vez.',
+    conta: (a, b) => Object.values(DadosIngles.dados().cartoes).filter(x => x.inicio && noPeriodo(x.inicio, a, b)).length,
+    pode: n => DadosIngles.dados().revisoes.length > 0 && DadosIngles.dados().config.novosDia > 0 && Object.keys(DadosIngles.dados().cartoes).length + n <= (DeckIngles.indice?.total || 5200) },
   plano: { icone: 'agenda', padrao: 1, texto: n => n === 1 ? 'Começar no horário do plano 1 vez' : `Começar no horário do plano ${n} vezes`, dica: 'O horário do seu plano se-então.',
     conta: (a, b) => somaDosDias(a, b, d => Estado.dados.dias[d]?.plano ? 1 : 0), pode: () => apoio().plano && Boolean(Estado.dados.plano.criadoEm && Estado.dados.plano.hora) },
 };
@@ -78,7 +84,7 @@ const TIPOS_MISSAO = {
 const BANCO_DE_MISSOES = Object.entries({
   dias: [1, 2, 3, 4, 5], videos: [1, 2, 3, 5, 8, 12], exercicio: [1, 2, 3], desafio: [1], foco: [1, 2, 4, 6, 10], minutos: [25, 60, 120, 200, 300],
   abrir: [1, 2, 3], checklist: [1, 2, 3], diario: [1, 2, 4], nota: [1, 2, 3], frase: [1, 2], check: [1, 2, 4], resumo: [1, 2], revisao: [1, 3, 5],
-  dominar: [1], topico: [1, 2], terminar: [1], fds: [1], comeco: [1], plano: [1, 2],
+  dominar: [1], topico: [1, 2], terminar: [1], fds: [1], comeco: [1], plano: [1, 2], cartoes: [1, 2, 3, 4, 5], palavras: [5, 10, 20, 30, 50],
 }).flatMap(([tipo, metas]) => metas.map(meta => ({ id: `${tipo}-${meta}`, tipo, meta })));
 const MISSAO_POR_ID = Object.fromEntries(BANCO_DE_MISSOES.map(m => [m.id, m]));
 
@@ -108,10 +114,11 @@ const Missoes = {
   teto(tipo, inicio, hoje = this.hoje()) {
     const t = TIPOS_MISSAO[tipo], fim = somarDias(inicio, 6), restam = diasDoPeriodo(hoje > inicio ? hoje : inicio, fim).filter(d => !Progresso.descansoPlanejado(d)).length;
     const feito = t.conta ? t.conta(inicio, fim) : 0, ritmo = this.temHistorico(inicio) ? this.ritmo(tipo, inicio) : 0;
-    const costume = ritmo ? Math.floor(ritmo * (tipo === 'dias' ? 1 : MISSOES.folga) + 1e-9) : t.padrao;
+    const deDias = tipo === 'dias' || tipo === 'cartoes';   // contar dias: sem folga e sem pedir mais dias do que restam
+    const costume = ritmo ? Math.floor(ritmo * (deDias ? 1 : MISSOES.folga) + 1e-9) : t.padrao;
     const proporcional = Math.floor(costume * restam / 7 + 1e-9);
     // No meio da semana, pede só a parte que falta. O menor tamanho do tipo continua possível.
-    return { feito, costume, restam, teto: tipo === 'dias' ? Math.min(Math.max(1, costume), feito + restam) : Math.min(Math.max(t.padrao === 25 ? 25 : 1, costume), feito + Math.max(t.padrao === 25 ? 25 : 1, proporcional)) };
+    return { feito, costume, restam, teto: deDias ? Math.min(Math.max(1, costume), feito + restam) : Math.min(Math.max(t.padrao === 25 ? 25 : 1, costume), feito + Math.max(t.padrao === 25 ? 25 : 1, proporcional)) };
   },
 
   /* ---------- o sorteio ---------- */

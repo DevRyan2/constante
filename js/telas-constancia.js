@@ -254,8 +254,9 @@ function conferirLembrete(agora = new Date()) {
   celebrados.lembrete = hoje;
   Estado.salvar();
   const texto = `${plano.minutos} minutos${plano.local ? ` ${comLugar(plano.local)}` : ''}. Se hoje estiver difícil, ${apoio().minimo ? `${apoio().minimoMinutos} minutos já contam` : 'um passo pequeno já conta'}.`;
-  Aviso.mostrar('Chegou a hora que você escolheu', texto, { ligado: true, marca: 'plano' });
-  Interface.aviso(`Chegou a hora que você escolheu: ${texto}`, 'fogo', { tempo: 0, acoes: [{ texto: 'Começar', fazer: () => Acoes.pomoComecar() }, { texto: 'Agora não' }] });
+  const cartoes = lembreteDeCartoes();
+  Aviso.mostrar('Chegou a hora que você escolheu', texto + cartoes, { ligado: true, marca: 'plano' });
+  Interface.aviso(`Chegou a hora que você escolheu: ${texto}${cartoes}`, 'fogo', { tempo: 0, acoes: [{ texto: 'Começar', fazer: () => Acoes.pomoComecar() }, ...(cartoes ? [{ texto: 'Ver os cartões', fazer: () => { location.hash = '#/ingles/estudar'; } }] : []), { texto: 'Agora não' }] });
   return true;
 }
 

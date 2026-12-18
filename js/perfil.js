@@ -233,7 +233,7 @@ const Perfil = {
 
   /* ---------- a ficha (usada no Meu perfil e na página pública) ---------- */
   ficha(x, { extras = '', todas = 12 } = {}) {
-    const curso = Object.hasOwn(Catalogo.cursos, String(x.curso_atual)) ? Catalogo.cursos[x.curso_atual].nome : '';   // só curso que existe
+    const curso = nomeDoCursoPublico(x.curso_atual);   // só curso que existe (Inglês incluído)
     const ganhas = new Set(Array.isArray(x.conquistas) ? x.conquistas.map(String) : []), lista = Progresso.listaConquistas().filter(c => ganhas.has(c.id)).sort((a, b) => b.raridade - a.raridade);
     const projetos = (Array.isArray(x.projetos) ? x.projetos : []).filter(p => p && typeof p.nome === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.data));
     const num = (nome, valor) => `<div><dt>${nome}</dt><dd>${valor}</dd></div>`, atual = Number(x.sequencia_atual) || 0;

@@ -77,7 +77,9 @@ function abaCurriculo() {
     <button class="botao" data-acao="acrescentarAoCurriculo" data-id="formacao">${icone('mais')}Acrescentar formação ou curso</button>
     ${concluidos.length ? `<h3>Cursos que você concluiu aqui</h3><div class="acoes">${concluidos.map(c => `<button class="botao" data-acao="cursoNoCurriculo" data-id="${esc(c.curso)}">${icone('mais')}${esc(c.curso)}</button>`).join('')}</div><p class="miudo">Confira o nome, a instituição e o período antes de usar.</p>` : ''}`;
   const idiomas = `<ul class="itens-cv">${d.idiomas.map((x, i) => item('idiomas', i, `${campoCarreira(`idiomas|${i}|idioma`, 'Idioma', x.idioma)}<label class="campo"><span>Nível</span><select id="cv-nivel-${i}" data-mudou="nivelIdioma" data-id="${i}"><option value="">Escolha</option>${NIVEIS_IDIOMA.map(n => `<option ${n === x.nivel ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`, 'este idioma')).join('')}</ul>
-    <button class="botao" data-acao="acrescentarAoCurriculo" data-id="idiomas">${icone('mais')}Acrescentar idioma</button>`;
+    <button class="botao" data-acao="acrescentarAoCurriculo" data-id="idiomas">${icone('mais')}Acrescentar idioma</button>
+    ${DadosIngles.contar().aprendidas >= 50 && !d.idiomas.some(x => /^ingl[eê]s$/i.test(String(x.idioma || '').trim())) ? `<button class="botao" data-acao="inglesNoCurriculo">${icone('mais')}Inglês</button>
+      <p class="miudo">Sugestão porque você estuda Inglês aqui. O nível fica em branco: escolha você o que é verdade hoje. Os cartões não medem conversação.</p>` : ''}`;
   return `${seletorVersao()}
     ${parteDoForm('dados', 'Seus dados', dados, true)}${parteDoForm('objetivo', 'Objetivo', objetivo)}${parteDoForm('habilidades', 'Habilidades técnicas', habilidades)}${parteDoForm('projetos', 'Projetos', listaProjetos)}
     ${parteDoForm('experiencia', 'Experiência profissional', experiencia)}${parteDoForm('formacao', 'Formação e cursos', formacao)}${parteDoForm('idiomas', 'Idiomas', idiomas)}
@@ -150,6 +152,8 @@ const AcoesDaCarreira = {
     Estado.salvar();
     desenhar();
   },
+  // Só o idioma: o nível é sempre escolhido por você.
+  inglesNoCurriculo() { const d = Curriculo.d(); d.idiomas.push({ idioma: 'Inglês', nivel: '' }); Estado.salvar(); desenhar(); $(`#cv-nivel-${d.idiomas.length - 1}`)?.focus(); },
   cursoNoCurriculo(nome) { const c = Curriculo.cursosConcluidos().find(x => x.curso === nome); if (!c) return; Curriculo.d().formacao.push({ curso: c.curso, instituicao: '', periodo: c.periodo }); Estado.salvar(); desenhar(); },
   novaHabilidade() {
     const campo = $('#cv-nova-habilidade'), nome = campo.value.trim().replace(/\s+/g, ' '), grupo = $('#cv-grupo-habilidade').value;

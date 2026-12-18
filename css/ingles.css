@@ -1,0 +1,183 @@
+/* =====================================================================
+   INGLÊS: telas do curso de cartões (js/telas-ingles.js)
+   Nada depende só de cor: cada contador e cada botão tem o nome escrito.
+   ===================================================================== */
+
+.ingles-espera { display: flex; gap: 16px; align-items: flex-start; max-width: 640px; }
+.ingles-espera > .icone { width: 34px; height: 34px; flex: none; color: var(--acento-texto); }
+.ingles-espera h2 { margin: 0 0 4px; }
+.ingles-rodape { margin-top: 22px; text-align: center; }
+
+/* contadores: novos, aprendendo, revisões */
+.n-novo { --cor: #6FA8FF; } .n-aprendendo { --cor: var(--alerta); } .n-revisao { --cor: var(--certo); }
+[data-tema='claro'] .n-novo { --cor: #1F5FC4; }
+.ingles-hoje .trio dd, .ingles-estados dd { color: var(--cor, var(--texto)); }
+.ingles-hoje .botao.grande { margin-top: 20px; }
+.ingles-hoje h2 { margin-top: 0; }
+.ingles-meta { display: grid; justify-items: start; gap: 6px; }
+.ingles-meta h2 { margin: 0 0 6px; }
+.ingles-meta p { margin: 0; }
+
+.selo-nivel { display: inline-block; font: 700 .74rem/1 var(--titulo); letter-spacing: .04em; padding: 4px 7px; border-radius: 7px; border: 1.5px solid var(--acento-texto); color: var(--acento-texto); vertical-align: .1em; }
+.ingles-niveis { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 14px; }
+.ingles-niveis .linha { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; flex-wrap: wrap; }
+.ingles-niveis small { color: var(--suave); }
+.ingles-estados .f-novo dd { --cor: #6FA8FF; } .ingles-estados .f-aprendendo dd { --cor: var(--alerta); }
+.ingles-estados .f-jovem dd { --cor: var(--certo); } .ingles-estados .f-maduro dd { --cor: var(--acento-texto); }
+[data-tema='claro'] .ingles-estados .f-novo dd { --cor: #1F5FC4; }
+.ingles-previsao { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 9px; }
+.ingles-previsao li { display: grid; grid-template-columns: 64px 1fr 40px; align-items: center; gap: 10px; }
+.ingles-previsao b { text-align: right; }
+.grafico-contagem .grafico-area { margin-left: 36px; height: 200px; }
+.ingles-achados { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
+.ingles-achados li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--linha); border-radius: var(--raio-p); }
+.ingles-achados small { display: block; color: var(--suave); }
+.creditos-deck { max-width: 760px; }
+.creditos-deck p { margin: 0 0 14px; }
+.creditos-deck .icone { width: 15px; height: 15px; vertical-align: -2px; margin-left: 3px; }
+.curso-cartoes .curso-atual b { color: inherit; }
+
+/* ---------- a sessão de estudo (página limpa) ---------- */
+
+.casca-estudo { min-height: 100dvh; max-width: 760px; margin: 0 auto; padding: 12px 18px 0; display: flex; flex-direction: column; }
+.tela-estudo-ingles { padding: 0; max-width: none; width: 100%; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+.estudo-topo { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.estudo-topo .espaco { flex: 1; }
+.estudo-topo .botao-icone { min-width: 44px; min-height: 44px; }
+.estudo-contadores { display: flex; gap: 14px; margin: 0; font: 700 1.05rem var(--titulo); }
+.estudo-contadores span { color: var(--cor); display: inline-flex; align-items: baseline; gap: 4px; }
+.estudo-contadores span::after { font: 500 .74rem var(--corpo); color: var(--suave); }
+.estudo-contadores .n-novo::after { content: 'novos'; } .estudo-contadores .n-aprendendo::after { content: 'aprend.'; } .estudo-contadores .n-revisao::after { content: 'revisões'; }
+
+/* ---------- o cartão: o mesmo visual do deck do Anki do Ryan ----------
+   As duas paletas valem só aqui dentro (.paleta-ingles: o cartão e os botões de resposta)
+   e seguem o tema do site. Fonte do sistema, sem arquivo de fonte. */
+.paleta-ingles {
+  --bg: #0b1120; --surface: #111827; --surface-soft: #182234; --text: #e5edf7; --muted: #9aa9bd; --border: #2b3a50;
+  --blue: #93c5fd; --blue-soft: #15233a; --answer: #5eead4; --answer-soft: #102b2a;
+  --amber: #fbbf24; --amber-soft: #2b2412; --amber-border: #66531a; --purple: #c4b5fd; --purple-soft: #241d3a; --purple-border: #514274;
+  --sombra-cartao: 0 8px 30px rgba(0, 0, 0, .22);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+[data-tema='claro'] .paleta-ingles {
+  --bg: #f4f7fb; --surface: #ffffff; --surface-soft: #f8fafc; --text: #172033; --muted: #667085; --border: #e3e8ef;
+  --blue: #2563eb; --blue-soft: #eff6ff; --answer: #0f766e; --answer-soft: #ecfdf5;
+  --amber: #a16207; --amber-soft: #fffbeb; --amber-border: #fde68a; --purple: #7c3aed; --purple-soft: #f5f3ff; --purple-border: #ddd6fe;
+  --sombra-cartao: 0 8px 30px rgba(15, 23, 42, .07);
+}
+.cartao-ingles, .cartao-ingles * { box-sizing: border-box; }
+.cartao-ingles { width: min(100%, 680px); margin: 0 auto; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 20px; padding: 24px;
+  box-shadow: var(--sombra-cartao); font-size: 18px; line-height: 1.55; text-align: left; user-select: text; }
+.cartao-ingles p { margin: 0; }
+.cartao-ingles.modo-r:not(.virado) .ci-frente { cursor: pointer; }
+.cartao-ingles .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 24px; }
+.cartao-ingles .mode-badge, .cartao-ingles .level-badge { display: inline-flex; align-items: center; width: fit-content; border-radius: 999px; padding: 5px 10px; font-size: 11px; line-height: 1; font-weight: 800; letter-spacing: .08em; }
+.cartao-ingles .mode-recognition { color: var(--blue); background: var(--blue-soft); }
+.cartao-ingles .mode-production { color: var(--answer); background: var(--answer-soft); }
+.cartao-ingles .level-badge { color: var(--muted); background: var(--surface-soft); border: 1px solid var(--border); }
+.cartao-ingles .question-area { text-align: center; padding: 10px 2px 6px; }
+.cartao-ingles .front-word { color: var(--blue); font-size: clamp(32px, 7vw, 46px); font-weight: 800; line-height: 1.1; letter-spacing: -.025em; overflow-wrap: anywhere; margin: 0 0 18px; }
+.cartao-ingles .context-sentence, .cartao-ingles .cloze-sentence { color: var(--text); font-size: clamp(21px, 4.8vw, 27px); line-height: 1.5; font-weight: 600; max-width: 610px; margin: 0 auto; overflow-wrap: anywhere; }
+.cartao-ingles .prompt { color: var(--muted); font-size: 15px; margin-top: 18px; }
+.cartao-ingles .prompt strong { color: var(--text); font-weight: 700; }
+.cartao-ingles .prompt-top { margin: 0 0 16px; }
+.cartao-ingles .production-question { padding-top: 2px; }
+.cartao-ingles .ci-dica { margin-top: 12px; }
+.cartao-ingles .ci-buraco { display: inline-block; min-width: 3.2em; border-bottom: 3px solid var(--answer); color: transparent; line-height: 1; user-select: none; }
+.cartao-ingles .type-area { max-width: 430px; margin: 24px auto 0; }
+.cartao-ingles .typeans { width: 100%; min-height: 52px; padding: 12px 16px; border: 2px solid var(--border); border-radius: 12px; outline: none; font: inherit; font-size: 20px; text-align: center; color: var(--text); background: var(--surface-soft); }
+.cartao-ingles .typeans::placeholder { color: var(--muted); opacity: .7; }
+.cartao-ingles .typeans:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
+.cartao-ingles .answer-area { text-align: center; padding: 6px 0 22px; border-bottom: 1px solid var(--border); margin-bottom: 22px; }
+.cartao-ingles .answer-word { color: var(--answer); font-size: clamp(38px, 8vw, 54px); line-height: 1.08; font-weight: 850; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.cartao-ingles .answer-meaning { color: var(--text); font-size: clamp(22px, 5vw, 29px); line-height: 1.3; font-weight: 700; margin-top: 8px; }
+.cartao-ingles .meta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; color: var(--muted); font-size: 14px; margin-top: 12px; }
+.cartao-ingles .meta-row span { padding: 4px 9px; border-radius: 999px; background: var(--surface-soft); border: 1px solid var(--border); overflow-wrap: anywhere; }
+.cartao-ingles .primary-context { padding: 2px 0 20px; }
+.cartao-ingles .example-en { color: var(--text); font-size: 20px; line-height: 1.55; font-weight: 650; }
+.cartao-ingles .example-pt { color: var(--muted); font-size: 15px; margin-top: 7px; }
+.cartao-ingles .info-block, .cartao-ingles .mini-block, .cartao-ingles .note-block, .cartao-ingles .cloze-recap { background: var(--surface-soft); border: 1px solid var(--border); border-radius: 13px; padding: 13px 14px; min-width: 0; overflow-wrap: anywhere; }
+.cartao-ingles .info-block { margin-top: 10px; }
+.cartao-ingles .section-label { color: var(--muted); font-size: 10px; line-height: 1; font-weight: 850; letter-spacing: .1em; margin-bottom: 7px; }
+.cartao-ingles .support-text, .cartao-ingles .info-block, .cartao-ingles .mini-block, .cartao-ingles .note-block { font-size: 15px; }
+.cartao-ingles .accent-grid, .cartao-ingles .secondary-grid { display: grid; gap: 10px; margin-top: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cartao-ingles .accent-block { margin-top: 0; }
+.cartao-ingles .accent-amber { color: var(--amber); background: var(--amber-soft); border-color: var(--amber-border); }
+.cartao-ingles .accent-purple { color: var(--purple); background: var(--purple-soft); border-color: var(--purple-border); }
+.cartao-ingles .accent-amber .section-label { color: var(--amber); }
+.cartao-ingles .accent-purple .section-label { color: var(--purple); }
+.cartao-ingles .note-block { margin-top: 10px; color: var(--muted); }
+.cartao-ingles .note-block .section-label { display: block; }
+.cartao-ingles .ci-minha-nota { border-style: dashed; border-color: var(--blue); }
+.cartao-ingles .audio-row { display: flex; justify-content: center; margin-top: 22px; min-height: 24px; }
+.cartao-ingles .ci-verso .audio-row { padding-top: 4px; }
+.cartao-ingles .replay-button { display: inline-grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--blue); cursor: pointer; }
+.cartao-ingles .replay-button svg { width: 32px; height: 32px; }
+.cartao-ingles .replay-button:hover svg circle { fill-opacity: .24; }
+.cartao-ingles .replay-button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.cartao-ingles .cloze-recap { color: var(--muted); font-size: 16px; text-align: center; margin-bottom: 18px; }
+.cartao-ingles .ci-recap-frase { color: var(--text); }
+.cartao-ingles .typed-result { margin-top: 12px; display: grid; gap: 6px; justify-items: center; }
+.cartao-ingles .ci-veredito { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
+.cartao-ingles .ci-veredito .icone { width: 18px; height: 18px; }
+.cartao-ingles .r-certo .ci-veredito { color: var(--answer); } .cartao-ingles .r-quase .ci-veredito { color: var(--amber); } .cartao-ingles .r-errado .ci-veredito { color: var(--purple); }
+.cartao-ingles .ci-rot { font-size: 13px; }
+.cartao-ingles code.typed { display: inline-block; max-width: 100%; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 16px; line-height: 1.5; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 6px 10px; }
+.cartao-ingles code.typed-certo { color: var(--answer); border-color: var(--answer); }
+
+/* fora do cartão: ações rápidas */
+.ci-acoes { width: min(100%, 680px); margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 16px; }
+.ci-acoes .link { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; font-size: .9rem; }
+.ci-acoes .icone { width: 16px; height: 16px; }
+
+/* Os botões de resposta ficam sempre à vista, presos embaixo. */
+/* A barra de baixo fica na coluna do curso, mas o fundo dela vai de uma borda à outra da página:
+   o border-image com recuo lateral pinta para fora da caixa sem criar rolagem lateral.
+   Ele some para transparente em cima e se mistura ao degradê da página, então não há quina nem emenda.
+   Por ser "sticky" (e não "fixed"), a barra ocupa o próprio espaço no fim da tela e nunca cobre o fim do cartão. */
+.ci-base { position: sticky; bottom: 0; margin-top: auto; padding: 18px 0 calc(12px + env(safe-area-inset-bottom)); z-index: 2;
+  border-image: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--fundo) 88%, transparent) 26px, var(--fundo)) fill 0 / 0 / 0 100vw; }
+.ci-base > * { width: min(100%, 680px); margin-left: auto; margin-right: auto; }
+.ci-base p { margin-top: 6px; margin-bottom: 0; text-align: center; color: var(--muted); font-size: 13px; }
+.ci-virar { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; border: 0; border-radius: 14px; background: var(--blue); color: var(--surface); font-family: inherit; font-size: 17px; font-weight: 700; line-height: 1.2; cursor: pointer; box-shadow: var(--sombra-cartao); }
+.ci-virar:hover { filter: brightness(1.06); }
+.ci-virar:focus-visible, .ci-nota:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+.ci-virar kbd { font-family: inherit; font-size: 12px; font-weight: 600; opacity: .75; }
+.ci-respostas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.ci-nota { min-height: 62px; border-radius: 14px; border: 2px solid var(--cor); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; display: grid; place-items: center; gap: 1px; padding: 6px 4px; box-shadow: var(--sombra-cartao); }
+.ci-nota b { font-size: 16px; font-weight: 750; color: var(--cor); }
+.ci-nota .ci-intervalo { font-size: 13px; color: var(--muted); }
+.ci-nota kbd { font-size: 11px; color: var(--muted); }
+.ci-nota:hover { background: var(--fundo-cor); }
+.ci-nota.sugerida { background: var(--fundo-cor); box-shadow: 0 0 0 3px var(--cor); }
+.nota-1 { --cor: var(--amber); --fundo-cor: var(--amber-soft); } .nota-2 { --cor: var(--purple); --fundo-cor: var(--purple-soft); }
+.nota-3 { --cor: var(--answer); --fundo-cor: var(--answer-soft); } .nota-4 { --cor: var(--blue); --fundo-cor: var(--blue-soft); }
+.ci-sugestao b { color: var(--text); }
+
+.ingles-fim { text-align: center; display: grid; justify-items: center; gap: 6px; margin-top: 8vh; }
+.ingles-fim h1 { margin: 6px 0 0; font-size: clamp(1.5rem, 6vw, 2.1rem); }
+.ingles-fim p { margin: 0; max-width: 46ch; }
+.ingles-fim .acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
+
+@media (max-width: 560px) {
+  .casca-estudo { padding: 6px 10px 0; }
+  .ci-respostas { gap: 6px; }
+  .ci-nota { min-height: 58px; }
+  .ci-nota kbd, .ci-teclas, .ci-virar kbd { display: none; }
+  .estudo-contadores { gap: 10px; font-size: .98rem; }
+  .estudo-contadores span::after { font-size: .68rem; }
+}
+@media (max-width: 520px) {
+  .cartao-ingles { padding: 19px 16px; border-radius: 16px; font-size: 17px; }
+  .cartao-ingles .card-head { margin-bottom: 18px; }
+  .cartao-ingles .accent-grid, .cartao-ingles .secondary-grid { grid-template-columns: 1fr; }
+  .cartao-ingles .context-sentence, .cartao-ingles .cloze-sentence { line-height: 1.45; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .paleta-ingles, .paleta-ingles * { transition: none !important; animation: none !important; }
+}
+/* Estatísticas: os números não ocupam o cartão inteiro, então o texto de baixo nunca é cortado. */
+.ingles-estados, .ingles-nas-estatisticas .quarteto { height: auto; }
+.janela-cartao { box-shadow: none; }
+.ingles-termina { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }

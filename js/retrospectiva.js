@@ -39,6 +39,7 @@ const Retro = {
     const porDia = {};
     for (const dia of Object.values(d.caderno.dominados)) if (dentro(dia)) porDia[dia] = (porDia[dia] || 0) + 1;
     t += Object.values(porDia).reduce((s, n) => s + Math.min(n, CADERNO.xpPorDia), 0) * CADERNO.xp;
+    t += DadosIngles.dias().filter(dentro).reduce((s, dia) => s + DadosIngles.xpDoDia(dia), 0);   // cartões de Inglês, com o teto do dia
     return t + Object.values(d.missoes.semanas).flatMap(s => s.lista).filter(m => noPeriodo(m.feita, ini, fim)).length * MISSOES.xp;
   },
 
@@ -50,7 +51,7 @@ const Retro = {
     const descansos = diasDoPeriodo(ini, fim).filter(dia => dia > primeiro && !todos.has(dia) && Progresso.descansou(dia));
     const seg = Progresso.segundosPorDia(), vid = Progresso.videosPorDia(), praticas = Pratica.feitos().filter(f => dentro(f.dia));
     // Quanto rendeu cada dia: a mesma troca do calendário de constância (1 item = 10 minutos).
-    const pontos = Object.fromEntries(dias.map(dia => [dia, (seg[dia] || 0) / 60 + (vid[dia] || 0) * 10 + praticas.filter(f => f.dia === dia).length * 10 + Progresso.revisoesDoDia(dia)]));
+    const pontos = Object.fromEntries(dias.map(dia => [dia, (seg[dia] || 0) / 60 + (vid[dia] || 0) * 10 + praticas.filter(f => f.dia === dia).length * 10 + Progresso.revisoesDoDia(dia) + DadosIngles.doDia(dia).ms / 60000]));
     const semana = Array(7).fill(0);
     for (const dia of dias) semana[dataDaChave(dia).getDay()] += pontos[dia];
     // Melhor sequência dentro do mês: descanso e congelador seguram, mas não somam.
@@ -66,6 +67,7 @@ const Retro = {
       mes, fim, dias: dias.map(x => Number(x.slice(8))), descansos: descansos.map(x => Number(x.slice(8))), sequencia: maior,
       videos: dias.reduce((t, x) => t + (vid[x] || 0), 0), exercicios: praticas.filter(f => f.tipo === 'exercicio').length, desafios: praticas.filter(f => f.tipo === 'desafio').length,
       projetos: d.projetos.filter(p => dentro(p.data)).length, dominados: Object.values(d.caderno.dominados).filter(dentro).length, revisoes: dias.reduce((t, x) => t + Progresso.revisoesDoDia(x), 0),
+      cartoes: DadosIngles.dias().filter(dentro).reduce((t, x) => t + DadosIngles.doDia(x).respostas, 0),
       xp: this.xp(ini, fim), foco: Math.round(dias.reduce((t, x) => t + (seg[x] || 0), 0)), missoes,
       conquistas: ganhos(d.conquistas), itens: ganhos(d.visual.liberados), chefoes: Object.entries(d.chefoes).filter(([, x]) => quando(x.vencido)).map(([k, x]) => x.onde || k),
       forte: forte && pontos[forte] > 0 ? forte : '', diaSemana: dias.length >= 4 ? semana.indexOf(Math.max(...semana)) : -1, horario: h.situacao === 'pronto' ? h.melhor : -1,
@@ -128,7 +130,7 @@ const Retro = {
   // [valor, nome]. Zero não entra.
   numeros(r) {
     return [[r.sequencia, 'dia na melhor sequência', 'dias na melhor sequência'], [r.videos, 'vídeo concluído', 'vídeos concluídos'], [r.exercicios, 'exercício feito', 'exercícios feitos'], [r.desafios, 'desafio feito', 'desafios feitos'],
-      [r.projetos, 'projeto concluído', 'projetos concluídos'], [r.dominados, 'item do caderno dominado', 'itens do caderno dominados'], [r.revisoes, 'revisão feita', 'revisões feitas'], [r.missoes, 'missão cumprida', 'missões cumpridas'],
+      [r.projetos, 'projeto concluído', 'projetos concluídos'], [r.dominados, 'item do caderno dominado', 'itens do caderno dominados'], [r.revisoes, 'revisão feita', 'revisões feitas'], [r.cartoes || 0, 'cartão de Inglês', 'cartões de Inglês'], [r.missoes, 'missão cumprida', 'missões cumpridas'],
       [r.conquistas.length, 'conquista nova', 'conquistas novas'], [r.itens.length, 'moldura ou título liberado', 'molduras e títulos liberados'], [r.xp, 'XP no mês', 'XP no mês']].filter(([n]) => n > 0).map(([n, um, varios]) => [decimal(n, 0), n === 1 ? um : varios]);
   },
 
