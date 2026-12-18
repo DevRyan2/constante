@@ -181,3 +181,8 @@
 .ingles-estados, .ingles-nas-estatisticas .quarteto { height: auto; }
 .janela-cartao { box-shadow: none; }
 .ingles-termina { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+
+/* Ajustes > Voz: o ícone de ouvir no botão "Testar voz". */
+.ingles-voz { display: grid; gap: 14px; align-content: start; }
+.ingles-voz > h2 { margin-bottom: 0; }
+.ingles-voz .botao svg { width: 22px; height: 22px; flex: none; }

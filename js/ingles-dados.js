@@ -6,7 +6,8 @@
    o progresso não vai para o perfil, o rank nem a ficha pública.
 
    Formato (versão 1):
-     config   -> retencao, novosDia, revisoesDia (0 = sem limite), intervaloMax, voz, ordem, metaDia
+     config   -> retencao, novosDia, revisoesDia (0 = sem limite), intervaloMax, voz (antigo, sem uso), ordem, metaDia,
+                 lembrar, lerFrente, lerVerso, lerProducao, semVoz (leitura automática)
      cartoes  -> por ID do deck: { n: nível, o: posição, r: estado do reconhecimento, p: estado da produção, inicio: ms do 1º estudo,
                  s: 'ativo' | 'suspenso' | 'conhecido' (presumido conhecido), nota, adiado: dia, dificil: ms }
                  (o estado de cada modo está descrito em js/fsrs.js; sem estado = cartão novo)
@@ -27,7 +28,8 @@ const codigoEstado = e => Math.max(0, ESTADOS_FSRS.indexOf(e?.e || 'novo'));
 const XP_INGLES = { cartao: 1, tetoDia: 30 };   // 1 XP por cartão respondido, no máximo 30 por dia
 const LIMITES_INGLES = { retencao: [0.8, 0.97], novosDia: [0, 50], revisoesDia: [0, 9999], intervaloMax: [7, 36500], metaDia: [5, 50] };
 
-const configInglesPadrao = () => ({ retencao: 0.9, novosDia: 10, revisoesDia: 100, intervaloMax: 365, voz: 'en-US', ordem: 'frequencia', metaDia: 10, lembrar: false });
+const configInglesPadrao = () => ({ retencao: 0.9, novosDia: 10, revisoesDia: 100, intervaloMax: 365, voz: 'en-US', ordem: 'frequencia', metaDia: 10, lembrar: false,
+  lerFrente: true, lerVerso: true, lerProducao: true, semVoz: false });   // leitura automática (a voz e a velocidade ficam só no aparelho: js/voz-ingles.js)
 const inglesInicial = () => ({ formato: 1, criadoEm: Date.now(), config: configInglesPadrao(), cartoes: {}, revisoes: [], extra: { dia: '', novos: 0 }, deck: { versao: 0, vistoEm: 0, removidos: [] }, mudouEm: 0 });
 
 /* ---------- formato 2 (compacto) ----------
@@ -114,6 +116,8 @@ const DadosIngles = {
     if (!['en-US', 'en-GB'].includes(c.voz)) c.voz = 'en-US';
     if (!['frequencia', 'nivel'].includes(c.ordem)) c.ordem = 'frequencia';
     c.lembrar = c.lembrar === true;
+    for (const k of ['lerFrente', 'lerVerso', 'lerProducao']) c[k] = c[k] !== false;   // ligado, a não ser que a pessoa desligue
+    c.semVoz = c.semVoz === true;
     const estadoOk = e => e && typeof e === 'object' && ESTADOS_FSRS.includes(e.e) && ['S', 'D', 'vence', 'ultima'].every(k => Number.isFinite(e[k])) && e.S > 0;
     const cartoes = {};
     for (const [id, x] of Object.entries(d.cartoes || {})) {
@@ -387,7 +391,7 @@ const DadosIngles = {
     if (campo in LIMITES_INGLES) { const [a, b] = LIMITES_INGLES[campo], n = Number(valor); if (!Number.isFinite(n)) return; c[campo] = campo === 'retencao' ? Math.round(limitar(n, a, b) * 100) / 100 : Math.round(limitar(n, a, b)); }
     else if (campo === 'voz' && ['en-US', 'en-GB'].includes(valor)) c.voz = valor;
     else if (campo === 'ordem' && ['frequencia', 'nivel'].includes(valor)) c.ordem = valor;
-    else if (campo === 'lembrar') c.lembrar = valor === true;
+    else if (['lembrar', 'lerFrente', 'lerVerso', 'lerProducao', 'semVoz'].includes(campo)) c[campo] = valor === true;
     else return;
     this.dados().configEm = Date.now();   // ao juntar dois aparelhos, vale o ajuste mais recente
     this.salvar();

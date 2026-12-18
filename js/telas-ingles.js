@@ -43,27 +43,7 @@ const Ingles = {
   },
 };
 
-/* ---------- pronúncia: a voz do próprio navegador, sem baixar nada ---------- */
-
-const Voz = {
-  ok: () => typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance === 'function' && speechSynthesis.getVoices().some(v => /^en[-_]/i.test(v.lang)),
-  escolher(lang) {
-    const vozes = speechSynthesis.getVoices().filter(v => /^en[-_]/i.test(v.lang));
-    return vozes.find(v => v.lang.replace('_', '-') === lang) || vozes.find(v => v.lang.replace('_', '-').startsWith(lang.slice(0, 2))) || null;
-  },
-  falar(textos) {
-    if (!this.ok()) return;
-    speechSynthesis.cancel();
-    const lang = DadosIngles.config().voz, voz = this.escolher(lang);
-    for (const t of textos.filter(Boolean)) {
-      const u = new SpeechSynthesisUtterance(String(t).replace(/<[^>]+>/g, ''));
-      u.lang = voz?.lang || lang; if (voz) u.voice = voz; u.rate = 0.92;
-      speechSynthesis.speak(u);
-    }
-  },
-};
-// As vozes chegam depois de a página abrir: quando chegam, o botão de ouvir aparece.
-if (typeof speechSynthesis !== 'undefined') speechSynthesis.addEventListener?.('voiceschanged', () => { if (typeof rota === 'function' && Object.keys(Catalogo.cursos).length && ehCursoCartoes(rota().curso) && !$('dialog[open]')) desenhar(); });
+/* A voz (pronúncia e leitura automática) fica em js/voz-ingles.js. */
 
 /* ---------- pedaços de tela ---------- */
 
@@ -124,6 +104,7 @@ function telaInglesEstudar() {
     const prox = DadosIngles.proximo();
     if (prox) Object.assign(SessaoIngles, { atual: { id: prox.id, modo: prox.modo }, inicio: Date.now() });
   }
+  setTimeout(() => Voz.automatico(), 0);   // depois de desenhar: lê o cartão novo (ou para de falar), uma vez por lado
   if (!SessaoIngles.atual) return topo(`<span class="espaco"></span>${desfazer}`) + resumoDoEstudo();
   const { id, modo } = SessaoIngles.atual, c = DeckIngles.cartao(id), x = DadosIngles.registro(id), revelado = SessaoIngles.revelado;
   // O cartão (visual do deck do Anki do Ryan): só a frente ou só o verso. As ações e os botões de resposta ficam fora dele.
@@ -132,12 +113,13 @@ function telaInglesEstudar() {
         <div class="question-area"><h2 class="front-word ci-palavra" lang="en">${textoDoDeck(c.palavra)}</h2>
           ${c.exemplo ? `<p class="context-sentence" lang="en">${textoDoDeck(c.exemplo)}</p>` : ''}
           <p class="prompt">O que isso significa <strong>neste contexto</strong>?</p></div>
-        ${botaoOuvir('Ouvir a palavra e o exemplo')}</div>`
+        ${botaoOuvir('Ouvir a palavra e o exemplo', c.id)}</div>`
     : `<div class="ci-frente">${cabecaCartao('p')}
         <div class="question-area production-question"><p class="prompt prompt-top">Complete a lacuna em inglês.</p>
           <p class="cloze-sentence ci-lacuna" lang="en">${lacunaHtml(c)}</p>
           <p class="prompt ci-dica">Dica: ${textoDoDeck(c.pt)}</p>
-          <div class="type-area">${formLacuna()}</div></div></div>`;
+          <div class="type-area">${formLacuna()}</div></div>
+        ${botaoOuvir('Ouvir a frase com a lacuna', c.id)}</div>`;
   const acoes = `<div class="ci-acoes" role="group" aria-label="Ações deste cartão">
       <button class="link" data-acao="inglesSuspender">${icone('parar')}Suspender este cartão</button><button class="link" data-acao="inglesAdiar">${icone('agenda')}Adiar para amanhã</button>
       <button class="link" data-acao="inglesAnotar">${icone('lapis')}${x?.nota ? 'Editar a nota' : 'Anotar'}</button><button class="link" data-acao="inglesDificil" ${x?.dificil ? 'disabled' : ''}>${icone('caderno')}${x?.dificil ? 'Marcado como difícil' : 'Marcar como difícil'}</button></div>`;
@@ -156,7 +138,8 @@ function telaInglesEstudar() {
 const cabecaCartao = (modo, nivel = '') => `<div class="card-head"><span class="mode-badge ${modo === 'r' ? 'mode-recognition' : 'mode-production'}" lang="en">${modo === 'r' ? 'RECOGNITION' : 'PRODUCTION'}</span>${nivel ? `<span class="level-badge">${esc(nivel)}</span>` : ''}</div>`;
 // O botão de ouvir: um círculo com o triângulo de play (desenho próprio). Some sem voz em inglês no navegador.
 const SVG_OUVIR = '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14.5" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="2"/><path d="M13 10.5v11l9-5.5z" fill="currentColor"/></svg>';
-const botaoOuvir = rotulo => Voz.ok() ? `<div class="audio-row"><button class="replay-button ouvir" data-acao="inglesOuvir" aria-label="${rotulo} (V)" data-dica="Ouvir (V)">${SVG_OUVIR}</button></div>` : '';
+// Sempre aparece, mesmo sem voz no navegador: aí o toque mostra um aviso gentil (uma vez por sessão).
+const botaoOuvir = (rotulo, id) => `<div class="audio-row"><button type="button" class="replay-button ouvir" data-acao="inglesOuvir" data-id="${esc(id)}" aria-label="${rotulo} (V)" data-dica="Ouvir (V)">${SVG_OUVIR}</button></div>`;
 // A frase com as lacunas destacadas (o texto em volta vem escapado).
 const lacunaHtml = c => textoDoDeck(c.lacuna).replace(/_+/g, '<span class="ci-buraco" aria-label="lacuna">_____</span>');
 function formLacuna() {
@@ -183,7 +166,7 @@ function versoHtml(c, x, modo) {
     ${grade('accent-grid', [bloco('info-block accent-block accent-amber', 'COLLOCATIONS', c.colocacoes), bloco('info-block accent-block accent-purple', 'PATTERNS', c.padroes)])}
     ${grade('secondary-grid', [bloco('mini-block', 'SYNONYMS', c.sinonimos), bloco('mini-block', 'ANTONYMS', c.antonimos), bloco('mini-block', 'WORD FAMILY', c.familia), bloco('mini-block', 'INFLECTIONS', c.formas), bloco('mini-block', 'IRREGULAR', c.irregulares)])}
     ${nota('USAGE', c.uso)}${nota('WATCH OUT', c.erro)}${x?.nota ? `<section class="note-block ci-minha-nota"><span class="section-label">MINHA NOTA</span><span>${esc(x.nota)}</span></section>` : ''}
-    ${botaoOuvir('Ouvir a palavra e o exemplo')}
+    ${botaoOuvir(modo === 'p' ? 'Ouvir a palavra e a frase completa' : 'Ouvir a palavra e o exemplo', c.id)}
   </div>`;
 }
 function botoesResposta(id, modo) {
@@ -249,11 +232,11 @@ function telaInglesAjustes() {
         ${campo('intervaloMax', 'Intervalo máximo (dias)', 'O maior espaço entre duas revisões. O padrão é 365.', numero('intervaloMax', 7, 36500))}
         ${campo('metaDia', 'Meta do dia (cartões)', 'Responder isso conta como dia de estudo na sua sequência. O padrão é 10.', numero('metaDia', 5, 50))}
       </section>
-      <section class="cartao c6"><h2>Ordem e voz</h2>
+      <section class="cartao c6"><h2>Ordem</h2>
         ${campo('ordem', 'Ordem dos novos', 'Frequência: as palavras mais usadas primeiro. Nível: termina o A1 antes do A2.', `<select data-mudou="ingles" data-id="ordem"><option value="frequencia" ${c.ordem === 'frequencia' ? 'selected' : ''}>Frequência (padrão)</option><option value="nivel" ${c.ordem === 'nivel' ? 'selected' : ''}>Por nível</option></select>`)}
-        ${campo('voz', 'Sotaque da voz', Voz.ok() ? 'Usa a voz do seu navegador. Nada é baixado.' : 'Este navegador não tem voz em inglês. O botão de ouvir fica escondido.', `<select data-mudou="ingles" data-id="voz"><option value="en-US" ${c.voz === 'en-US' ? 'selected' : ''}>Inglês americano (en-US)</option><option value="en-GB" ${c.voz === 'en-GB' ? 'selected' : ''}>Inglês britânico (en-GB)</option></select>`)}
         <label class="liga"><span>Lembrar dos cartões<small>Junto do lembrete do seu plano se-então, só com o site aberto: avisa quantos cartões há para hoje.</small></span><input type="checkbox" role="switch" data-mudou="ingles" data-id="lembrar" ${c.lembrar ? 'checked' : ''}></label>
       </section>
+      ${secaoVozIngles(c)}
       <section class="cartao c6"><h2>Reiniciar um cartão</h2><p class="suave">O cartão volta a ser novo nos dois modos. As respostas antigas continuam nas estatísticas.</p>
         <label class="campo"><span>Procurar uma palavra que você já estudou</span><input type="search" id="ingles-busca" data-digitou="inglesBusca" value="${esc(UI.inglesBusca || '')}" lang="en" autocomplete="off"></label>
         ${busca ? achados.length ? `<ul class="ingles-achados">${achados.map(x => `<li><span><b lang="en">${textoDoDeck(x.palavra)}</b> <small>${textoDoDeck(x.classe)} · ${textoDoDeck(x.pt)}</small></span><button class="botao pequeno" data-acao="inglesReiniciar" data-id="${esc(x.id)}">Reiniciar</button></li>`).join('')}</ul>` : '<p class="miudo suave">Nenhuma palavra estudada começa assim.</p>' : ''}</section>
@@ -261,6 +244,28 @@ function telaInglesAjustes() {
       <section class="cartao c6 perigo"><h2>Apagar meu progresso de Inglês</h2><p class="suave">Apaga só os cartões e as respostas do Inglês. Antes, o site baixa uma cópia para você e guarda outra no navegador. Os outros cursos não mudam.</p>
         <button class="botao perigo" data-acao="inglesApagar">${icone('lixo')}Apagar meu progresso de Inglês</button></section>
     </div>${linkCreditos()}`;
+}
+
+// A voz: a lista real de vozes em inglês do aparelho, a velocidade e a leitura automática.
+function secaoVozIngles(c) {
+  const p = Voz.prefs(), melhor = Voz.vozes[0], escolhida = Voz.vozes.some(v => v.name === p.nome) ? p.nome : '';
+  const liga = (id, nome, ajuda, ligado) => `<label class="liga"><span>${nome}<small>${ajuda}</small></span><input type="checkbox" role="switch" data-mudou="ingles" data-id="${id}" ${ligado ? 'checked' : ''}></label>`;
+  const ajudaVoz = Voz.vozes.length ? 'A automática é a mais natural que este aparelho tem. As marcadas como "natural" soam melhor.'
+    : !Voz.api() ? 'Este navegador não tem a função de voz. O botão de ouvir avisa quando não há voz.'
+    : Voz.procurou ? 'Nenhuma voz em inglês apareceu neste navegador. O botão de ouvir continua lá e tenta a voz padrão.' : 'Procurando as vozes deste navegador...';
+  const opcoes = `<option value="">Automática (recomendada)${melhor ? `: ${esc(melhor.name)}` : ''}</option>`
+    + Voz.vozes.map(v => `<option value="${esc(v.name)}" ${v.name === escolhida ? 'selected' : ''}>${esc(v.name)} (${esc(String(v.lang).replace('_', '-'))})${Voz.natural(v) ? ' · natural' : ''}</option>`).join('');
+  const velocidades = VELOCIDADES_VOZ.map(v => `<option value="${v}" ${v === p.velocidade ? 'selected' : ''}>${decimal(v, 2)}x${v === VELOCIDADE_PADRAO ? ' (padrão)' : ''}</option>`).join('');
+  return `<section class="cartao c6 ingles-voz"><h2>Voz</h2>
+      <label class="campo"><span>Voz</span><select data-mudou="vozIngles" data-id="nome">${opcoes}</select><small class="suave">${ajudaVoz}</small></label>
+      <label class="campo"><span>Velocidade</span><select data-mudou="vozIngles" data-id="velocidade">${velocidades}</select></label>
+      <p><button type="button" class="botao" data-acao="inglesTestarVoz">${SVG_OUVIR}Testar voz</button></p>
+      <p class="miudo suave">As vozes vêm do seu navegador. As mais naturais estão no Microsoft Edge (vozes Natural), no Google Chrome, no Android e no iPhone. A voz e a velocidade valem só neste aparelho.</p>
+      ${liga('semVoz', 'Voz desligada', 'Não lê nada sozinho. O botão de ouvir continua funcionando.', c.semVoz)}
+      ${c.semVoz ? '' : `${liga('lerFrente', 'Ler a frase ao mostrar o cartão', 'Reconhecimento: lê a palavra e a frase de exemplo.', c.lerFrente)}
+      ${liga('lerVerso', 'Ler a resposta ao virar', 'Reconhecimento: lê a palavra e depois a frase de exemplo.', c.lerVerso)}
+      ${liga('lerProducao', 'Ler a frase completa na produção', 'Depois de conferir. A frente nunca é lida, para não entregar a resposta.', c.lerProducao)}`}
+    </section>`;
 }
 
 /* ---------- Créditos do deck ---------- */
@@ -350,7 +355,12 @@ const AcoesIngles = {
     desenhar();
     Interface.aviso('Resposta desfeita. Escolha de novo.', 'certo');
   },
-  inglesOuvir() { const a = SessaoIngles.atual, c = a && DeckIngles.cartao(a.id); if (c) Voz.falar(a.modo === 'p' && !SessaoIngles.revelado ? [] : [c.palavra, c.exemplo]); },
+  // Botão ou tecla V: repete a fala do lado que está na tela. Fora da sessão (janela do Caderno), lê a palavra e o exemplo.
+  inglesOuvir(id) {
+    const a = SessaoIngles.atual, naSessao = a && rota().aba === 'estudar' && (!id || id === a.id), c = DeckIngles.cartao(naSessao ? a.id : id);
+    if (c) Voz.falar(naSessao ? Voz.textos(c, a.modo, SessaoIngles.revelado) : Voz.textos(c, 'r', true));
+  },
+  inglesTestarVoz() { Voz.falar(['Hello! This is how I sound.', 'I go to school by bus.']); },
   inglesSuspender() {
     const a = SessaoIngles.atual; if (!a) return;
     const copia = JSON.parse(JSON.stringify(DadosIngles.registro(a.id) || null));
@@ -426,7 +436,10 @@ addEventListener('storage', e => { if (e.key === CHAVE_INGLES) { DadosIngles.car
 
 // Campos dos ajustes do curso (data-mudou="ingles") e a busca de "Reiniciar um cartão".
 // Saiu da tela de estudo: o que ficou para a nuvem vai já (durante o estudo, vai de 2 em 2 minutos).
-addEventListener('hashchange', e => { if (/#\/ingles\/estudar/.test(e.oldURL) && !/#\/ingles\/estudar/.test(e.newURL) && typeof Sincronia === 'object') Sincronia.inglesTerminou(); });
+addEventListener('hashchange', e => { if (/#\/ingles\/estudar/.test(e.oldURL) && !/#\/ingles\/estudar/.test(e.newURL)) { Voz.sair(); if (typeof Sincronia === 'object') Sincronia.inglesTerminou(); } });
 
-const MudancasDoIngles = { ingles(valor, campo, el) { DadosIngles.mudarConfig(campo, el?.type === 'checkbox' ? el.checked : valor); SessaoIngles.limpar(); desenhar(); } };
+const MudancasDoIngles = {
+  ingles(valor, campo, el) { DadosIngles.mudarConfig(campo, el?.type === 'checkbox' ? el.checked : valor); SessaoIngles.limpar(); desenhar(); },
+  vozIngles(valor, campo) { Voz.mudarPrefs(campo, valor); desenhar(); },   // voz e velocidade: só neste aparelho
+};
 const DigitacaoDoIngles = { inglesBusca(valor) { UI.inglesBusca = valor; desenhar(); } };

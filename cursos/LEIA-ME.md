@@ -59,6 +59,7 @@ O que é igual fica salvo uma vez só, na ficha do curso de origem. O campo `em`
 - `ingles/deck/indice.json`: versão do deck, total, campos públicos, um resumo (hash) por nível e os IDs que saíram (`removidos`).
 - `ingles/deck/a1.json` … `b2.json`: os cartões em colunas (`campos` + uma lista por cartão). São gerados por `ferramentas/gerar-deck.py`. Não edite à mão.
 - O progresso não fica nos dados dos cursos (`constante:plataforma`): fica numa gaveta só dele, `constante:ingles`, guardada no formato compacto descrito em `js/ingles-dados.js`. É guardado por **ID do cartão** (`ENG-000123`), nunca pela posição.
+- A voz é a do próprio navegador (`js/voz-ingles.js`), sem serviço de fora. O que ela lê sai do deck: `Word`, `Example_EN` e, na Produção, a `Cloze_Sentence` com a `Cloze_Answer` no lugar dos buracos (`_____`, com ou sem letra de dica). Uma resposta em duas partes usa `...` ("look ... up"). Se a resposta não encaixar nos buracos, a voz lê o `Example_EN`. Nunca lê os campos em português. As vozes mais naturais (e de graça) estão no Microsoft Edge e no Google Chrome.
 
 ## Nunca faça
 

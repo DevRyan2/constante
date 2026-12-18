@@ -335,7 +335,7 @@ A janela aparece **toda vez que a página é carregada no dia da novidade**, com
 | `nuvem/esquema.sql`, `nuvem/migracao-perfil.sql`, `nuvem/migracao-visual.sql`, `nuvem/PASSO-A-PASSO.md`, `nuvem/TESTE-COM-DUAS-CONTAS.md` | O banco (tabelas e regras), como ligar e como testar com um amigo |
 | `js/dono.js`, `js/boas-vindas.js` | Modo dono (com *Exportar alterações dos cursos*) e as boas-vindas de 3 passos |
 | `js/fsrs.js` | O algoritmo FSRS-6 (repetição espaçada) |
-| `js/ingles-deck.js`, `js/ingles-dados.js`, `js/telas-ingles.js`, `css/ingles.css` | O curso Inglês: o deck, o seu progresso e as telas |
+| `js/ingles-deck.js`, `js/ingles-dados.js`, `js/voz-ingles.js`, `js/telas-ingles.js`, `css/ingles.css` | O curso Inglês: o deck, o seu progresso, a voz e as telas |
 | `js/caderno.js`, `js/mini-check.js` | Caderno de erros e a pergunta rápida depois do vídeo |
 | `js/previsao.js`, `js/melhor-horario.js`, `css/ritmo.css` | Previsão de término, melhor horário e o visual das quatro novidades |
 | `js/missoes.js`, `js/chefao.js`, `js/retrospectiva.js`, `css/jornada.css` | Missões da semana, chefão do módulo e retrospectiva do mês |
@@ -393,7 +393,12 @@ Um curso de outro tipo: em vez de vídeos, **cartões de vocabulário com repeti
 - **Dois modos.** *Reconhecimento*, em todos os cartões: você vê a palavra e lembra o significado. *Produção*, em 1.260 cartões: você escreve a palavra que falta na frase, e o site confere, sem ligar para maiúsculas ou espaços a mais. A produção de um cartão só aparece no dia seguinte ao primeiro estudo dele. Cada modo tem o próprio estado.
 - **FSRS-6** (`js/fsrs.js`) decide quando cada cartão volta, com os parâmetros padrão e meta de 90% de acerto, que pode ir de 80% a 97%. Os 4 botões (*Errei, Difícil, Bom, Fácil*) mostram quando o cartão volta.
 - **Por dia:** 10 novos (0 a 50) e até 100 revisões (ou sem limite), em *Ajustes do curso*. A meta do dia (10 cartões) conta como dia de estudo na sequência e nas missões. Cada cartão vale 1 XP, até 30 XP por dia.
-- **Voz:** usa a síntese de voz do próprio navegador (en-US ou en-GB). Se o navegador não tiver voz em inglês, o botão some. Nada toca sozinho.
+- **Voz:** usa só a síntese de voz do próprio navegador (`speechSynthesis`): nada é baixado e nenhum serviço de fora é chamado (`js/voz-ingles.js`).
+  - O botão de ouvir aparece sempre, nos dois lados do cartão. Se o navegador não tiver voz, o toque mostra um aviso gentil, uma vez por sessão, com a dica: as vozes mais naturais (e de graça) estão no Microsoft Edge (vozes Natural), no Google Chrome, no Android e no iPhone. No Linux, Brave e Firefox costumam não ter vozes.
+  - A melhor voz em inglês é escolhida sozinha: naturais ou neurais, depois Google, depois as boas da Apple, depois a padrão do sistema em en-US, depois qualquer outra em inglês. As robóticas (eSpeak, "compact") só entram se não houver outra.
+  - Em Ajustes do curso: a lista real de vozes, "Testar voz" e a velocidade (0,95x é o padrão). A voz e a velocidade ficam só neste aparelho (`constante:voz-ingles`), fora do backup e da nuvem, porque as vozes mudam de aparelho para aparelho.
+  - Leitura automática (ligada por padrão; as chaves vão junto com os ajustes do curso): a frente do Reconhecimento (palavra e frase), o verso (palavra e frase) e, na Produção, a frase completa depois de conferir. A frente da Produção nunca é lida sozinha. "Voz desligada" desliga a leitura automática, mas o botão continua.
+  - Lê só o inglês: tira as marcações, troca "sb/sth" por "someone or something" e lê a lacuna como "blank" só no botão da frente da Produção. Virar, responder ou trocar de cartão interrompe a fala; cada lado é lido uma vez só. Sem um toque na página antes, o navegador não deixa falar sozinho: aparece uma dica discreta, uma vez.
 - **Teclado:** `Espaço` vira o cartão, `1` a `4` respondem, `Z` desfaz e `V` ouve.
 - **O deck é público e igual para todos** (`cursos/ingles/deck/`, um arquivo por nível, carregado só quando precisa e guardado para usar sem internet). **O progresso é seu:** fica no navegador (`constante:ingles`), no arquivo de *Exportar tudo* e, se você ligar, no backup da nuvem. Nunca vai para o perfil público, o rank ou a ficha.
 - **Dois aparelhos:** com o backup na nuvem ligado, o Inglês dos dois é juntado cartão por cartão (vale a revisão mais recente) e nada é apagado. As 3 últimas cópias ficam em *Ajustes do curso > Cópias do Inglês*.
