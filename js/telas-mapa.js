@@ -48,7 +48,7 @@ function noDoMapa(curso, m, i, escolhido) {
       <strong>${i + 1}. ${esc(m.nome)}</strong>
       <span class="no-numero">${contar(pct, 'porcento', `no-${curso.id}-${m.id}`)}</span>
       ${barra(pct, `${m.nome} no mapa`, situacao === 'atual' ? 'viva' : '')}
-      <small>Parte do curso: ${decimal(Progresso.pesoModulo(curso, m))}%</small>
+      <small>Parte do curso: ${decimal(Progresso.pesoModulo(curso, m))}%</small>${seloChefao(curso, m)}
     </button></li>`;
 }
 
@@ -72,7 +72,7 @@ function detalheDoModulo(curso, m) {
     <header><span class="no-icone">${icone(m.icone)}</span><div><h2>${esc(m.nome)}: ${contar(pct, 'porcento', `aberto-${curso.id}-${m.id}`)}</h2><p class="suave">${esc(m.descricao || '')}</p></div></header>
     ${barra(pct, `${m.nome} em detalhe`, apoio().marcos ? 'viva marcos' : 'viva')}
     <p class="suave">${temVideo ? `${feitos} de ${plural(m.conta.length, 'vídeo assistido', 'vídeos assistidos')}. Marque cada vídeo quando assistir.` : m.conta.length ? `${feitos} de ${plural(m.conta.length, 'parte estudada', 'partes estudadas')}. Este módulo você estuda pelo mapa: marque cada item quando terminar.` : 'Este módulo ainda não tem conteúdo.'}</p>
-    ${temVideo ? secoesNoMapa(curso, m) : ''}
+    ${temVideo ? secoesNoMapa(curso, m) + cartaoChefao(curso, m) : ''}
     ${etapas.map(e => faseDoMapa(curso, m, e, etapas.length === 1)).join('')}
   </section>`;
 }

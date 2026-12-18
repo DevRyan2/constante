@@ -41,6 +41,10 @@ const MEDIDAS = {
   melhorCurso: [() => Math.floor(Math.max(0, ...listaDeCursos().map(c => Progresso.percentual(c)))), n => `Chegue a ${n}% de um curso`],
   git: [() => Math.floor(cursoPct('git')), n => `Chegue a ${n}% do curso de Git e GitHub`],
   ia: [() => Math.floor(cursoPct('ia')), n => `Chegue a ${n}% do curso Engenharia de IA`],
+  missoes: [() => Missoes.semanasCompletas(), n => `Complete as 3 missões em ${n} semanas`],
+  chefaoPython: [() => temConquista('chefao-ia-python'), () => 'Vença o chefão do módulo Python'],
+  chefaoBanco: [() => temConquista('chefao-ia-banco'), () => 'Vença o chefão do módulo Banco de dados'],
+  chefaoGit: [() => temConquista('chefao-git-git'), () => 'Vença o chefão de Git e GitHub'],
   // as secretas
   cedo: [() => diasNaFaixa(h => h >= 4 && h < 7), n => `Estude antes das 7 da manhã em ${n} dias`],
   tarde: [() => diasNaFaixa(h => h >= 23 || h < 4), n => `Estude depois das 11 da noite em ${n} dias`],
@@ -75,6 +79,7 @@ const MOLDURAS = [
   { id: 'estrelas', nome: 'Estrelas', nivel: 2, quando: ['epicas', 4], desenho: () => aro(53, '#4B2A8C', 6) + roda(10, i => `<path d="M60 ${i % 2 ? -3 : -6}l2.600 6 6.400.6-4.800 4.300 1.400 6.300L60 7.900l-5.600 3.300 1.400-6.300L51 .6l6.400-.6z" fill="${i % 2 ? '#CFA8FF' : '#FFD76A'}" stroke="#4B2A8C" stroke-width=".8"/>`) },
   { id: 'pixels', nome: 'Pixels', nivel: 2, quando: ['exercicios', 30], desenho: () => roda(24, i => `<rect x="54.500" y="${i % 3 ? 1.500 : -3}" width="8" height="8" fill="${['#FF5D8F', '#B45CFF', '#4DA8FF', '#36D6A0'][i % 4]}"/>${i % 4 ? '' : '<rect x="63" y="-5" width="4.500" height="4.500" fill="#FFD76A"/>'}`) + aro(50.800, '#2A1C4A', 2) },
   { id: 'raios', nome: 'Raios', nivel: 2, quando: ['nivel', 20], desenho: () => aro(53, '#5A2BC4', 5) + roda(8, '<path d="M63-9L52 3h6l-3 9 12-13h-6z" fill="#FFE14D" stroke="#5A2BC4" stroke-width="1.200" stroke-linejoin="round"/>') },
+  { id: 'trilha', nome: 'Trilha', nivel: 2, quando: ['missoes', 12], desenho: () => aro(53, '#1F6F6B', 7) + aro(53, '#BFF3E6', 1.600, 'stroke-dasharray="9 7"') + roda(3, '<path d="M60 8V-13" stroke="#8C5A2B" stroke-width="2.400" stroke-linecap="round"/><path d="M60.800-13l14 5-14 5.500z" fill="#FFC233" stroke="#8C5A2B" stroke-width="1"/><circle cx="60" cy="8" r="3" fill="#FFC233" stroke="#8C5A2B" stroke-width="1"/>') + roda(3, '<circle cx="60" cy="7" r="4" fill="#BFF3E6" stroke="#1F6F6B" stroke-width="1.600"/><path d="M58 7l1.500 1.600 2.800-3.200" fill="none" stroke="#1F6F6B" stroke-width="1.400" stroke-linecap="round" stroke-linejoin="round"/>', 60, 420) },
   { id: 'louros', nome: 'Louros', nivel: 2, quando: ['dias', 60], desenho: () => `<path d="M60 115A55 55 0 0 1 22 20M60 115A55 55 0 0 0 98 20" fill="none" stroke="#4E7A2E" stroke-width="3"/>` + roda(9, '<path d="M60 7c-8 0-11-5-11-11 8 0 12 5 11 11z" fill="#7DB84A"/><path d="M60 8c-7 2-11 0-13-5 6-2 11 0 13 5z" fill="#A6D86C" transform="translate(1 3)"/>', 190, 318) + roda(9, '<path d="M60 7c8 0 11-5 11-11-8 0-12 5-11 11z" fill="#7DB84A"/><path d="M60 8c7 2 11 0 13-5-6-2-11 0-13 5z" fill="#A6D86C" transform="translate(-1 3)"/>', 170, 42) + '<path d="M50 114l10 5 10-5-3 10-7-4-7 4z" fill="#B07CFF"/>' },
   // Lendárias
   { id: 'coroa-real', nome: 'Coroa real', nivel: 3, quando: ['seq', 100], desenho: g => aro(54, g, 8) + aro(58.500, '#8F5200', 1.200) + aro(49.800, '#8F5200', 1.200) + '<path d="M36 8L30-17l16 10L60-25l14 18 16-10-6 25q-24-10-48 0z" fill="#FFCB45" stroke="#8F5200" stroke-width="1.800" stroke-linejoin="round"/><circle cx="60" cy="-5" r="4" fill="#E0435C"/><circle cx="45" cy="-1" r="2.800" fill="#4DA8FF"/><circle cx="75" cy="-1" r="2.800" fill="#4DA8FF"/>' + roda(5, '<path d="M60-1l5 6-5 6-5-6z" fill="#fff" stroke="#8F5200"/>', 72, 288) },
@@ -113,6 +118,7 @@ const TITULOS = [
   { id: 'memoria-afiada', nome: 'Memória afiada', nivel: 1, quando: ['revisoes', 20] },
   { id: 'querido-diario', nome: 'Querido diário', nivel: 1, quando: ['diario', 20] },
   { id: 'oficina-aberta', nome: 'Oficina aberta', nivel: 1, quando: ['desafios', 5] },
+  { id: 'missao-cumprida', nome: 'Missão cumprida', nivel: 1, quando: ['missoes', 4] },
   { id: 'modulo-vencido', nome: 'Módulo vencido', nivel: 1, quando: ['modulos', 1] },
   { id: 'colecao-de-medalhas', nome: 'Coleção de medalhas', nivel: 1, quando: ['raras', 10] },
   // Épicos
@@ -126,6 +132,10 @@ const TITULOS = [
   { id: 'nada-me-trava', nome: 'Nada me trava', nivel: 2, quando: ['destravou', 10] },
   { id: 'faro-para-raridades', nome: 'Faro para raridades', nivel: 2, quando: ['epicas', 8] },
   // Lendários
+  { id: 'encanta-serpentes', nome: 'Encanta serpentes', nivel: 3, quando: ['chefaoPython', 1], curso: 'ia' },
+  { id: 'guarda-dos-dados', nome: 'Guarda dos dados', nivel: 3, quando: ['chefaoBanco', 1], curso: 'ia' },
+  { id: 'senhor-dos-ramos', nome: 'Senhor dos ramos', nivel: 3, quando: ['chefaoGit', 1], curso: 'git' },
+  { id: 'semana-apos-semana', nome: 'Semana após semana', nivel: 3, quando: ['missoes', 24] },
   { id: 'centuriao', nome: 'Centurião', nivel: 3, quando: ['seq', 100] },
   { id: 'lenda-do-foguinho', nome: 'Lenda do foguinho', nivel: 3, quando: ['seq', 365] },
   { id: 'diploma-na-mao', nome: 'Diploma na mão', nivel: 3, quando: ['cursos', 1] },

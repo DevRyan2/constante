@@ -6,7 +6,7 @@
 
 // Telas de um curso e telas da plataforma. Estatísticas, conquistas e ajustes servem para os dois.
 const TELAS = { hoje: telaHoje, aulas: telaAulas, roadmap: telaRoadmap, exercicios: telaExercicios, estatisticas: telaEstatisticas, conquistas: telaConquistas, ajustes: telaAjustes, pesos: telaPesos, assistir: telaAssistir, ambiente: telaAmbiente };
-const TELAS_GERAIS = { inicio: telaInicio, diario: telaDiario, estatisticas: telaEstatisticas, conquistas: telaConquistas, projetos: telaProjetos, historico: telaHistorico, ajustes: telaAjustes, dono: telaDono, comunidade: telaComunidade, novidades: telaNovidades, funcoes: telaFuncoes, perfil: telaPerfil, caderno: telaCaderno, personalizar: telaPersonalizar, u: telaPerfilPublico };
+const TELAS_GERAIS = { inicio: telaInicio, diario: telaDiario, estatisticas: telaEstatisticas, conquistas: telaConquistas, projetos: telaProjetos, historico: telaHistorico, ajustes: telaAjustes, dono: telaDono, comunidade: telaComunidade, novidades: telaNovidades, funcoes: telaFuncoes, retrospectiva: telaRetrospectiva, carreira: telaCarreira, perfil: telaPerfil, caderno: telaCaderno, personalizar: telaPersonalizar, u: telaPerfilPublico };
 
 // #/ é a tela inicial, #/estatisticas é da plataforma e #/ia/aulas é de um curso.
 // #/git/assistir/a05 é a página do vídeo a05 (id é o terceiro pedaço).
@@ -18,7 +18,7 @@ function rota() {
   // Curso "em breve" (sem vídeos ainda) não abre: volta para a tela inicial.
   const curso = listaDeCursos().find(c => c.id === primeiro) || null;
   // #/u/APELIDO é o perfil público de alguém, e #/ajustes/conta abre os Ajustes já nessa seção.
-  if (!curso) return { curso, aba: TELAS_GERAIS[primeiro] ? primeiro : 'inicio', id: ['u', 'ajustes'].includes(primeiro) ? textoDoEndereco(aba) : '' };
+  if (!curso) return { curso, aba: TELAS_GERAIS[primeiro] ? primeiro : 'inicio', id: ['u', 'ajustes', 'carreira'].includes(primeiro) ? textoDoEndereco(aba) : '' };
   const existe = TELAS[aba] && ((['ajustes', 'assistir', 'ambiente'].includes(aba) || (aba === 'pesos' && Dono.ligado())) || abasDo(curso).some(([nome]) => nome === aba));
   return { curso, aba: existe ? aba : abasDo(curso)[0][0], id: ['assistir', 'ajustes'].includes(aba) ? textoDoEndereco(id) : '' };   // sem aba, abre a tela principal do curso
 }
@@ -123,6 +123,10 @@ function irPara(endereco) {
 
 const Acoes = {
   ...AcoesDoCaderno,   // js/caderno.js
+  ...AcoesDasMissoes,   // js/missoes.js
+  ...AcoesDoChefao,   // js/chefao.js
+  ...AcoesDaRetro,   // js/retrospectiva.js
+  ...AcoesDaCarreira,   // js/telas-carreira.js
   ir(id) { location.hash = endereco(rota().curso || (TELAS_GERAIS[id] ? null : cursoAtual()), id); },
   paleta() { Paleta.abrir(); },
   recorte(id) { UI.recorte = id; desenhar(); },
@@ -566,6 +570,7 @@ function trocarDados(fazer, aviso = 'Progresso restaurado.') {
 /* ---------- campos que mudam (data-mudou e data-digitou) ---------- */
 
 const Mudancas = {
+  ...MudancasDaCarreira,   // js/telas-carreira.js
   descanso(valor) { mudarDescanso(valor); mudou(); },
   lembrar(_, __, el) { Estado.dados.plano.lembrar = el.checked; Estado.salvar(); if (el.checked) liberarLembrete(); },
   // Trocar de curso ou de módulo já sugere o próximo passo dele. Vídeo vazio quer dizer estudo livre.
@@ -576,6 +581,9 @@ const Mudancas = {
     Pomodoro.escolherAssunto(curso.id, id || null, prox?.id ?? '');
   },
   cursoHistorico(id) { UI.cursoHistorico = id; desenhar(); },
+  retroMes(mes) { UI.retroMes = mes; desenhar(); },
+  // Um critério do chefão: marca e atualiza só o pé da janela, para não perder o lugar.
+  criterioChefao(_, id) { const corte = id.lastIndexOf('|'), c = Chefao.porChave(id.slice(0, corte)); Chefao.marcar(c, id.slice(corte + 1)); $('[data-chefao-pe]').innerHTML = peChefao(c); },
   praticaCada(valor) { Estado.curso(cursoAtual().id).praticaCada = limitar(Math.round(Number(valor)) || 0, 0, 50); Estado.salvar(); desenhar(); },
   desafioCada(valor) { Estado.curso(cursoAtual().id).desafioCada = limitar(Math.round(Number(valor)) || 0, 0, 100); Estado.salvar(); desenhar(); },
   pomoVideo(id) { Pomodoro.escolherAssunto(Pomodoro.p.curso, Pomodoro.p.modulo, id); },
@@ -609,6 +617,7 @@ const Mudancas = {
   },
 };
 const Digitacao = {
+  ...DigitacaoDaCarreira,   // js/telas-carreira.js
   // Salva logo. As conquistas esperam você parar de escrever.
   depois(tempo, conferir = true) {
     Estado.salvar();

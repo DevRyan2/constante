@@ -17,6 +17,7 @@ const Catalogo = {
   praticos: {},     // desafios práticos (mini-projetos liberados por assunto), de cada curso
   habilidades: {},  // "O que eu já sei fazer", de cada curso
   ajuda: {},        // "Estou travado": degraus de ajuda por id (cursos/ia/ajuda.js, cursos/git-ajuda.js)
+  chefoes: {},      // o desafio final de cada módulo com vídeos (cursos/chefoes.js)
   ambiente: {},     // "Preparar ambiente": o checklist de instalação de cada curso
   problemas: [],    // erros de configuração, mostrados na tela ao abrir o site
 };

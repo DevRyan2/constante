@@ -102,6 +102,25 @@ Cada curso tem a página *Preparar ambiente* (atalho na tela *Hoje* enquanto fal
 
 A página *Projetos* (menu da esquerda) mostra o seu título (sobe com os desafios feitos), *O que eu já sei fazer* (habilidades que acendem quando você registra um desafio ou projeto ligado a elas) e a *Vitrine*: os desafios registrados e os projetos que você colocar à mão, com nome, data, descrição e link. Projetos de fase do mapa e missões de Git que pedem repositório aparecem como sugestão para registrar.
 
+Cada projeto da vitrine tem dois botões: *README*, que monta o texto do repositório com o que você preencher, e *Para recrutador*, uma lista de 7 itens que você marca.
+
+## Currículo e portfólio
+
+Abre pela página *Projetos* ou pelo `Ctrl + K`. O site não escreve nada no seu lugar: só organiza o que você digita e marca.
+
+- **Currículo:** uma coluna, fonte comum, uma página. Sai em PDF (*Imprimir ou salvar em PDF*), Word (`.docx`), texto simples e Markdown. O quadro *Conferir* mostra o que falta.
+- **Adaptar para uma vaga:** cole o texto da vaga e veja o que combina e o que falta. É uma comparação de palavras, feita no navegador. Até 5 versões além da principal.
+- **Portfólio:** um arquivo `index.html` pronto para publicar no GitHub Pages do **seu** perfil. Não busca nada na internet.
+- **README do perfil** e **Checklist** de GitHub, LinkedIn e currículo.
+
+**Seus dados:** nome, telefone, e-mail e links ficam só neste navegador, no arquivo de *Exportar* e na sua cópia particular da nuvem, se você tiver conta. Nunca vão para o perfil público, o rank ou os arquivos do site. Não guarde o arquivo exportado, o currículo ou o portfólio dentro da pasta do Constante: o repositório dele é público.
+
+## Missões, chefão e retrospectiva
+
+- **Missões da semana:** três metas sorteadas na segunda-feira, calculadas pelo seu ritmo das últimas 4 semanas. Aparecem em *Hoje*. Dá para trocar uma por semana. O dia de descanso nunca conta como falta.
+- **Chefão do módulo:** um desafio opcional que abre quando você conclui o módulo. Aparece em *Hoje*, em *Aulas* e no mapa. Para mudar ou criar um, edite `cursos/chefoes.js`.
+- **Retrospectiva do mês:** menu do perfil ou `Ctrl + K`. A imagem para salvar não mostra horas nem anotações.
+
 ## Desenhos das conquistas
 
 Cada conquista tem um desenho em SVG (sem imagens de fora), com a moldura do nível: bronze, prata (com anel), roxo (com gemas) e dourado (com coroa e faíscas). A biblioteca fica em `js/desenhos.js`, com 40 desenhos. Para uma conquista nova escolher o seu, escreva uma linha em `DESENHO_DA_CONQUISTA`, por exemplo `'minha-conquista': 'foguete',`. O "Primeiro Vídeo" de cada curso usa o campo `desenho` do arquivo do curso.
@@ -201,7 +220,7 @@ Sem configurar nada, o site é igual a antes: tudo no navegador, funcionando sem
 
 - **Computador:** o menu lateral tem só *Início*, *Histórico*, *Estatísticas*, *Conquistas* e *Projetos*, mais as páginas do curso aberto.
 - **Celular:** a barra de baixo tem 5 itens: *Hoje*, *Aulas*, *Exercícios*, *Mapa* e *Mais*, que abre o resto.
-- **Bolinha do canto:** abre o menu do perfil, com *Meu perfil*, *Editar perfil*, *Diário*, *Caderno de erros*, *Novidades*, *O que ele faz*, *Ajustes*, *Conta e nuvem*, *Cópia de segurança* e *Sair*. O pontinho avisa que há novidade.
+- **Bolinha do canto:** abre o menu do perfil, com *Meu perfil*, *Editar perfil*, *Diário*, *Caderno de erros*, *Retrospectiva do mês*, *Novidades*, *O que ele faz*, *Ajustes*, *Conta e nuvem*, *Cópia de segurança* e *Sair*. O pontinho avisa que há novidade.
 - **Ajustes:** em seções, uma aberta por vez. `#/ajustes/pomodoro` (ou `aparencia`, `avisos`, `copia`, `conta`, `avancado`) abre direto na seção.
 
 **Foto:** JPEG, PNG ou WebP. O site corta em quadrado, reduz para 128x128 e guarda só no navegador (`constante:perfil`), fora do arquivo de backup. Nunca aceita SVG. Ela só vai para a nuvem se você tiver conta **e** ligar *Perfil público*.
@@ -312,6 +331,10 @@ A janela aparece **toda vez que a página é carregada no dia da novidade**, com
 | `js/dono.js`, `js/boas-vindas.js` | Modo dono (com *Exportar alterações dos cursos*) e as boas-vindas de 3 passos |
 | `js/caderno.js`, `js/mini-check.js` | Caderno de erros e a pergunta rápida depois do vídeo |
 | `js/previsao.js`, `js/melhor-horario.js`, `css/ritmo.css` | Previsão de término, melhor horário e o visual das quatro novidades |
+| `js/missoes.js`, `js/chefao.js`, `js/retrospectiva.js`, `css/jornada.css` | Missões da semana, chefão do módulo e retrospectiva do mês |
+| `cursos/chefoes.js` | O texto, os critérios e as dicas de cada chefão |
+| `js/carreira.js`, `js/telas-carreira.js`, `js/docx.js`, `css/carreira.css` | O currículo: regras, tela, arquivo do Word e folha de impressão |
+| `js/portfolio.js`, `js/checklist-carreira.js` | README dos projetos, portfólio em um arquivo, README do perfil e checklist |
 | `js/travado.js`, `js/ambiente.js` | *Estou travado* e *Preparar ambiente* (com os itens comuns: Python, VS Code, Git...) |
 | `js/historico.js`, `js/desenhos.js`, `js/frases-pausa.js`, `js/sobre.js`, `js/versao.js` | Histórico, desenhos das conquistas, frases da pausa e *Sobre este site* |
 | `js/interface.js` | Ícones, gráficos, janelas e confete |

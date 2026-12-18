@@ -46,28 +46,29 @@ const Projetos = {
 function telaProjetos() {
   const t = Projetos.titulo(), habilidades = Projetos.habilidades(), sabe = habilidades.filter(h => h.sabe).length;
   const lista = [...Projetos.lista()].reverse(), sugestoes = Projetos.sugestoes(), seq = Pratica.sequenciaSemanas();
-  const origem = { desafio: 'Desafio', fase: 'Projeto de fase', missao: 'Missão de Git', livre: 'Projeto livre' };
+  const origem = { desafio: 'Desafio', fase: 'Projeto de fase', missao: 'Missão de Git', livre: 'Projeto livre', chefao: 'Chefão do módulo' };
   return `<div class="titulo-tela"><div><h1>Projetos</h1><p class="suave">O que você já construiu. Fica só neste navegador; o link leva ao seu GitHub.</p></div>
       <button class="botao principal" data-acao="registrarProjeto">${icone('mais')}Registrar projeto</button></div>
     <section class="cartao projetos-titulo"><span class="selo-desenho rar-${t.nivel}">${desenhoConquista({ id: 'titulo', desenho: 'ferramenta', raridade: t.nivel, ganhou: true })}</span>
       <div><p class="suave">Seu título</p><h2>${esc(t.nome)}</h2><p class="miudo">${plural(Projetos.desafiosFeitos().length, 'desafio feito', 'desafios feitos')}${seq ? `, ${plural(seq, 'semana seguida', 'semanas seguidas')} com desafio` : ''}.${t.prox ? ` Próximo título: ${esc(t.prox.nome)}, com mais ${plural(t.prox.faltam, 'desafio', 'desafios')}.` : ''}</p></div></section>
+    ${secaoCarreira()}
     <section class="cartao"><div class="titulo-secao"><h2>O que eu já sei fazer</h2><span class="suave">${sabe} de ${habilidades.length}</span></div>
       <ul class="habilidades">${habilidades.map(h => `<li class="${h.sabe ? 'sabe' : ''}">${icone(h.sabe ? 'certo' : 'cadeado')}<span>${esc(h.nome)}</span><small>${esc(h.curso.nome)}</small></li>`).join('') || '<li class="suave">As habilidades aparecem quando um curso tiver desafios.</li>'}</ul></section>
     <section><h2 class="solto">Vitrine</h2>
-      ${lista.length ? `<ul class="vitrine-lista">${lista.map(p => `<li class="cartao"><div><small class="suave">${esc(origem[p.origem] || 'Projeto')} · ${dataCurta(p.data)} de ${p.data.slice(0, 4)}</small><h3>${esc(p.nome)}</h3>${p.descricao ? `<p>${esc(p.descricao)}</p>` : ''}${p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noopener">${icone('externo')}${esc(p.link.replace(/^https?:\/\//, ''))}</a>` : ''}</div>
+      ${lista.length ? `<ul class="vitrine-lista">${lista.map(p => `<li class="cartao"><div><small class="suave">${esc(origem[p.origem] || 'Projeto')} · ${dataCurta(p.data)} de ${p.data.slice(0, 4)}</small><h3>${esc(p.nome)}</h3>${p.descricao ? `<p>${esc(p.descricao)}</p>` : ''}${p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noopener">${icone('externo')}${esc(p.link.replace(/^https?:\/\//, ''))}</a>` : ''}${acoesDoProjeto(p)}</div>
         <button class="botao-icone" data-acao="removerProjeto" data-id="${esc(p.id)}" aria-label="Tirar da vitrine: ${esc(p.nome)}" data-dica="Tirar da vitrine">${icone('fechar')}</button></li>`).join('')}</ul>`
         : `<section class="cartao hist-vazio">${icone('bandeira')}<h2>Nada por aqui ainda</h2><p class="suave">Os desafios que você registrar e os projetos que concluir aparecem aqui.</p></section>`}</section>
     ${sugestoes.length ? `<section class="cartao"><h2>Para registrar quando terminar</h2><p class="suave">Projetos de fase do mapa e missões de Git que pedem o link do seu repositório.</p>
       <ul class="sugestoes-projeto">${sugestoes.map(s => `<li><div><strong>${esc(s.nome)}</strong><small>${esc(s.sobre)}</small></div><button class="botao pequeno" data-acao="registrarProjeto" data-id="${esc(`${s.origem}|${s.curso}|${s.ref}`)}">Registrar</button></li>`).join('')}</ul></section>` : ''}`;
 }
 
-// Janela de registro. Vindo de uma sugestão, o nome já vem preenchido.
-function janelaProjeto(chave = '') {
-  const [origem = 'livre', curso = '', ref = ''] = chave ? chave.split('|') : [], s = Projetos.sugestoes().find(x => x.ref === ref);
+// Janela de registro. Vindo de uma sugestão (ou de um chefão, em "pronto"), o nome já vem preenchido.
+function janelaProjeto(chave = '', pronto = null) {
+  const [origem = 'livre', curso = '', ref = ''] = pronto ? [pronto.origem, pronto.curso, pronto.ref] : chave ? chave.split('|') : [], s = pronto || Projetos.sugestoes().find(x => x.ref === ref);
   const d = Interface.janela(`<h2>Registrar projeto</h2><p class="suave">Conte em 1 ou 2 frases o que você construiu. O link é opcional.</p>
     <form class="plano-form" id="form-projeto">
       <label class="campo"><span>Nome do projeto</span><input type="text" name="nome" maxlength="80" required value="${esc(s?.nome || '')}"></label>
-      <label class="campo"><span>O que ele faz</span><textarea name="descricao" rows="2" maxlength="300" placeholder="Um script que…"></textarea></label>
+      <label class="campo"><span>O que ele faz</span><textarea name="descricao" rows="2" maxlength="300" placeholder="Um script que…">${esc(s?.descricao || '')}</textarea></label>
       <label class="campo"><span>Link do GitHub (opcional)</span><input type="url" name="link" placeholder="https://github.com/…"></label>
       <div class="acoes fim"><button type="button" class="botao" data-acao="fecharJanela">Cancelar</button><button class="botao principal">Registrar</button></div></form>`, { classe: 'larga' });
   $('#form-projeto', d).onsubmit = e => {

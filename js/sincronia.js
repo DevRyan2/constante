@@ -76,6 +76,11 @@ const Comparar = {
     for (const i of d.caderno.itens) { num(`caderno:${i.chave}`, 1 + (i.n || 0) + (i.vezes || 0)); txt(`caderno-erro:${i.chave}`, i.erro); txt(`caderno-solucao:${i.chave}`, i.solucao); }
     num('caderno-revisoes', d.caderno.feitas.length);
     for (const k of Object.keys(d.caderno.dominados)) num(`caderno-dominado:${k}`, 1);
+    // Missões: só o que foi cumprido conta (o sorteio de cada aparelho pode ser diferente).
+    for (const [s, x] of Object.entries(d.missoes.semanas)) num(`missoes:${s}`, x.lista.filter(m => m.feita).length);
+    for (const [k, x] of Object.entries(d.chefoes)) { num(`chefao:${k}`, x.vezes || 0); num(`chefao-criterios:${k}:${x.vezes || 0}`, Object.keys(x.crit || {}).length); }
+    for (const m of Object.keys(d.retros.meses)) num(`retrospectiva:${m}`, 1);
+    Curriculo.medidas(d.carreira, num, txt);   // js/carreira.js
     txt('porque', d.porque.texto);
     for (const k of ['gatilho', 'local', 'obstaculo', 'saida']) txt(`plano:${k}`, d.plano[k]);
     return { numeros, textos };

@@ -12,7 +12,7 @@ const cursosEmBreve = () => Object.values(Catalogo.cursos).filter(c => !temConte
 // Menu lateral: só o essencial. O resto fica no menu do perfil (a bolinha, js/perfil.js), na folha "Mais" e no Ctrl+K.
 const PAGINAS = [['inicio', 'Início', 'hoje'], ['historico', 'Histórico', 'relogio'], ['estatisticas', 'Estatísticas', 'grafico'], ['conquistas', 'Conquistas', 'trofeu'], ['projetos', 'Projetos', 'bandeira']];
 // As que saíram do menu. A Comunidade só aparece com a nuvem configurada e login feito (js/comunidade.js).
-const paginasDoPerfil = () => [['perfil', 'Meu perfil', 'pessoa'], ['diario', 'Diário', 'nota'], ['caderno', 'Caderno de erros', 'caderno'], ...(Comunidade.visivel() ? [['comunidade', 'Comunidade', 'pessoas']] : []), ['novidades', 'Novidades', 'faisca'], ['funcoes', 'O que ele faz', 'ideia'], ['ajustes', 'Ajustes', 'ajustes'], ...(Nuvem.dono || Dono.ligado() ? [['dono', 'Dono', 'ferramenta']] : [])];
+const paginasDoPerfil = () => [['perfil', 'Meu perfil', 'pessoa'], ['diario', 'Diário', 'nota'], ['caderno', 'Caderno de erros', 'caderno'], ['retrospectiva', 'Retrospectiva do mês', 'agenda'], ['carreira', 'Currículo e portfólio', 'nota'], ...(Comunidade.visivel() ? [['comunidade', 'Comunidade', 'pessoas']] : []), ['novidades', 'Novidades', 'faisca'], ['funcoes', 'O que ele faz', 'ideia'], ['ajustes', 'Ajustes', 'ajustes'], ...(Nuvem.dono || Dono.ligado() ? [['dono', 'Dono', 'ferramenta']] : [])];
 // Barra de baixo do celular: no máximo 5 itens, 4 páginas e o "Mais".
 const BARRA_DO_CURSO = ['hoje', 'aulas', 'exercicios', 'roadmap'], BARRA_GERAL = ['inicio', 'historico', 'estatisticas', 'conquistas'];
 function barraDeBaixo(curso) {

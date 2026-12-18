@@ -56,6 +56,11 @@ const DESENHOS = {
   envelope: '<rect x="4" y="8" width="24" height="17" rx="2.500"/><path d="M4.500 9l11.500 9 11.500-9"/><path d="M22 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1z" opacity=".75"/>',
   lista: '<path d="M13 9h14M13 16h14M13 23h10"/><path d="M4 9l2 2 3.500-3.500M4 16l2 2 3.500-3.500M4 23l2 2 3.500-3.500"/>',
   diamante: '<path d="M9 5h14l5 7-12 16L4 12z"/><path d="M4 12h24M12 5l-3 7 7 16 7-16-3-7" opacity=".7"/>',
+  'chefao-python': '<path d="M9 28h13a5 5 0 0 0 0-10H12a4.500 4.500 0 0 1 0-9h7"/><path d="M19 9c0-3 2.500-5 5-5s4 1.800 4 4-1.800 4-4 4c-3 0-5-1-5-3z"/><circle cx="24" cy="7.500" r=".9"/><path d="M28 9l2.500 1.500M9 28l-4-2" opacity=".8"/><path d="M13 13.500h7M12 23.500h9" opacity=".6"/>',
+  'chefao-banco': '<ellipse cx="13" cy="8" rx="9" ry="3.500"/><path d="M4 8v15c0 2 4 3.500 9 3.500M22 8v5M4 13c0 2 4 3.500 9 3.500M4 18c0 2 4 3.500 9 3.500"/><path d="M22.500 15l6.500 2.500v4.500c0 4-3 6.300-6.500 7.500-3.500-1.200-6.500-3.500-6.500-7.500v-4.500z"/><path d="M19.500 22l2.200 2.200 4-4.200" opacity=".85"/>',
+  'carreira-curriculo': '<path d="M8 4h12l5 5v19H8z"/><path d="M20 4v5h5"/><path d="M12 10h4M12 14.500h9M12 18.500h6" opacity=".75"/><path d="M14 23.500l2 2 4.500-4.500"/>',
+  'carreira-projeto': '<rect x="4" y="6" width="24" height="18" rx="2.500"/><path d="M4 11h24M7.500 8.500h.1M10.500 8.500h.1"/><path d="M12 14.500l-3 3 3 3M20 14.500l3 3-3 3" opacity=".8"/><path d="M17.300 14l-2.600 7M11 28h10"/>',
+  'chefao-git': '<circle cx="8" cy="25" r="3"/><circle cx="16" cy="15" r="3"/><circle cx="26" cy="22" r="3"/><path d="M8 22V13M9.500 22.500L14 17.300M19 16c4 .5 6 1.500 6.700 3"/><path d="M9 11L8 4l4.500 3L16 3l3.500 4L24 4l-1 7z"/><path d="M12 9.200h8" opacity=".7"/>',
   escada: '<path d="M4 27h6v-6h6v-6h6V9h6"/><path d="M22 5l4 0 0 4" opacity=".8"/><path d="M26 5l-5 5" opacity=".8"/>',
 };
 
@@ -77,6 +82,7 @@ const DESENHO_DA_CONQUISTA = {
   'resumo-1': 'lapis', 'resumo-20': 'caderno', 'revisao-1': 'lampada', 'revisao-50': 'lampada', 'memoria-longa': 'nuvem-ideia', 'memoria-longa-20': 'nuvem-ideia',
   'maos-na-massa': 'ferramenta', construtor: 'engrenagem', 'obra-completa': 'montanha', praticante: 'alvo', relampago: 'raio', automatizador: 'engrenagem',
   'portfolio-vivo': 'estrela', 'projeto-de-fase': 'bandeira', 'vitrine-cheia': 'coroa', turbinado: 'raio',
+  'carreira-curriculo': 'carreira-curriculo', 'carreira-projeto': 'carreira-projeto',
   'caderno-1': 'caderno', 'caderno-10': 'livro', 'caderno-em-dia': 'lista',
   planejador: 'bussola', 'meu-porque': 'coracao', 'aprendi-7': 'caderno', 'aprendi-30': 'livro', 'domingo-4': 'calendario', carta: 'envelope', 'carta-aberta': 'chave',
 };

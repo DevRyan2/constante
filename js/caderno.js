@@ -25,7 +25,7 @@ const CADERNO = { passos: [2, 7, 21], porDia: 3, xp: 5, xpPorDia: 3, revisoesEmD
 const MOTIVOS_CADERNO = { travado: 'Pediu uma ajudinha', dificil: 'Dia difícil', maisoumenos: 'Entendi mais ou menos', naoentendi: 'Ainda não entendi', anotado: 'Guardei para rever' };
 const TIPOS_CADERNO = { v: ['play', 'Vídeo', 'Abrir a aula'], e: ['codigo', 'Exercício', 'Abrir o exercício'], d: ['ferramenta', 'Desafio prático', 'Abrir o desafio'], s: ['bandeira', 'Projeto da semana', 'Abrir o projeto'] };
 // As conquistas do caderno são só suas: nunca vão para a nuvem pública nem para a ficha que os outros veem.
-const conquistaPublica = id => !String(id).startsWith('caderno-');
+const conquistaPublica = id => !/^(caderno|carreira)-/.test(String(id));
 
 const Caderno = {
   dados: () => Estado.dados.caderno,

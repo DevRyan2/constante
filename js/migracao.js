@@ -20,7 +20,7 @@
 removeEventListener('error', errosDeCurso);   // os cursos já carregaram
 
 const Migracao = {
-  ATUAL: 10,
+  ATUAL: 11,
   DE: 'python', PARA: 'ia',
 
   passos: {
@@ -136,6 +136,14 @@ const Migracao = {
       if (!d.caderno || typeof d.caderno !== 'object' || Array.isArray(d.caderno)) d.caderno = { itens: [], feitas: [], dominados: {} };
       return {};
     },
+
+    // 10 -> 11: lugares novos, vazios, para as missões da semana, os chefões, as retrospectivas e a seção
+    // "Currículo e portfólio". Nada antigo muda. O resto dos campos nasce em estadoInicial (js/estado.js).
+    10(d) {
+      const objeto = x => x && typeof x === 'object' && !Array.isArray(x);
+      for (const campo of ['missoes', 'chefoes', 'retros', 'carreira']) if (!objeto(d[campo])) d[campo] = {};
+      return {};
+    },
   },
 
   // Conta tudo que existe nos dados, em qualquer versão. Serve para comparar antes e depois.
@@ -170,6 +178,10 @@ const Migracao = {
       'cartas': (d.cartas || []).length,
       'semanas registradas': tamanho(d.semanas),
       'itens do caderno': (d.caderno?.itens || []).length + tamanho(d.caderno?.dominados),
+      'missões cumpridas': soma(Object.values(d.missoes?.semanas || {}), s => (s.lista || []).filter(m => m.feita).length),
+      'chefões vencidos': Object.values(d.chefoes || {}).filter(x => x?.vencido).length,
+      'retrospectivas guardadas': tamanho(d.retros?.meses),
+      'itens do currículo': ['experiencia', 'formacao', 'idiomas', 'versoes'].reduce((t, k) => t + (d.carreira?.[k] || []).length, 0) + tamanho(d.carreira?.readmes),
       'vídeos com progresso no player': videos.filter(v => v.player).length,
       'segundos vistos no player': Math.round(soma(videos, v => soma(v.player?.vistos || [], ([a, b]) => b - a))),
     };

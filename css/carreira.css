@@ -1,0 +1,121 @@
+/* =====================================================================
+   CURRÍCULO E PORTFÓLIO (js/telas-carreira.js) e a folha de impressão
+   ===================================================================== */
+
+.entrada-carreira { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+.entrada-carreira > div { flex: 1 1 260px; min-width: 0; }
+.entrada-carreira :is(h2, p) { margin: 0; }
+.entrada-carreira p { margin-top: 4px; }
+
+.carreira { display: grid; gap: 16px; min-width: 0; max-width: 900px; overflow-wrap: anywhere; }
+.carreira > * { min-width: 0; margin: 0; }
+.voltar-projetos { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 40px; text-decoration: none; }
+.voltar-projetos .icone { width: 17px; height: 17px; }
+.abas-carreira { justify-self: start; }
+.abas-carreira a.botao-grupo { min-height: 42px; }
+.carreira .cartao > :first-child { margin-top: 0; }
+.carreira .cartao h3 { margin: 18px 0 4px; font-size: 1rem; }
+.carreira .miudo { margin: 10px 0 0; }
+.carreira .botao { min-height: 44px; }
+.versao-cv { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; }
+.versao-cv .miudo { grid-column: 1 / -1; margin: 0; }
+
+.parte-cv > summary { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; list-style: none; }
+.parte-cv > summary::-webkit-details-marker { display: none; }
+.parte-cv > summary h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.12rem; }
+.parte-cv > summary > span { flex: none; font-size: .9rem; }
+.parte-cv[open] > summary .giro { transform: rotate(90deg); }
+.parte-corpo { display: grid; gap: 12px; margin-top: 12px; min-width: 0; }
+.parte-corpo > * { min-width: 0; margin: 0; }
+.parte-corpo > .botao, .parte-corpo > .acoes { justify-self: start; }
+.modelo-cv { padding: 12px 14px; border-radius: 12px; background: var(--fundo2); }
+.criterios small { display: block; color: var(--suave); font-size: .86rem; }
+.criterios .com-tirar { display: flex; align-items: center; gap: 8px; }
+.criterios .com-tirar label { flex: 1; min-width: 0; }
+.carreira .criterios label:has(:checked) span { color: var(--texto); }
+.carreira .criterios label:has(:checked) small { color: var(--suave); }
+.projetos-cv .campos { margin: 4px 0 16px 34px; }
+/* os campos dentro da lista não são linhas de marcar */
+.carreira .projetos-cv .campo.campo { display: grid; gap: 6px; min-height: 0; padding: 0; cursor: auto; }
+.carreira .projetos-cv .campo.campo > span { color: var(--suave); }
+.projetos-cv .campo input { width: 100%; height: auto; padding: 9px 13px; }
+.nova-habilidade { align-items: end; }
+.itens-cv { display: grid; gap: 16px; padding: 0; list-style: none; }
+.itens-cv:empty { display: none; }
+.item-cv { padding: 14px; border: 1px solid var(--linha); border-radius: 14px; }
+.item-cv > .link { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin-top: 6px; }
+.item-cv > .link .icone { width: 16px; height: 16px; }
+
+.conferir-cv { display: grid; gap: 10px; margin: 10px 0 0; padding: 0; list-style: none; }
+.conferir-cv li { display: flex; align-items: flex-start; gap: 10px; line-height: 1.4; }
+.conferir-cv .icone { flex: none; width: 19px; height: 19px; margin-top: 1px; color: var(--suave); }
+.conferir-cv .ok .icone { color: var(--certo, var(--acento-texto)); }
+.conferir-cv small { display: block; color: var(--suave); font-size: .9rem; }
+.palavras-vaga { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.palavras-vaga li { padding: 5px 12px; border: 1px solid var(--linha-forte); border-radius: 10px; font-size: .94rem; }
+.carreira .recado { margin: 14px 0 0; }
+.saidas-cv { margin-top: 16px; }
+
+/* ---------- o currículo: uma coluna, fonte comum, sem enfeite ---------- */
+
+.folha-cv { margin-top: 12px; padding: clamp(16px, 5vw, 46px); border: 1px solid var(--linha-forte); border-radius: 6px; background: #fff; }
+.cv { color: #111; background: #fff; font: 10.5pt/1.4 Arial, Calibri, Helvetica, sans-serif; text-align: left; overflow-wrap: anywhere; }
+.cv * { font-family: inherit; letter-spacing: normal; }
+.cv :is(h1, h2, h3, p, ul, li, section, div) { margin: 0; padding: 0; color: inherit; background: none; }
+.cv h1 { font-size: 18pt; line-height: 1.2; font-weight: 700; }
+.cv .cv-contato { margin-top: 3pt; }
+.cv h2 { margin: 11pt 0 5pt; padding-bottom: 2pt; border-bottom: 1px solid #808080; font-size: 12pt; line-height: 1.2; font-weight: 700; }
+.cv h3 { font-size: 10.5pt; line-height: 1.4; font-weight: 700; }
+.cv h3 span { font-weight: 400; }
+.cv .cv-item + .cv-item { margin-top: 6pt; }
+.cv ul { padding-left: 14pt; list-style: disc; }
+.cv li { display: list-item; }
+.cv li::before { content: none; }
+.cv a { color: inherit; text-decoration: none; }
+
+/* Folha escondida, do tamanho da área impressa, para saber se cabe em uma página. */
+.cv-medida { position: absolute; top: 0; left: 0; width: 178mm; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+.cv-regua { position: absolute; width: 1px; height: 267mm; }
+#cv-impressao { display: none; }
+
+@page { size: A4; margin: 15mm 16mm; }
+@media print {
+  html.imprimindo, html.imprimindo body { margin: 0; padding: 0; background: #fff !important; background-image: none !important; min-height: 0; }
+  html.imprimindo body::before, html.imprimindo body::after { content: none !important; }
+  html.imprimindo body > :not(#cv-impressao) { display: none !important; }
+  html.imprimindo #cv-impressao { display: block; }
+  .cv h2, .cv h3 { break-after: avoid; }
+  .cv .cv-item { break-inside: avoid; }
+}
+
+@media (max-width: 560px) {
+  .versao-cv { grid-template-columns: minmax(0, 1fr); }
+  .projetos-cv .campos { margin-left: 0; }
+  .saidas-cv .botao, .versao-cv .botao { width: 100%; }
+}
+
+/* Nesta página o painel do dia (chama, nível, Pomodoro) não aparece: o assunto aqui é profissional. */
+.aba-carreira .painel { display: none; }
+@media (min-width: 1280px) { .casca.aba-carreira { grid-template-columns: 236px minmax(0, 1fr); } }
+
+/* ---------- README, portfólio e checklist (js/portfolio.js, js/checklist-carreira.js) ---------- */
+.lista-carreira .titulo-secao { margin-bottom: 8px; }
+.barra-carreira { height: 5px; border-radius: 3px; background: var(--fundo2); overflow: hidden; }
+.barra-carreira i { display: block; height: 100%; border-radius: 3px; background: var(--suave); }
+.texto-readme { max-height: 460px; margin: 10px 0 0; padding: 16px; overflow: auto; border: 1px solid var(--linha); border-radius: 12px; background: var(--fundo2); font: .9rem/1.55 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.form-readme { margin-top: 16px; }
+.campo-readme { min-width: 0; }
+.campo-readme .miudo { margin: 5px 0 0; }
+.previa-portfolio { display: block; width: 100%; height: 480px; margin-top: 14px; border: 1px solid var(--linha-forte); border-radius: 10px; background: #fff; }
+.passos-carreira { display: grid; gap: 8px; margin: 10px 0 0; padding-left: 22px; list-style: decimal; }
+.carreira .cartao > h2 + p { margin: 6px 0 12px; }
+.carreira code { padding: 1px 6px; border-radius: 6px; background: var(--fundo2); font-size: .92em; }
+.carreira .liga { margin-top: 14px; }
+.acoes-projeto { gap: 8px; margin-top: 12px; }
+.acoes-projeto .botao { min-height: 42px; }
+.vitrine-lista .acoes-projeto a { margin-top: 0; }
+.pronto-recrutador > * { margin-top: 0; }
+.pronto-recrutador h2 { padding-right: 40px; }
+.pronto-recrutador .acoes { margin-top: 12px; }
+.pronto-recrutador .acoes .botao { min-height: 46px; min-width: 120px; }
+@media (max-width: 400px) { .pronto-recrutador .criterios label { min-height: 40px; padding: 6px 2px; font-size: .95rem; line-height: 1.3; } .pronto-recrutador h2 { font-size: 1.2rem; } .pronto-recrutador .suave { font-size: .92rem; } .pronto-recrutador .acoes { margin-top: 6px; } }

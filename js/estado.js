@@ -28,7 +28,7 @@ const fichaCurso = () => ({ videos: {}, pesos: {}, pesosModulos: {}, temas: {}, 
 
 function estadoInicial() {
   return {
-    versao: 10,
+    versao: 11,
     criadoEm: Date.now(),
     xpDesde: Date.now(),   // a partir daqui vale a tabela nova de XP (veja XP em progresso.js)
     regrasDesde: '',       // dia em que os dados viraram versão 5. Vazio para quem começou nela
@@ -90,6 +90,25 @@ function estadoInicial() {
     visual: { moldura: '', titulo: '', liberados: {}, fogoMaior: 0, fogoVisto: 0, calculadoEm: 0, aviso: 0, destravou: 0 },
     // Caderno de erros (js/caderno.js): o que ficou confuso e volta em 2, 7 e 21 dias
     caderno: { itens: [], feitas: [], dominados: {} },
+    // Missões da semana (js/missoes.js), por segunda-feira: { lista: [{ id, base, feita }], trocou }
+    missoes: { semanas: {} },
+    // Chefão de cada módulo (js/chefao.js): { 'curso|modulo': { crit: { '0': true }, vencido, vezes } }
+    chefoes: {},
+    // Retrospectivas (js/retrospectiva.js): os meses já fechados e quais você já abriu
+    retros: { meses: {}, vistas: {} },
+    // Currículo e portfólio (js/carreira.js e vizinhos). DADOS PESSOAIS: só neste navegador e no seu backup.
+    // Nunca vão para o perfil público, o rank ou qualquer arquivo do site.
+    carreira: {
+      dados: { nome: '', cidade: '', telefone: '', email: '', github: '', linkedin: '', site: '' },
+      experiencia: [], formacao: [], idiomas: [],
+      minhas: [],          // habilidades que você escreveu: { nome, grupo }
+      versoes: [],         // { id, nome, objetivo, habilidades: [nomes], projetos: [ids], vaga }. A primeira é a principal
+      ativa: '',
+      projetos: {},        // por projeto: { tecnologias, noAr, resumo }
+      readmes: {}, prontos: {}, listas: { github: {}, linkedin: {}, curriculo: {} },
+      semEmail: false,     // tirar o e-mail do portfólio em HTML
+      avisou: false,       // o aviso de dados pessoais, mostrado uma vez ao exportar
+    },
     ultimoBackup: null,
     adiarBackup: null,
   };
@@ -249,6 +268,10 @@ const Estado = {
     if (!limpo.ambiente || typeof limpo.ambiente !== 'object' || Array.isArray(limpo.ambiente)) limpo.ambiente = {};
     for (const [id, p] of Object.entries(limpo.praticas)) if (!p || !Array.isArray(p.feitos)) delete limpo.praticas[id]; else p.feitos = p.feitos.filter(f => f && typeof f.id === 'string' && Number.isFinite(f.quando));
     limpo.caderno = Caderno.limpar(limpo.caderno);
+    limpo.missoes = Missoes.limpar(limpo.missoes);
+    limpo.chefoes = Chefao.limpar(limpo.chefoes);
+    limpo.retros = Retro.limpar(limpo.retros);
+    limpo.carreira = Curriculo.limpar(limpo.carreira);
     const vis = limpo.visual, inteiro = n => Math.max(0, Math.floor(Number(n)) || 0);
     for (const campo of ['fogoMaior', 'fogoVisto', 'calculadoEm', 'aviso', 'destravou']) vis[campo] = inteiro(vis[campo]);
     vis.fogoMaior = Math.min(vis.fogoMaior, 6); vis.fogoVisto = Math.min(vis.fogoVisto, 6);

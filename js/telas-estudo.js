@@ -103,7 +103,7 @@ const cursoVazio = curso => `<h2>Aguardando seus vídeos</h2><p class="suave">${
 function telaHoje(curso) {
   const tarefas = Progresso.tarefas(curso), ok = tarefas.filter(t => t.ok).length;
   const t = Progresso.totais(), meta = Estado.dados.config.metaMinutos, ex = Recomendador.doDia(curso);
-  return `${avisoDoTopo(curso)}${cartaoPasso(curso)}${linhaPrevisao(curso)}<p class="atalho-historico"><a class="link" href="#/historico/${curso.id}">${icone('relogio')}Histórico de vídeos</a></p>${cartaoDicaDoDia()}${cartaoAmbiente(curso)}${cartaoRevisoes()}${lembreteBackup()}${faixaModulos(curso)}
+  return `${avisoDoTopo(curso)}${cartaoPasso(curso)}${linhaPrevisao(curso)}${linhaMissoes()}${linhaChefao(curso)}${linhaRetro()}<p class="atalho-historico"><a class="link" href="#/historico/${curso.id}">${icone('relogio')}Histórico de vídeos</a></p>${cartaoDicaDoDia()}${cartaoAmbiente(curso)}${cartaoRevisoes()}${lembreteBackup()}${faixaModulos(curso)}
   <div class="grade">
     <div class="c7 inteiro">${cartaoPomodoro()}</div>
     <div class="c5 sem-painel">${cartaoFoguinho()}</div>
@@ -196,7 +196,7 @@ function telaAulas(curso) {
     }).join('');
     if (!secoes) return '';
     const pct = Progresso.percentualModulo(curso, m), semDuracao = m.videos.filter(v => !Progresso.duracaoVideo(curso, v)).length;
-    return `<section class="cartao modulo"><header><div><h2>${esc(m.nome)}</h2><p class="suave">${plural(m.videos.length, 'vídeo', 'vídeos')}, ${duracao(Progresso.tempoDeVideo(curso, m.videos))}${semDuracao ? ` (sem contar ${semDuracao} com duração a confirmar)` : ''}.</p></div>${anel(pct, { tamanho: 64, traco: 6, dentro: `<b>${decimal(pct, 0)}%</b>` })}</header>${secoes}</section>`;
+    return `<section class="cartao modulo"><header><div><h2>${esc(m.nome)}</h2><p class="suave">${plural(m.videos.length, 'vídeo', 'vídeos')}, ${duracao(Progresso.tempoDeVideo(curso, m.videos))}${semDuracao ? ` (sem contar ${semDuracao} com duração a confirmar)` : ''}.</p></div>${anel(pct, { tamanho: 64, traco: 6, dentro: `<b>${decimal(pct, 0)}%</b>` })}</header>${secoes}${filtrando ? '' : cartaoChefao(curso, m)}</section>`;
   }).join('');
   const semVideo = curso.modulos.filter(m => !m.videos.length && m.conta.length);
   return `<div class="titulo-tela"><div><h1>Aulas</h1><p class="suave">${vistos} de ${curso.videos.length} vídeos assistidos${resta ? `, faltam ${duracao(resta)}` : ''}.</p></div>${abasDeAulas(curso, 'aulas')}</div>

@@ -350,7 +350,7 @@ const Progresso = {
       for (const [video, v] of Object.entries(ficha.videos)) if (v.visto) total += tabela(v.visto).video[nivelParaXp(Catalogo.cursos[id]?.porId[video]) || 'minimo'];
       for (const quando of Object.values(ficha.temas)) if (quando) total += tabela(quando).topico;
     }
-    return total + Object.values(Estado.dados.dias).filter(d => d.fechado).length * XP.dia + this.voltasPremiadas().length * XP.volta + this.xpRevisoes() + Pratica.xp() + Caderno.xp();
+    return total + Object.values(Estado.dados.dias).filter(d => d.fechado).length * XP.dia + this.voltasPremiadas().length * XP.volta + this.xpRevisoes() + Pratica.xp() + Caderno.xp() + Missoes.xp();
   },
   // Cada nível pede 100 XP a mais que o anterior: 100, 200, 300...
   nivel(xp = this.xp()) {
@@ -409,6 +409,7 @@ const Progresso = {
 
       // Projetos e desafios práticos (js/pratica.js e js/projetos.js). Contam o que você construiu, nunca horas a mais.
       ...this.conquistasDeProjetos(c, unica),
+      ...Chefao.conquistas(c),
 
       ...seLigado('resumo', [c('resumo-1', 'Memória', 'Com Minhas Palavras', 'ideia', resumos, 1, 'resumo de vídeo'), c('resumo-20', 'Memória', 'Caderno da Memória', 'ideia', resumos, 20, 'resumos de vídeos', 1)]),
       ...seLigado('revisoes', [
@@ -443,6 +444,7 @@ const Progresso = {
       unica('projeto-de-fase', 'Projetos', 'Projeto de Fase', 'bandeira', projetos.some(p => p.origem === 'fase'), 'Registrar um projeto de fase do mapa', 2),
       c('vitrine-cheia', 'Projetos', 'Vitrine Cheia', 'coroa', projetos.length, 10, 'projetos na vitrine', 3),
       unica('turbinado', 'Projetos', 'Turbinado', 'raio', desafios.some(f => f.turbinada), 'Fazer a versão turbinada de um desafio', 2, true),
+      ...ChecklistCarreira.conquistas(unica),   // js/checklist-carreira.js
     ];
   },
   // As de um curso. O roadmap só entra se o curso tiver um. Curso ainda vazio não tem nenhuma.
@@ -478,6 +480,7 @@ const Progresso = {
   verificar({ silencioso = false } = {}) {
     const hoje = chaveDia(), eventos = [], cel = Estado.dados.celebrados;
     this.avaliarDia(hoje);
+    Missoes.conferir({ silencioso });   // missões da semana (js/missoes.js). Antes do nível e das molduras, que dependem delas
     const seq = this.sequencia();
 
     if (seq.fechouHoje && cel.dia !== hoje) {

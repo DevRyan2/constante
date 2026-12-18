@@ -101,6 +101,7 @@ const Perfil = {
         <hr>
         ${itemFolha('Diário', 'nota', { ir: '#/diario', atual: aba === 'diario' })}
         ${itemFolha('Caderno de erros', 'caderno', { ir: '#/caderno', atual: aba === 'caderno' })}
+        ${itemFolha('Retrospectiva do mês', 'agenda', { ir: '#/retrospectiva', atual: aba === 'retrospectiva' })}
         ${Comunidade.visivel() ? itemFolha('Comunidade e rank', 'pessoas', { ir: '#/comunidade', atual: aba === 'comunidade' }) : ''}
         ${itemFolha('Novidades', 'faisca', { ir: '#/novidades', ponto: Novidades.temNova(), atual: aba === 'novidades' })}
         ${itemFolha('O que ele faz', 'ideia', { ir: '#/funcoes', atual: aba === 'funcoes' })}

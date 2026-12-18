@@ -35,6 +35,8 @@ const ARQUIVOS = [
   'git-ajuda.js',
   'git-ambiente.js',
 
+  'chefoes.js',   // o "Chefão do módulo" de cada curso com vídeos
+
   // Escreva os próximos aqui, um por linha.
 ];
 

@@ -1,0 +1,107 @@
+/* =====================================================================
+   JORNADA: missões da semana, chefão do módulo e retrospectiva do mês
+   (js/missoes.js, js/chefao.js e js/retrospectiva.js).
+   ===================================================================== */
+
+/* ---------- linhas discretas da tela Hoje ---------- */
+.linha-hoje { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 14px; border: 1px solid var(--linha); border-radius: 16px; background: var(--cartao); color: var(--texto); text-align: left; text-decoration: none; }
+.linha-hoje:hover { border-color: var(--acento-texto); }
+.linha-hoje > .icone { flex: none; width: 20px; height: 20px; color: var(--acento-texto); }
+.linha-hoje > span:not(.pontos-missao) { min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+.linha-hoje > .icone:last-child { width: 16px; height: 16px; margin-left: auto; color: var(--suave); }
+.linha-hoje b { white-space: nowrap; }
+.pontos-missao { display: flex; gap: 5px; margin-left: auto; }
+.pontos-missao i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--suave); }
+.pontos-missao i.feita { border-color: var(--acento); background: var(--acento); }
+.pontos-missao + .icone:last-child { margin-left: 0; }
+
+/* ---------- a folha das missões ---------- */
+/* Em telas largas, no meio da tela (a linha que abre pode estar lá embaixo). No celular, sobe como as outras folhas. */
+@media (min-width: 861px) {
+  .folha.folha-missoes { inset: 0; width: 420px; height: fit-content; max-height: calc(100dvh - 32px); margin: auto; padding: 16px; }
+  .folha.folha-missoes::backdrop { background: rgb(3 8 18 / .55); }
+}
+.missoes { padding: 6px 10px 4px; }
+.folha .missoes h2 { padding: 0; font: 650 1.2rem var(--titulo); color: var(--texto); }
+.missoes .miudo { line-height: 1.4; }
+.missoes ul { display: grid; gap: 6px; margin: 10px 0; }
+.missoes li { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--linha); }
+.missoes li > div { flex: 1; min-width: 0; }
+.missoes li .funcao-icone { width: 38px; height: 38px; border-radius: 12px; }
+.missoes li .funcao-icone .icone { width: 20px; height: 20px; }
+.missoes li.feita .funcao-icone { background: color-mix(in oklab, var(--certo) 20%, transparent); color: var(--certo); }
+.missoes strong { display: block; line-height: 1.3; overflow-wrap: anywhere; }
+.missoes small { display: block; color: var(--suave); font-size: .86rem; line-height: 1.35; }
+.missoes .barra { margin: 7px 0 2px; }
+.missoes .missao-pe { display: flex; align-items: center; justify-content: space-between; min-height: 24px; }
+.missoes .missao-pe .link { min-height: 40px; margin: -8px 0; padding: 0 6px; font-size: .9rem; }
+@media (max-width: 480px) {
+  .missoes { padding: 0 4px; }
+  .missoes ul { gap: 0; margin: 6px 0; }
+  .missoes li { padding: 8px 0; }
+}
+
+/* ---------- chefão do módulo ---------- */
+.chefao-modulo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 16px; padding: 14px 16px; border: 1px dashed var(--linha-forte); border-radius: 18px; }
+.chefao-modulo.livre { border-style: solid; border-color: color-mix(in oklab, var(--acento) 60%, transparent); }
+.chefao-modulo.vencido { border-style: solid; background: color-mix(in oklab, #E0A21B 12%, var(--cartao)); }
+.chefao-modulo > div { flex: 1 1 180px; min-width: 0; }
+.chefao-modulo strong, .chefao-modulo small { display: block; overflow-wrap: anywhere; }
+.chefao-modulo small { color: var(--suave); font-size: .9rem; }
+.chefao-modulo .botao { min-height: 42px; }
+.chefao-selo { display: inline-flex; align-items: center; gap: 5px; color: var(--acento-texto); font-weight: 600; }
+.no .chefao-selo .icone { width: 14px; height: 14px; }
+.chefao { display: grid; gap: 14px; min-width: 0; overflow-wrap: anywhere; }
+.chefao > :is(p, div, details) { margin: 0; }
+.chefao > h2 { padding-right: 40px; }
+.chefao-treino { display: grid; gap: 2px; }
+.chefao-treino .link { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; text-align: left; }
+.chefao-treino .ic-linha { width: 16px; height: 16px; }
+.conferir .criterios, .criterios.criterios { display: grid; gap: 2px; margin: 8px 0 0; padding: 0; list-style: none; }
+/* sem a bolinha da lista "Deu certo quando" */
+.conferir .criterios li::before { content: none; }
+.criterios li { display: block; }
+.criterios label { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 9px 4px; cursor: pointer; line-height: 1.4; }
+.criterios input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--acento); cursor: pointer; }
+.criterios label:has(:checked) span { color: var(--suave); }
+.chefao-pe { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.chefao-pe .botao { min-height: 46px; min-width: 120px; }
+
+/* ---------- retrospectiva do mês ---------- */
+.retro-escolha { min-width: 0; }
+.retro-escolha select { max-width: 100%; min-height: 44px; }
+.retro-topo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 20px 32px; align-items: center; background: linear-gradient(135deg, color-mix(in oklab, var(--acento) 18%, var(--cartao)), var(--cartao) 62%); }
+.retro-topo > div { min-width: 0; }
+.retro-dias { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.retro-dias b { font: 750 clamp(3.4rem, 14vw, 5.4rem)/1 var(--titulo); color: var(--acento-texto); letter-spacing: -.03em; }
+.retro-dias span { font: 600 clamp(1.1rem, 4.6vw, 1.5rem) var(--titulo); }
+.retro-compara { margin: 10px 0 4px; font-weight: 650; }
+.retro-mes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; text-align: center; }
+.retro-mes b { font-size: .78rem; font-weight: 600; color: var(--suave); }
+.retro-mes i { display: grid; place-items: center; aspect-ratio: 1; border-radius: 9px; font-style: normal; font-size: .8rem; color: var(--suave); background: color-mix(in oklab, var(--texto) 6%, transparent); }
+.retro-mes i.fora { background: none; }
+.retro-mes i.estudou { background: var(--acento); color: var(--sobre-acento); font-weight: 700; }
+.retro-mes i.descansou { background: color-mix(in oklab, var(--gelo) 22%, transparent); color: var(--gelo); }
+.retro-mes i .icone { width: 15px; height: 15px; }
+.retro-legenda { display: flex; align-items: center; gap: 7px; margin-top: 10px; }
+.retro-legenda span { width: 12px; height: 12px; border-radius: 4px; }
+.retro-legenda .estudou { background: var(--acento); }
+.retro-legenda .descansou { margin-left: 10px; background: color-mix(in oklab, var(--gelo) 45%, transparent); }
+.retro-destaques { display: grid; gap: 10px; margin-top: 12px; }
+.retro-destaques li { display: flex; align-items: flex-start; gap: 12px; }
+.retro-destaques .icone { width: 20px; height: 20px; margin-top: 2px; color: var(--acento-texto); }
+.retro-destaques span { min-width: 0; overflow-wrap: anywhere; }
+.retro-numeros { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 12px; }
+.retro-numeros .cartao { padding: 16px 18px; }
+.retro-numeros b { display: block; font: 700 1.9rem/1.15 var(--titulo); }
+.retro-numeros span { color: var(--suave); font-size: .95rem; line-height: 1.3; }
+.retro-conquistas { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 12px; margin: 14px 0 10px; text-align: center; }
+.retro-conquistas li { display: grid; justify-items: center; gap: 6px; min-width: 0; }
+.retro-conquistas .selo-desenho { width: 64px; height: 64px; }
+.retro-conquistas .selo-desenho svg { width: 100%; height: 100%; }
+.retro-conquistas small { max-width: 100%; overflow-wrap: anywhere; line-height: 1.25; }
+.retro-salvar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+.retro-salvar > div { flex: 1 1 220px; }
+.retro-salvar .botao { min-height: 46px; }
+@media (max-width: 700px) { .retro-topo { grid-template-columns: minmax(0, 1fr); } .retro-mes { max-width: 320px; } }
+@media (max-width: 420px) { .retro-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .retro-numeros .cartao { padding: 14px; } .retro-salvar .botao { width: 100%; } }
