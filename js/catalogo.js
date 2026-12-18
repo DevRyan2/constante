@@ -5,7 +5,7 @@
    Veja cursos/lista.js e cursos/MODELO.js.
 
    1. registrarCurso() guarda cada curso, na hora em que o arquivo dele carrega.
-   2. ligarCursos() roda uma vez no fim: junta módulos emprestados de outros
+   2. ligarCursos() roda uma vez no fim: monta os cursos com "fonte", junta módulos emprestados de outros
       cursos, encaixa os itens do roadmap nos módulos e calcula os pesos.
    ===================================================================== */
 
@@ -49,7 +49,8 @@ function registrarCurso(curso) {
 
   curso.nome ||= curso.id;
   curso.descricao ||= '';
-  curso.cores = { escuro: { ...CORES_PADRAO.escuro, ...curso.cores?.escuro }, claro: { ...CORES_PADRAO.claro, ...curso.cores?.claro } };
+  const cores = Catalogo.cursos[curso.fonte]?.cores || CORES_PADRAO;   // curso feito com o conteúdo de outro usa as cores dele
+  curso.cores = { escuro: { ...cores.escuro, ...curso.cores?.escuro }, claro: { ...cores.claro, ...curso.cores?.claro } };
   curso.modulos ||= [];   // curso novo, ainda esperando os vídeos
   const pesos = curso.pesos || PESOS_PADRAO;
 
@@ -177,6 +178,7 @@ function trecho(cursoId, de, ate) {
 /* ---------- roda uma vez, depois que todos os cursos carregaram ---------- */
 
 function ligarCursos() {
+  for (const c of Object.values(Catalogo.cursos)) if (c.fonte) Reuso.montar(c);   // curso feito com o conteúdo de outro (js/reuso.js)
   const cursos = Object.values(Catalogo.cursos);
   const emprestam = new Set(cursos.filter(c => c.modulos.some(m => m.usar)));
   for (const curso of emprestam) pegarEmprestado(curso, emprestam);

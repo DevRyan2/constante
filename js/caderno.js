@@ -30,7 +30,9 @@ const conquistaPublica = id => !/^(caderno|carreira)-/.test(String(id));
 const Caderno = {
   dados: () => Estado.dados.caderno,
   chaveDoVideo: v => `${v.dono}|v|${v.idDono}`,
-  item: chave => Estado.dados.caderno.itens.find(i => i.chave === chave),
+  // O mesmo vídeo ou exercício em dois cursos é um item só, guardado no curso em que entrou primeiro (js/reuso.js).
+  item: chave => Estado.dados.caderno.itens.find(i => Caderno.mesma(i.chave, chave)),
+  mesma: (a, b) => a === b || Reuso.chaveCaderno(a) === Reuso.chaveCaderno(b),
   aberto(chave) { const i = this.item(chave); return i && !i.dominadoEm ? i : null; },
   // O vídeo ou exercício de um item: { curso, tipo, id, x, titulo }. x vazio: saiu da lista do curso.
   achar(chave) {
@@ -61,7 +63,7 @@ const Caderno = {
   },
   tirar(chave) {
     const d = this.dados();
-    d.itens = d.itens.filter(i => i.chave !== chave);
+    d.itens = d.itens.filter(i => !this.mesma(i.chave, chave));
     Estado.salvar();
     this.redesenhar(chave);
   },
@@ -107,7 +109,7 @@ const Caderno = {
     i.dominadoEm = hoje;
     i.proxima = '';
     const antes = this.xp();
-    d.dominados[i.chave] ??= hoje;   // dominar de novo o mesmo item não soma outra vez
+    d.dominados[Reuso.chaveCaderno(i.chave)] ??= hoje;   // dominar de novo o mesmo item não soma outra vez
     return { dominou: true, xp: this.xp() - antes };
   },
   xp() {
@@ -142,11 +144,11 @@ const Caderno = {
   conteudoBotao(chave) {
     const i = this.aberto(chave);
     if (!i) return `<button class="link" data-acao="anotarCaderno" data-id="${esc(chave)}">${icone('caderno')}Anotar no caderno</button>`;
-    const campo = UI.notaCaderno === chave ? `<label class="campo"><span>O que eu errei (opcional)</span><input type="text" maxlength="300" autocomplete="off" data-digitou="caderno" data-id="${esc(`erro:${chave}`)}" value="${esc(i.erro)}" placeholder="Uma linha já ajuda"></label>` : '';
+    const campo = UI.notaCaderno && this.mesma(UI.notaCaderno, chave) ? `<label class="campo"><span>O que eu errei (opcional)</span><input type="text" maxlength="300" autocomplete="off" data-digitou="caderno" data-id="${esc(`erro:${chave}`)}" value="${esc(i.erro)}" placeholder="Uma linha já ajuda"></label>` : '';
     return `<p class="miudo">${icone('certo', 'ic-linha')}No seu caderno. ${campo ? '' : `<button class="link" data-acao="notaCaderno" data-id="${esc(chave)}">Escrever uma nota</button> · `}<button class="link" data-acao="irCaderno">Ver o caderno</button></p>${campo}`;
   },
   redesenhar(chave) {
-    for (const el of $$('.no-caderno')) if (el.dataset.caderno === chave) el.innerHTML = this.conteudoBotao(chave);
+    for (const el of $$('.no-caderno')) if (this.mesma(el.dataset.caderno, chave)) el.innerHTML = this.conteudoBotao(el.dataset.caderno);
   },
 
   /* ---------- abrir a aula ou o exercício ---------- */

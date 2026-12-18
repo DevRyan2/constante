@@ -259,7 +259,8 @@ const Acoes = {
     const curso = cursoAtual(), v = curso.porId[id], d = Estado.video(v), origem = el?.getBoundingClientRect();
     if (!d.visto && Pratica.bloqueia(curso, v)) { Interface.fechar(); return abrirPratica(curso); }   // vídeo novo espera a prática
     if (!d.visto && !await confirmarVideo(curso, v)) return;
-    if (d.visto) delete d.visto; else { d.visto = Date.now(); Historico.marcou(curso, v); }
+    if (d.visto && !await Reuso.confirmarDesmarcar(Reuso.cursosDoVideo(v))) return;
+    if (d.visto) Reuso.desmarcar(v); else { Reuso.marcar(v); Historico.marcou(curso, v); }
     Interface.fechar();
     mudou();
     if (!d.visto) return;
@@ -274,12 +275,11 @@ const Acoes = {
     if (!prox) return Interface.aviso(curso.videos.length ? 'Você já assistiu a todos os vídeos deste curso.' : `${curso.nome} ainda está aguardando seus vídeos.`);
     if (Pratica.bloqueia(curso, prox)) return abrirPratica(curso);
     if (!await confirmarVideo(curso, prox)) return;
-    const d = Estado.video(prox);
-    d.visto = Date.now();
+    const desfazer = Reuso.marcar(prox);
     Historico.marcou(curso, prox);
     mudou();
     Efeitos.aula(null, `+${decimal(Progresso.vale(curso, prox), 2)}%`);
-    Interface.aviso(`Marcada: ${prox.titulo}`, 'certo', { tempo: 8000, acoes: [{ texto: 'Desfazer', fazer: () => { delete Estado.video(prox).visto; mudou(); } }] });
+    Interface.aviso(`Marcada: ${prox.titulo}`, 'certo', { tempo: 8000, acoes: [{ texto: 'Desfazer', fazer: () => { desfazer(); mudou(); } }] });
     pedirResumo(curso, prox);
   },
   abrirVideo(id) { const curso = cursoAtual(); Interface.janela(janelaVideo(curso, curso.porId[id]), { classe: 'larga', aoFechar: desenhar }); },
@@ -380,9 +380,10 @@ const Acoes = {
     this.pomoComecar();
   },
   // Marca ou desmarca um item inteiro do mapa, com todos os tópicos dentro dele.
-  itemRoadmap(id, el) {
-    const curso = cursoAtual(), marcas = Estado.curso(curso.id).temas, item = Progresso.itensRoadmap(curso).find(i => i.id === id);
+  async itemRoadmap(id, el) {
+    const curso = cursoAtual(), marcas = Reuso.temas(curso), item = Progresso.itensRoadmap(curso).find(i => i.id === id);
     const feito = item.partes.every(p => marcas[p.id]), origem = el?.getBoundingClientRect(), antes = Progresso.percentual(curso);
+    if (feito && !await Reuso.confirmarDesmarcar([...new Set(item.partes.flatMap(p => Reuso.cursosDoTema(curso, p.id)))])) return;
     for (const p of item.partes) { if (feito) delete marcas[p.id]; else marcas[p.id] ??= Date.now(); }
     mudou();
     const ganho = Progresso.percentual(curso) - antes;
@@ -402,7 +403,12 @@ const Acoes = {
     }
     mudou();
   },
-  topicoRoadmap(id) { const m = Estado.curso(cursoAtual().id).temas; if (m[id]) delete m[id]; else m[id] = Date.now(); mudou(); },
+  async topicoRoadmap(id) {
+    const curso = cursoAtual(), m = Reuso.temas(curso);
+    if (m[id] && !await Reuso.confirmarDesmarcar(Reuso.cursosDoTema(curso, id))) return;
+    if (m[id]) delete m[id]; else m[id] = Date.now();
+    mudou();
+  },
   // No mapa: trocar o módulo que aparece embaixo, ou chegar nele vindo de outra tela.
   escolherModulo(id) { UI.modulo[cursoAtual().id] = id; desenhar(); },
   abrirModulo(id, _, curso = cursoAtual()) {
@@ -419,6 +425,7 @@ const Acoes = {
   },
   abrirProjeto(id) {
     const curso = cursoAtual(), d = Catalogo.desafios[curso.id].find(x => x.id === id), trava = d && Recomendador.bloqueio(curso, d);
+    if (!d && Pratica.desafio(curso, id)) return abrirDesafioPratico(curso, id);
     if (!d || trava) return Interface.aviso(trava ? `${trava.texto}.` : 'Projeto não encontrado.', 'alerta');
     Interface.janela(`<h2>${esc(d.titulo)}</h2>${etiquetasExercicio(curso, d)}<div class="pratica">${corpoExercicio(curso, d, 'projeto')}</div>`, { classe: 'larga' });
   },
@@ -828,7 +835,8 @@ function telaBloqueada() {
 const paraTodos = () => Dono.porNuvem() && Dono.ligado();
 async function gravarParaTodos(id, campo, valor, limparLocal) {
   const c = cursoAtual(), v = c.porId[id];
-  const r = await ConfigCursos.gravar(v ? v.dono : c.id, v ? v.idDono : id, campo, valor);
+  // Duração, link e importância de um vídeo reaproveitado são da fonte: mudam nos dois cursos. O peso é de cada curso.
+  const r = await ConfigCursos.gravar(v?.origem && campo !== 'peso' ? v.origem.dono : v ? v.dono : c.id, v ? v.idDono : id, campo, valor);
   if (r.ok && limparLocal) { limparLocal(); Estado.salvar(); }   // o valor de todos passa a valer também aqui
   if (!$('#janela').open) desenhar();
 }
@@ -865,7 +873,9 @@ function iniciarSite() {
   Object.assign(Pomodoro, { aoMudar, aoTerminar });
 
   const ganhas = { ...Estado.dados.conquistas };
+  const avisoVisual = Estado.dados.visual.aviso;
   virouODia();
+  if (Estado.sincronizados) Estado.dados.visual.aviso = avisoVisual;   // juntar dois cursos não abre janela: só a linha de aviso abaixo
   sugerirAssunto();
   Estado.salvar();
   abrirExercicioConta();
@@ -877,10 +887,11 @@ function iniciarSite() {
   Efeitos.perguntar();
   if (Dono.ligado()) Catalogo.problemas.forEach(p => Interface.aviso(p, 'alerta', { tempo: 0, acoes: [{ texto: 'Entendi' }] }));   // erro num arquivo de curso: só o dono pode consertar
   // Depois de uma atualização dos dados: um aviso curto. A cópia do original fica em Ajustes > Backup.
-  if (Estado.migrou) Interface.aviso('Tudo certo com seu progresso.', 'certo', { tempo: 8000 });
+  if (Estado.sincronizados) Interface.aviso(`Sincronizei ${plural(Estado.sincronizados, 'item', 'itens')} entre Python e Engenharia de IA.`, 'certo', { tempo: 10000 });
+  else if (Estado.migrou) Interface.aviso('Tudo certo com seu progresso.', 'certo', { tempo: 8000 });
   // Conquistas que o seu histórico já merecia aparecem juntas, em um resumo só.
   const novas = Progresso.listaConquistas().filter(c => c.ganhou && !ganhas[c.id]);
-  if (novas.length) Interface.comemorar([{ tipo: 'conquista', grande: true, icone: 'trofeu', conquista: novas.length === 1 ? novas[0] : { id: 'varias', ganhou: true, raridade: Math.max(...novas.map(c => c.raridade)), desenho: 'trofeu' }, raridade: Math.max(...novas.map(c => c.raridade)), titulo: novas.length === 1 ? novas[0].nome : `${novas.length} conquistas que você já merecia`, texto: novas.length === 1 ? `${novas[0].texto}.` : `${novas.slice(0, 4).map(c => c.nome).join(', ')}${novas.length > 4 ? ` e mais ${novas.length - 4}` : ''}.` }]);
+  if (novas.length && !Estado.sincronizados) Interface.comemorar([{ tipo: 'conquista', grande: true, icone: 'trofeu', conquista: novas.length === 1 ? novas[0] : { id: 'varias', ganhou: true, raridade: Math.max(...novas.map(c => c.raridade)), desenho: 'trofeu' }, raridade: Math.max(...novas.map(c => c.raridade)), titulo: novas.length === 1 ? novas[0].nome : `${novas.length} conquistas que você já merecia`, texto: novas.length === 1 ? `${novas[0].texto}.` : `${novas.slice(0, 4).map(c => c.nome).join(', ')}${novas.length > 4 ? ` e mais ${novas.length - 4}` : ''}.` }]);
   // Entrou por outra tela depois de uma falta? Mostra o caminho para a recepção.
   if (!['hoje', 'inicio'].includes(rota().aba) && avisoVolta()) Interface.aviso('Que bom ver você. Tem um recado na página inicial.', '', { tempo: 9000, acoes: [{ texto: 'Ver', fazer: () => { location.hash = '#/'; } }] });
   // Vídeo parado no meio: um aviso discreto por abertura do site. Nunca trava nada.

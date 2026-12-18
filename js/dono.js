@@ -56,7 +56,7 @@ const Dono = {
         const m = c.modulos.find(x => x.id === id);
         if (m && novo !== m.peso) linhas.push({ tipo: 'pesoModulo', id, nome: m.nome, antes: m.peso, depois: novo });
       }
-      for (const v of c.videos.filter(x => x.dono === c.id)) {
+      for (const v of c.videos.filter(x => x.dono === c.id && !x.origem)) {
         const d = Estado.verVideo(v), mudou = [];
         if (d.duracao && d.duracao !== (v.duracao || '')) { linhas.push({ tipo: 'duracao', id: v.id, nome: v.titulo, antes: v.duracao || 'PENDENTE', depois: d.duracao }); mudou.push('duracao'); }
         const original = v.youtube ? `https://www.youtube.com/watch?v=${v.youtube}` : '';

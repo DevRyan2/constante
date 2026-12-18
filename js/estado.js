@@ -28,7 +28,7 @@ const fichaCurso = () => ({ videos: {}, pesos: {}, pesosModulos: {}, temas: {}, 
 
 function estadoInicial() {
   return {
-    versao: 11,
+    versao: 13,
     criadoEm: Date.now(),
     xpDesde: Date.now(),   // a partir daqui vale a tabela nova de XP (veja XP em progresso.js)
     regrasDesde: '',       // dia em que os dados viraram versão 5. Vazio para quem começou nela
@@ -55,7 +55,8 @@ function estadoInicial() {
       // Vídeos dentro do site (js/player.js). Cada coisa pode ser desligada em Ajustes.
       player: { dentro: true, concluir: true, perguntarPomodoro: true, cinema: false },
     },
-    // por curso: vídeos, pesos, temas e tarefas. Em cada vídeo: visto, nota, resumo { texto, em }, rev { passo, proxima, feitas }
+    // Conteúdo que existe em dois cursos fica salvo só no curso de origem; "em" diz onde cada vídeo foi concluído (js/reuso.js).
+    // por curso: vídeos, pesos, temas e tarefas. Em cada vídeo: visto, em, nota, resumo { texto, em }, rev { passo, proxima, feitas }
     // e player { pos, dur, vistos: [[início, fim]], conc } (o que você viu de verdade no player do site)
     cursos: {},
     sessoes: [],        // cada bloco de foco: { id, dia, seg, curso, modulo, video, completo }
@@ -92,7 +93,7 @@ function estadoInicial() {
     caderno: { itens: [], feitas: [], dominados: {} },
     // Missões da semana (js/missoes.js), por segunda-feira: { lista: [{ id, base, feita }], trocou }
     missoes: { semanas: {} },
-    // Chefão de cada módulo (js/chefao.js): { 'curso|modulo': { crit: { '0': true }, vencido, vezes } }
+    // Chefão de cada módulo (js/chefao.js): { 'curso|modulo': { crit: { '0': true }, vencido, vezes, onde } }
     chefoes: {},
     // Retrospectivas (js/retrospectiva.js): os meses já fechados e quais você já abriu
     retros: { meses: {}, vistas: {} },
@@ -131,6 +132,7 @@ const Estado = {
   dados: estadoInicial(),
   falhou: false,
   migrou: null,      // contagem do que veio da versão antiga, só na primeira abertura
+  sincronizados: 0,  // quantos itens em comum entre dois cursos foram juntados nesta abertura (js/reuso.js)
   bloqueado: '',     // motivo para não salvar nada: protege os dados se a migração falhar
 
   carregar() {
@@ -149,18 +151,38 @@ const Estado = {
   },
 
   // Preenche o que faltar, para dados salvos por uma versão anterior continuarem servindo.
-  ajeitar(dados) {
+  ajeitar(dados, { unir = true } = {}) {
     const d = completar(estadoInicial(), dados);
-    for (const id in d.cursos) d.cursos[id] = completar(fichaCurso(), d.cursos[id]);
+    if (unir) Reuso.unir(d);   // o que é igual em dois cursos tem um registro só
+    for (const id in d.cursos) {
+      const { videos } = d.cursos[id] = completar(fichaCurso(), d.cursos[id]);
+      for (const v in videos) if (!videos[v] || typeof videos[v] !== 'object') delete videos[v];   // entrada vazia em um arquivo estranho
+    }
     return d;
+  },
+  // Os números que não podem mudar ao juntar o progresso de dois cursos.
+  medir(dados) {
+    const atual = this.dados;
+    this.dados = dados;
+    try {
+      const s = Progresso.sequencia();
+      return { XP: Progresso.xp(), 'sequência': s.atual, recorde: s.recorde, 'vídeos diferentes': Reuso.videos().length, 'tópicos diferentes': Reuso.temasFeitos().length, 'práticas': Pratica.feitos().length, 'linhas do histórico': dados.historico.length };
+    } finally { this.dados = atual; }
   },
   // Guarda o texto original em uma gaveta só dele, converte e confere. Se algo falhar, nada é trocado.
   migrar(antigo, texto) {
     try {
       const gaveta = `${CHAVE_ANTES}${Migracao.ATUAL}:${chaveDia()}`;
       if (!localStorage.getItem(gaveta)) localStorage.setItem(gaveta, texto);
-      this.dados = this.ajeitar(Migracao.executar(antigo));
+      const novo = this.ajeitar(Migracao.executar(antigo));
+      if (antigo.versao >= 11) {   // antes disso, a própria conta de XP era outra
+        const antes = this.medir(this.ajeitar(JSON.parse(texto), { unir: false })), depois = this.medir(novo), errado = Object.keys(antes).filter(k => antes[k] !== depois[k]);
+        if (errado.length) throw new Error(`A conferência não bateu em: ${errado.map(k => `${k} (${antes[k]} antes, ${depois[k]} depois)`).join(', ')}.`);
+      }
+      this.dados = novo;
       this.migrou = Migracao.contar(antigo);
+      this.sincronizados = Migracao.sincronizados;
+      if (this.sincronizados) Reuso.darConquistas();
     } catch (erro) {
       console.error('A migração falhou:', erro);
       this.bloqueado = erro.message;
@@ -184,13 +206,15 @@ const Estado = {
   curso(id) {
     return this.dados.cursos[id] ??= fichaCurso();
   },
-  // O que está salvo de um vídeo. Um vídeo emprestado de outro curso fica salvo lá, no curso dono.
+  // O que está salvo de um vídeo. Um vídeo que vem de outro curso (emprestado ou com "fonte") fica salvo lá, um registro só.
   verVideo(video) {
-    return this.curso(video.dono).videos[video.idDono] || {};
+    const { dono, idDono } = video.origem || video;
+    return this.curso(dono).videos[idDono] || {};
   },
-  // Igual, mas cria o registro se não existir. Use para gravar.
+  // Igual, mas cria o registro se não existir. Use para gravar. Para marcar e desmarcar: Reuso.marcar e Reuso.desmarcar.
   video(video) {
-    return this.curso(video.dono).videos[video.idDono] ??= {};
+    const { dono, idDono } = video.origem || video;
+    return this.curso(dono).videos[idDono] ??= {};
   },
   dia(chave = chaveDia()) {
     return this.dados.dias[chave] ??= {};
@@ -218,7 +242,7 @@ const Estado = {
   // Da mais nova para a mais velha: [{ chave, dia, antiga }]
   copias() {
     const achar = (inicio, antiga) => Object.keys(localStorage).filter(k => k.startsWith(inicio)).map(chave => ({ chave, dia: chave.slice(-10), antiga }));
-    return [...achar(CHAVE_COPIA, false), ...achar(CHAVE_ANTES, true), ...achar(CHAVE_COPIA_ANTIGA, true), ...achar('constante:antes-da-nuvem:', true)].sort((a, b) => b.dia.localeCompare(a.dia) || a.antiga - b.antiga);
+    return [...achar(CHAVE_COPIA, false), ...achar(CHAVE_ANTES, true), ...achar(CHAVE_COPIA_ANTIGA, true), ...achar('constante:antes-da-nuvem:', true), ...achar(CHAVE_ANTES_DA_COPIA, true)].sort((a, b) => b.dia.localeCompare(a.dia) || a.antiga - b.antiga);
   },
   restaurarCopia(chave) {
     this.importar(localStorage.getItem(chave));
@@ -241,7 +265,7 @@ const Estado = {
       throw new Error('Este arquivo não parece ser um backup do Constante.');
     }
     delete novo.app;
-    const limpo = this.ajeitar(Migracao.executar(novo));   // backup de uma versão anterior é convertido aqui
+    const juntar = novo.versao < 13, limpo = this.ajeitar(Migracao.executar(novo));   // backup de uma versão anterior é convertido aqui
     // Só aceita o que tem o formato esperado, para um arquivo estranho não quebrar as telas.
     const diaOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d);
     limpo.sessoes = limpo.sessoes.filter(s => s && diaOk(s.dia) && Number.isFinite(s.seg) && s.seg > 0);
@@ -261,6 +285,7 @@ const Estado = {
         else p.vistos = p.vistos.filter(t => Array.isArray(t) && numero(t[0]) && numero(t[1]) && t[1] >= t[0]);
       }
     }
+    Reuso.limpar(limpo);
     if (!/^[0-6]$/.test(limpo.config.descanso.dia)) limpo.config.descanso = { dia: '', desde: '' };
     limpo.historico = limpo.historico.filter(h => h && typeof h.curso === 'string' && typeof h.video === 'string' && Number.isFinite(h.quando));
     limpo.projetos = limpo.projetos.filter(p => p && typeof p.nome === 'string');
@@ -278,6 +303,7 @@ const Estado = {
     vis.liberados = Object.fromEntries(Object.entries(vis.liberados).filter(([id, quando]) => /^[a-z0-9-]{1,40}$/.test(id) && Number.isFinite(quando)));
     for (const ficha of Object.values(limpo.cursos)) ficha.tarefas = ficha.tarefas.filter(t => t && typeof t.id === 'string' && typeof t.tipo === 'string');
     this.dados = limpo;
+    if (juntar) Reuso.darConquistas();
     this.bloqueado = '';
     this.salvar();
   },

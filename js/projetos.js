@@ -25,7 +25,13 @@ const Projetos = {
   feitos() { return new Set([...this.desafiosFeitos().map(f => f.id), ...this.lista().map(p => p.ref).filter(Boolean)]); },
   habilidades() {
     const feitos = this.feitos();
-    return listaDeCursos().flatMap(c => (Catalogo.habilidades[c.id] || []).map(h => ({ ...h, curso: c, sabe: h.liga.some(id => feitos.has(id)) })));
+    const lista = listaDeCursos().flatMap(c => (Catalogo.habilidades[c.id] || []).map(h => ({ ...h, curso: c, de: c.nome, base: h, sabe: h.liga.some(id => feitos.has(id)) })));
+    // A mesma habilidade em dois cursos aparece uma vez, com o nome dos dois.
+    return lista.filter((h, i) => {
+      const primeira = lista.findIndex(x => x.base === h.base);
+      if (primeira !== i) lista[primeira].de += ` e ${h.curso.nome}`;
+      return primeira === i;
+    });
   },
   // Sugestões para registrar: projetos de fase do mapa e missões de Git com repositório.
   sugestoes() {
@@ -35,7 +41,7 @@ const Projetos = {
       return d && { origem: 'fase', curso: c.id, ref: d.id, nome: d.titulo, sobre: `Projeto da fase ${e.fase}: ${e.meta}` };
     })).filter(Boolean);
     const missoes = listaDeCursos().flatMap(c => Recomendador.fixos(c).filter(e => e.vitrine).map(e => ({ origem: 'missao', curso: c.id, ref: e.id, nome: e.titulo, sobre: c.nome })));
-    return [...fase, ...missoes].filter(s => !ja.has(s.ref));
+    return [...fase, ...missoes].filter((s, i, l) => !ja.has(s.ref) && l.findIndex(x => x.ref === s.ref) === i);   // o mesmo projeto em dois cursos: uma vez
   },
   registrar({ origem, curso = '', ref = '', nome, descricao = '', link = '' }) {
     this.lista().push({ id: `p-${Date.now()}`, origem, curso, ref, nome, data: chaveDia(), descricao, link });
@@ -53,7 +59,7 @@ function telaProjetos() {
       <div><p class="suave">Seu título</p><h2>${esc(t.nome)}</h2><p class="miudo">${plural(Projetos.desafiosFeitos().length, 'desafio feito', 'desafios feitos')}${seq ? `, ${plural(seq, 'semana seguida', 'semanas seguidas')} com desafio` : ''}.${t.prox ? ` Próximo título: ${esc(t.prox.nome)}, com mais ${plural(t.prox.faltam, 'desafio', 'desafios')}.` : ''}</p></div></section>
     ${secaoCarreira()}
     <section class="cartao"><div class="titulo-secao"><h2>O que eu já sei fazer</h2><span class="suave">${sabe} de ${habilidades.length}</span></div>
-      <ul class="habilidades">${habilidades.map(h => `<li class="${h.sabe ? 'sabe' : ''}">${icone(h.sabe ? 'certo' : 'cadeado')}<span>${esc(h.nome)}</span><small>${esc(h.curso.nome)}</small></li>`).join('') || '<li class="suave">As habilidades aparecem quando um curso tiver desafios.</li>'}</ul></section>
+      <ul class="habilidades">${habilidades.map(h => `<li class="${h.sabe ? 'sabe' : ''}">${icone(h.sabe ? 'certo' : 'cadeado')}<span>${esc(h.nome)}</span><small>${esc(h.de)}</small></li>`).join('') || '<li class="suave">As habilidades aparecem quando um curso tiver desafios.</li>'}</ul></section>
     <section><h2 class="solto">Vitrine</h2>
       ${lista.length ? `<ul class="vitrine-lista">${lista.map(p => `<li class="cartao"><div><small class="suave">${esc(origem[p.origem] || 'Projeto')} · ${dataCurta(p.data)} de ${p.data.slice(0, 4)}</small><h3>${esc(p.nome)}</h3>${p.descricao ? `<p>${esc(p.descricao)}</p>` : ''}${p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noopener">${icone('externo')}${esc(p.link.replace(/^https?:\/\//, ''))}</a>` : ''}${acoesDoProjeto(p)}</div>
         <button class="botao-icone" data-acao="removerProjeto" data-id="${esc(p.id)}" aria-label="Tirar da vitrine: ${esc(p.nome)}" data-dica="Tirar da vitrine">${icone('fechar')}</button></li>`).join('')}</ul>`

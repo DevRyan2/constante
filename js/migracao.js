@@ -11,6 +11,9 @@
    Versão 8: prática obrigatória, desafios práticos e Vitrine de projetos. Só acrescenta.
    Versão 9: fogo evolutivo, molduras e títulos. Só acrescenta.
    Versão 10: Caderno de erros e mini-check. Só acrescenta.
+   Versão 11: missões, chefões, retrospectivas e currículo. Só acrescenta.
+   Versão 12: curso Python, com o conteúdo do curso de IA. Nada antigo muda.
+   Versão 13: o que existe nos dois cursos passa a ter um registro só. Feito em um, feito no outro.
 
    Cada passo recebe uma cópia dos dados e devolve na versão seguinte.
    Depois de cada passo tudo é contado de novo: se algum número não bater,
@@ -20,7 +23,8 @@
 removeEventListener('error', errosDeCurso);   // os cursos já carregaram
 
 const Migracao = {
-  ATUAL: 11,
+  ATUAL: 13,
+  sincronizados: 0,   // itens em comum juntados na última conversão
   DE: 'python', PARA: 'ia',
 
   passos: {
@@ -143,6 +147,17 @@ const Migracao = {
       const objeto = x => x && typeof x === 'object' && !Array.isArray(x);
       for (const campo of ['missoes', 'chefoes', 'retros', 'carreira']) if (!objeto(d[campo])) d[campo] = {};
       return {};
+    },
+
+    // 11 -> 12: chegou o curso Python (id 'py'), que nasce vazio. Nada é copiado nem movido.
+    11() { return {}; },
+
+    // 12 -> 13: as marcas de vídeo, tópico e chefão em comum saem do curso Python e entram na ficha do curso de
+    // origem, com a data mais antiga. Nada é desmarcado. Um total só diminui se o item estava marcado nos dois.
+    // Estado.migrar ainda confere XP, sequência e vídeos diferentes, antes e depois.
+    12(d) {
+      Migracao.sincronizados = Reuso.diferentes(d);
+      return Reuso.unir(d);
     },
   },
 

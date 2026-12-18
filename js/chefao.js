@@ -13,6 +13,7 @@
      crit    -> { '0': true } os critérios marcados agora
      vencido -> quando foi vencido pela primeira vez (nunca sai)
      vezes   -> quantas vezes você já venceu
+     onde    -> 'curso|modulo', se a primeira vitória foi pelo outro curso que tem este chefão
    ===================================================================== */
 
 const Chefao = {
@@ -23,7 +24,8 @@ const Chefao = {
   },
   lista() { return listaDeCursos().flatMap(c => c.modulos.map(m => this.de(c, m))).filter(Boolean); },
   porChave(chave) { return this.lista().find(c => c.chave === chave) || null; },
-  ver: chave => Estado.dados.chefoes[chave] || { crit: {}, vencido: 0, vezes: 0 },
+  // O mesmo chefão em dois cursos tem um registro só (js/reuso.js).
+  ver: chave => Estado.dados.chefoes[Reuso.chaveChefao(chave)] || { crit: {}, vencido: 0, vezes: 0 },
   // Depois de vencido, continua aberto, mesmo se você desmarcar um vídeo.
   liberado(c) { return Boolean(this.ver(c.chave).vencido) || c.modulo.videos.every(v => Progresso.visto(c.curso, v)); },
   vencido(c) { return Boolean(this.ver(c.chave).vencido); },
@@ -32,14 +34,15 @@ const Chefao = {
   esperando() { return this.lista().filter(c => this.liberado(c) && !this.vencido(c)); },
 
   marcar(c, i) {
-    const d = Estado.dados.chefoes[c.chave] ??= { crit: {}, vencido: 0, vezes: 0 };
+    const d = Estado.dados.chefoes[Reuso.chaveChefao(c.chave)] ??= { crit: {}, vencido: 0, vezes: 0 };
     if (!this.liberado(c) || !c.x.criterios[i]) return;
     if (d.crit[i]) delete d.crit[i]; else d.crit[i] = true;
     Estado.salvar();
   },
   vencer(c) {
     if (!this.liberado(c) || !this.pronto(c)) return false;
-    const d = Estado.dados.chefoes[c.chave];
+    const chave = Reuso.chaveChefao(c.chave), d = Estado.dados.chefoes[chave];
+    if (!d.vencido && chave !== c.chave) d.onde = c.chave;   // foi pelo outro curso
     d.vencido ||= Date.now();
     d.vezes++;
     d.crit = {};
@@ -48,14 +51,16 @@ const Chefao = {
   },
 
   conquistas(c) {
-    return this.lista().map(k => c(`chefao-${k.x.id}`, 'Chefões', k.x.conquista, 'coroa', this.vencido(k) ? 1 : 0, 1, '', 3, { texto: `Vencer o chefão do módulo ${k.modulo.nome}`, desenho: k.x.desenho }));
+    // O mesmo chefão em dois cursos (js/reuso.js) é uma conquista só: vale vencer em qualquer um.
+    const lista = this.lista(), unicos = lista.filter((k, i) => lista.findIndex(x => x.x.id === k.x.id) === i);
+    return unicos.map(k => c(`chefao-${k.x.id}`, 'Chefões', k.x.conquista, 'coroa', lista.some(x => x.x.id === k.x.id && this.vencido(x)) ? 1 : 0, 1, '', 3, { texto: `Vencer o chefão do módulo ${k.modulo.nome}`, desenho: k.x.desenho }));
   },
   limpar(d) {
     const certo = {};
     for (const [chave, x] of Object.entries(d)) {
       if (!/^[a-z0-9-]+\|[a-z0-9-]+$/.test(chave) || !x || typeof x !== 'object') continue;
       const n = v => Math.max(0, Math.floor(Number(v)) || 0);
-      certo[chave] = { crit: Object.fromEntries(Object.entries(x.crit || {}).filter(([i, v]) => /^\d{1,2}$/.test(i) && v === true)), vencido: n(x.vencido), vezes: n(x.vezes) };
+      certo[chave] = { crit: Object.fromEntries(Object.entries(x.crit || {}).filter(([i, v]) => /^\d{1,2}$/.test(i) && v === true)), vencido: n(x.vencido), vezes: n(x.vezes), ...(/^[a-z0-9-]+\|[a-z0-9-]+$/.test(x.onde) ? { onde: x.onde } : {}) };
     }
     return certo;
   },

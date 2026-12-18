@@ -25,6 +25,8 @@ const ARQUIVOS = [
   'ia/ajuda.js',               // "Estou travado": as 3 dicas de cada desafio
   'ia/ambiente.js',            // "Preparar ambiente": o que instalar
 
+  'python.js',   // Python: lê o conteúdo de Python do curso de IA, sem copiar. Precisa vir depois dele
+
   // JavaScript ainda espera a lista de vídeos. Git e GitHub já tem.
   'javascript.js',
   'javascript-desafios-praticos.js',

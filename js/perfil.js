@@ -233,7 +233,7 @@ const Perfil = {
 
   /* ---------- a ficha (usada no Meu perfil e na página pública) ---------- */
   ficha(x, { extras = '', todas = 12 } = {}) {
-    const curso = x.curso_atual ? Catalogo.cursos[x.curso_atual]?.nome || x.curso_atual : '';
+    const curso = Object.hasOwn(Catalogo.cursos, String(x.curso_atual)) ? Catalogo.cursos[x.curso_atual].nome : '';   // só curso que existe
     const ganhas = new Set(Array.isArray(x.conquistas) ? x.conquistas.map(String) : []), lista = Progresso.listaConquistas().filter(c => ganhas.has(c.id)).sort((a, b) => b.raridade - a.raridade);
     const projetos = (Array.isArray(x.projetos) ? x.projetos : []).filter(p => p && typeof p.nome === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.data));
     const num = (nome, valor) => `<div><dt>${nome}</dt><dd>${valor}</dd></div>`, atual = Number(x.sequencia_atual) || 0;
@@ -285,7 +285,7 @@ function telaPerfil() {
       <div class="acoes"><button class="botao principal" data-acao="editarPerfil">${icone('lapis')}Editar perfil</button><button class="botao" data-acao="personalizar">${icone('estrela')}Moldura e título</button>${eu.publico ? `<button class="botao" data-acao="copiarLinkPerfil">${icone('link')}Copiar link do meu perfil</button>` : ''}</div></div>
     <section class="cartao">${Perfil.ficha(f, { extras: `<div><dt>Estudei nesta semana</dt><dd>${plural(dias, 'dia', 'dias')}</dd></div><div><dt>No Constante há</dt><dd>${tempo}</dd></div>` })}${linhaPrevisaoPerfil()}</section>
     <section class="cartao"><div class="titulo-secao"><h2>O que eu já sei fazer</h2><a class="link" href="#/projetos">Ver projetos</a></div>
-      ${sabe.length ? `<ul class="habilidades">${sabe.map(h => `<li class="sabe">${icone('certo')}<span>${esc(h.nome)}</span><small>${esc(h.curso.nome)}</small></li>`).join('')}</ul>` : '<p class="suave">Registre um desafio ou projeto e as suas habilidades aparecem aqui.</p>'}</section>
+      ${sabe.length ? `<ul class="habilidades">${sabe.map(h => `<li class="sabe">${icone('certo')}<span>${esc(h.nome)}</span><small>${esc(h.de)}</small></li>`).join('')}</ul>` : '<p class="suave">Registre um desafio ou projeto e as suas habilidades aparecem aqui.</p>'}</section>
     ${Nuvem.configurada() && !eu.conta ? '<p class="miudo">Quer mostrar o seu perfil para os amigos? <a href="#/ajustes/conta">Entre com uma conta grátis</a> e ligue "Perfil público".</p>' : ''}`;
 }
 

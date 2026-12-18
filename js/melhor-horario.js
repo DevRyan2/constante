@@ -42,7 +42,8 @@ const MelhorHorario = {
     }
     for (const h of d.historico) if (h.origem === 'player' && h.seg > 0 && h.quando >= desde && h.quando <= agora) this.repartir(video, h.quando, h.ate || h.quando + h.seg * 1000, h.seg);
     const item = quando => { if (!(quando >= desde && quando <= agora)) return; const { dia, minuto } = this.em(quando), k = `${dia}|${Math.floor(minuto / 120)}`; itens[k] = (itens[k] || 0) + 1; };
-    for (const f of Object.values(d.cursos)) { Object.values(f.videos).forEach(v => item(v.visto)); Object.values(f.temas).forEach(item); }
+    Reuso.videos().forEach(v => item(v.visto));
+    Reuso.temasFeitos().forEach(item);
     Pratica.feitos().forEach(f => item(f.quando));
 
     const porDia = {};

@@ -146,7 +146,10 @@ const Assistir = {
       this.amostrar();
       this.ultimo = null;
       if (s === 2) this.guardarPosicao();
-      if (s === 0) { this.dados().pos = 0; this.posSalva = 0; Estado.salvar(); this.mostrarSobre('fim'); }
+      if (s === 0) {
+        this.dados().pos = 0; this.posSalva = 0; Estado.salvar();
+        this.mostrarSobre('fim');
+      }
     }
     this.atualizarInfo();
     MiniCheck.player(s);
@@ -187,7 +190,7 @@ const Assistir = {
       if (!d.visto) Interface.aviso('Você já viu 90% desta aula. Marque como assistida quando quiser.', 'certo');
       return this.atualizarInfo();
     }
-    d.visto = Date.now();
+    Reuso.marcar(v);
     mudou();
     const ganho = `+${decimal(Progresso.vale(curso, v), 2)}%`;
     Interface.aviso(`Aula concluída: você assistiu 90% dela. ${ganho} em ${curso.nome}.`, 'certo', { tempo: 7000 });
@@ -341,7 +344,7 @@ function infoAssistir(curso, v) {
     <div class="acoes">
       <button class="botao ${visto ? '' : 'principal'}" data-acao="video" data-id="${v.id}">${icone('certo')}${visto ? 'Desmarcar' : 'Marcar como assistido'}</button>
       ${proxima ? `<a class="botao" href="${esc(linkAssistir(curso, proxima))}" ${abreFora(curso, proxima)}>Próxima aula${icone('seta')}</a>` : ''}
-    </div>`;
+    </div>${Reuso.linhaDoVideo(v)}`;
 }
 
 function momentosHtml(nota) {

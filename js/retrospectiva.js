@@ -31,10 +31,8 @@ const Retro = {
   xp(ini, fim) {
     const d = Estado.dados, dentro = dia => dia >= ini && dia <= fim, tabela = q => q < d.xpDesde ? XP_ANTIGO : XP;
     let t = Math.floor(d.sessoes.filter(s => dentro(s.dia)).reduce((s, x) => s + x.seg, 0) / 60) * XP.minuto;
-    for (const [id, ficha] of Object.entries(d.cursos)) {
-      for (const [v, x] of Object.entries(ficha.videos)) if (noPeriodo(x.visto, ini, fim)) t += tabela(x.visto).video[nivelParaXp(Catalogo.cursos[id]?.porId[v]) || 'minimo'];
-      for (const q of Object.values(ficha.temas)) if (noPeriodo(q, ini, fim)) t += tabela(q).topico;
-    }
+    for (const x of Reuso.videos()) if (noPeriodo(x.visto, ini, fim)) t += tabela(x.visto).video[nivelParaXp(x.video) || 'minimo'];
+    for (const q of Reuso.temasFeitos()) if (noPeriodo(q, ini, fim)) t += tabela(q).topico;
     t += Object.entries(d.dias).filter(([dia, x]) => dentro(dia) && x.fechado).length * XP.dia + Progresso.voltasPremiadas().filter(dentro).length * XP.volta;
     if (apoio().xpRevisao) t += somaDosDias(ini, fim, dia => dia >= XP_REVISAO_DESDE ? Math.min(Progresso.revisoesDeVideo(dia), MAXIMO_REVISOES) : 0) * XP.revisao;
     t += Pratica.feitos().filter(f => dentro(f.dia)).reduce((s, f) => s + (XP_PRATICA[f.tipo] || 0), 0);
@@ -69,7 +67,7 @@ const Retro = {
       videos: dias.reduce((t, x) => t + (vid[x] || 0), 0), exercicios: praticas.filter(f => f.tipo === 'exercicio').length, desafios: praticas.filter(f => f.tipo === 'desafio').length,
       projetos: d.projetos.filter(p => dentro(p.data)).length, dominados: Object.values(d.caderno.dominados).filter(dentro).length, revisoes: dias.reduce((t, x) => t + Progresso.revisoesDoDia(x), 0),
       xp: this.xp(ini, fim), foco: Math.round(dias.reduce((t, x) => t + (seg[x] || 0), 0)), missoes,
-      conquistas: ganhos(d.conquistas), itens: ganhos(d.visual.liberados), chefoes: Object.entries(d.chefoes).filter(([, x]) => quando(x.vencido)).map(([k]) => k),
+      conquistas: ganhos(d.conquistas), itens: ganhos(d.visual.liberados), chefoes: Object.entries(d.chefoes).filter(([, x]) => quando(x.vencido)).map(([k, x]) => x.onde || k),
       forte: forte && pontos[forte] > 0 ? forte : '', diaSemana: dias.length >= 4 ? semana.indexOf(Math.max(...semana)) : -1, horario: h.situacao === 'pronto' ? h.melhor : -1,
       voltou: Progresso.voltas().some(v => dentro(v.dia) && v.fora >= apoio().retornoDias),
     };

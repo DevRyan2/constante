@@ -95,7 +95,7 @@ const Recomendador = {
     const pode = ex => this.livre(ex, liberados);
     return [
       ...this.fixos(curso).filter(pode).map(e => ({ base: `f:${e.id}`, grupo: `f:${e.id}`, nivel: e.nivel, topicos: e.topicos })),
-      ...this.modelos(curso).filter(pode).flatMap(m => m.cenarios.map((_, i) => ({ base: `m:${m.id}:${i}`, grupo: `m:${m.id}`, nivel: m.nivel, topicos: m.topicos }))),
+      ...this.modelos(curso).filter(pode).flatMap(m => m.cenarios.map((c, i) => c && { base: `m:${m.id}:${i}`, grupo: `m:${m.id}`, nivel: m.nivel, topicos: m.topicos }).filter(Boolean)),
     ];
   },
   // Curso sem nenhum exercício cadastrado não mostra a aba Exercícios.
@@ -103,7 +103,7 @@ const Recomendador = {
   contagem(curso) {
     const liberados = this.liberados(curso), fixos = this.fixos(curso), modelos = this.modelos(curso);
     return {
-      fixos: fixos.length, modelos: modelos.length, cenarios: modelos.reduce((n, m) => n + m.cenarios.length, 0),
+      fixos: fixos.length, modelos: modelos.length, cenarios: modelos.reduce((n, m) => n + m.cenarios.filter(Boolean).length, 0),
       desafios: (Catalogo.desafios[curso.id] || []).length, liberados: this.candidatos(curso, liberados).length,
     };
   },
@@ -131,6 +131,8 @@ const Recomendador = {
       ultimoGrupo[h.chave.split(':').slice(0, 2).join(':')] = h.dia;
       (h.topicos || []).forEach(t => { ultimoTopico[t] = h.dia; });
     }
+    // Feito no outro curso que tem o mesmo exercício (js/reuso.js): também fica para depois.
+    for (const f of Reuso.feitasNoOutro(curso)) if (f.tipo === 'exercicio' && !(ultimaVez[base(f.id)] > f.dia)) ultimaVez[base(f.id)] = f.dia;
     const ha = quando => (quando ? diasEntre(quando, dia) : Infinity);
 
     let melhor = null;

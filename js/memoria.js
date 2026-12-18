@@ -20,7 +20,11 @@ Object.assign(Progresso, {
   // Tudo que está salvo de vídeos, com o vídeo do curso dono: [{ curso, video, dados }]
   videosSalvos() {
     return Object.entries(Estado.dados.cursos).flatMap(([id, ficha]) => Object.entries(ficha.videos)
-      .map(([v, dados]) => ({ curso: Catalogo.cursos[id], video: Catalogo.cursos[id]?.porId[v], dados })).filter(x => x.video));
+      .map(([v, dados]) => {
+        const video = Catalogo.cursos[id]?.porId[v], curso = video && Catalogo.cursos[Reuso.cursoDe(video)];
+        // Vídeo de dois cursos: aparece uma vez, pelo curso em que foi concluído primeiro (js/reuso.js).
+        return curso?.porId[v] ? { curso, video: curso.porId[v], dados } : { curso: Catalogo.cursos[id], video, dados };
+      }).filter(x => x.video));
   },
   // O resumo coloca o vídeo nas revisões. Apagar o texto tira, a não ser que você tenha usado "Colocar na revisão".
   guardarResumo(video, texto) {
@@ -88,7 +92,7 @@ Object.assign(Progresso, {
   vitorias(dia = chaveDia()) {
     const d = Estado.dados.dias[dia] || {}, no = quando => quando && chaveDia(new Date(quando)) === dia;
     const videos = this.videosDoDia(dia), foco = this.segundosDoDia(dia), revisoes = this.revisoesDoDia(dia);
-    const topicos = Object.values(Estado.dados.cursos).flatMap(f => Object.values(f.temas)).filter(no).length;
+    const topicos = Reuso.temasFeitos().filter(no).length;
     const resumos = this.videosSalvos().filter(x => no(x.dados.resumo?.em)).length, conquistas = Object.values(Estado.dados.conquistas).filter(no).length;
     return [
       d.fechado && d.dificil && ['lua', 'Venceu um dia difícil'],
@@ -155,13 +159,13 @@ Object.assign(Progresso, {
       const pct = this.percentualModulo(curso, m), chave = `${curso.id}-${m.id}`, marco = [75, 50, 25].find(n => pct >= n) || 0;
       if (marco > (marcos[chave] || 0)) {
         marcos[chave] = marco;
-        if (pct < 100) novos.push({ tipo: 'marco', mini: true, titulo: `${m.nome}: ${marco}%`, texto: CAMINHO_MODULO[marco] });
+        if (pct < 100 && Reuso.andouAqui(m.videos)) novos.push({ tipo: 'marco', mini: true, titulo: `${m.nome}: ${marco}%`, texto: CAMINHO_MODULO[marco] });
       }
       for (const [is, s] of m.secoes.entries()) {
         const id = `${curso.id}-${im}-${is}`;
         if (marcos[id] || s.videos.length < 2 || !s.videos.every(v => this.visto(curso, v))) continue;
         marcos[id] = 1;
-        if (pct < 100) novos.push({ tipo: 'marco', mini: true, titulo: 'Seção completa', texto: `${s.nome}, de ${m.nome}.` });
+        if (pct < 100 && Reuso.andouAqui(s.videos)) novos.push({ tipo: 'marco', mini: true, titulo: 'Seção completa', texto: `${s.nome}, de ${m.nome}.` });
       }
     }
     // Um aviso só por vez. O do módulo vale mais que o da seção.

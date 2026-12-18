@@ -121,7 +121,7 @@ const Travado = {
   },
   paraRefazer(chave) {
     const [curso, tipo, id] = chave.split('|'), lista = Estado.dados.refazer;
-    if (lista.some(r => r.chave === chave)) return;
+    if (lista.some(r => Caderno.mesma(r.chave, chave))) return;   // o mesmo exercício em dois cursos: uma linha só
     lista.push({ chave, curso, tipo, id, dia: chaveDia() });
     Estado.salvar();
   },

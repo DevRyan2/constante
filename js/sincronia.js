@@ -301,7 +301,7 @@ const Sincronia = {
       Estado.dados = dados;
       const videos = Object.values(dados.cursos).flatMap(f => Object.values(f.videos));
       const dias = [...Object.keys(dados.dias), ...dados.sessoes.map(s => s.dia), ...dados.historico.map(h => chaveDia(new Date(h.quando)))].sort();
-      return { xp: Progresso.xp(), videos: videos.filter(v => v.visto).length, notas: videos.filter(v => v.nota?.trim() || v.resumo?.texto?.trim()).length, conquistas: Object.keys(dados.conquistas).length, ultima: dias.at(-1) || '' };
+      return { xp: Progresso.xp(), videos: Reuso.videos().length, notas: videos.filter(v => v.nota?.trim() || v.resumo?.texto?.trim()).length, conquistas: Object.keys(dados.conquistas).length, ultima: dias.at(-1) || '' };
     } catch { return { xp: 0, videos: 0, notas: 0, conquistas: 0, ultima: '' }; } finally { Estado.dados = atual; }
   },
   perguntar(remoto) {

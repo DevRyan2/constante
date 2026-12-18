@@ -3,6 +3,7 @@
    ---------------------------------------------------------------------
    Copie este arquivo, dê outro nome e escreva esse nome em cursos/lista.js.
    Este arquivo aqui não é carregado pelo site.
+   Para um curso com o conteúdo de outro (como o Python), veja cursos/LEIA-ME.md.
    O exemplo abaixo funciona do jeito que está: é só trocar os dados.
 
    O essencial é a "lista": uma linha por vídeo, na ordem da playlist.

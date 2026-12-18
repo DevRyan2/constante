@@ -28,7 +28,7 @@ const Previsao = {
   ganhoPorDia(curso) {
     const mapa = {};
     for (const m of curso.modulos) for (const x of m.conta) {
-      const quando = x.tipo === 'topico' ? Estado.curso(curso.id).temas[x.id] : Estado.verVideo(x).visto;
+      const quando = x.tipo === 'topico' ? Reuso.temas(curso)[x.id] : Estado.verVideo(x).visto;
       if (!quando) continue;
       const dia = chaveDia(new Date(quando));
       mapa[dia] = (mapa[dia] || 0) + Progresso.vale(curso, x);

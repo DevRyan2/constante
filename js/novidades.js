@@ -30,12 +30,15 @@
 const NOVIDADES = [
   {
     dia: '2026-12-18', itens: [
+      { versao: 77, titulo: 'Curso de Python', destaque: 1, texto: 'Só a linguagem, do zero até orientação a objetos.', ir: '#/py' },
+      { versao: 80, titulo: 'Progresso compartilhado', destaque: 2, texto: 'Aula feita no Python ou no curso de IA vale nos dois.', ir: '#/py/aulas' },
+      { versao: 77, titulo: 'Anotação nos dois cursos', destaque: 3, texto: 'O mesmo vídeo guarda a mesma nota. O XP conta uma vez.', ir: '#/py/aulas' },
       { versao: 76, titulo: 'Checklist de carreira', texto: 'GitHub, LinkedIn e currículo: marque o que já fez.', ir: '#/carreira/checklist' },
       { versao: 75, titulo: 'README e portfólio', texto: 'Um README por projeto e uma página sua em um arquivo.', ir: '#/projetos' },
-      { versao: 74, titulo: 'Currículo de uma página', destaque: 3, texto: 'Monte o seu, compare com a vaga e salve em PDF ou Word.', ir: '#/carreira' },
-      { versao: 73, titulo: 'Retrospectiva do mês', destaque: 2, texto: 'O seu mês em cartões, e uma imagem para guardar.', ir: '#/retrospectiva' },
+      { versao: 74, titulo: 'Currículo de uma página', destaque: 6, texto: 'Monte o seu, compare com a vaga e salve em PDF ou Word.', ir: '#/carreira' },
+      { versao: 73, titulo: 'Retrospectiva do mês', destaque: 5, texto: 'O seu mês em cartões, e uma imagem para guardar.', ir: '#/retrospectiva' },
       { versao: 72, titulo: 'Chefão do módulo', texto: 'Terminou os vídeos? Um desafio final, só se você quiser.', ir: '#/{curso}/aulas' },
-      { versao: 71, titulo: 'Missões da semana', destaque: 1, texto: 'Três metas leves, no seu ritmo, toda segunda-feira.', ir: '#/{curso}/hoje' },
+      { versao: 71, titulo: 'Missões da semana', destaque: 4, texto: 'Três metas leves, no seu ritmo, toda segunda-feira.', ir: '#/{curso}/hoje' },
       { versao: 66, titulo: 'Quando você termina', texto: 'Uma estimativa para cada curso, pelo seu ritmo real.', ir: '#/{curso}/estatisticas' },
       { versao: 67, titulo: 'Seu melhor horário', texto: 'Descubra em que parte do dia você rende mais.', ir: '#/estatisticas' },
       { versao: 69, titulo: 'Caderno de erros', texto: 'O que ficou confuso volta até ficar fácil. Só você vê.', ir: '#/caderno' },

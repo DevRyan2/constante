@@ -52,10 +52,11 @@ const Historico = {
     const vistos = new Map();
     for (const h of [...this.lista()].reverse()) {
       const a = this.achar(h);
-      if (!a || !cursos.includes(a.curso) || vistos.has(`${h.curso}|${h.video}`)) continue;
+      const chave = a && cursos.length > 1 ? Reuso.chaveVideo(h.curso, h.video) : `${h.curso}|${h.video}`;   // o mesmo vídeo em dois cursos: uma linha só
+      if (!a || !cursos.includes(a.curso) || vistos.has(chave)) continue;
       const d = Estado.verVideo(a.video), p = d.player;
       if (d.visto || !p || p.pos < 5 || (p.dur && p.pos > p.dur - 10)) continue;
-      vistos.set(`${h.curso}|${h.video}`, { ...a, pos: p.pos });
+      vistos.set(chave, { ...a, pos: p.pos });
     }
     return [...vistos.values()].slice(0, 8);
   },

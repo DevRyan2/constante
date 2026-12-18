@@ -303,6 +303,8 @@ A janela aparece **toda vez que a página é carregada no dia da novidade**, com
 | `cursos/ia/simulados.js` | LLMs, RAG e agentes, quase tudo com respostas simuladas |
 | `cursos/ia/matematica-dados.js` | Matemática, NumPy e Pandas |
 | `cursos/ia/projetos.js` | Mini-projetos que fecham as fases |
+| `cursos/python.js` | Python: lê as aulas e os exercícios de Python do curso de IA, sem copiar |
+| `cursos/LEIA-ME.md` | Os três jeitos de fazer um curso e como funciona o reaproveitamento |
 | `cursos/git.js` | Git e GitHub: os 13 vídeos em lista de texto, o que cada um ensina, missões e "Falta aprender" |
 | `cursos/git-exercicios.js` | Exercícios e desafios de Git, sem terminal (o terminal é opcional) |
 | `cursos/javascript.js` | Curso pronto, esperando a lista de vídeos |
@@ -311,6 +313,7 @@ A janela aparece **toda vez que a página é carregada no dia da novidade**, com
 | `cursos/ia/desafios-praticos.js`, `cursos/git-desafios-praticos.js`, `cursos/javascript-desafios-praticos.js` | Desafios práticos (mini-projetos) e as habilidades de *O que eu já sei fazer* |
 | `ferramentas/importar-playlist.py` | Transforma o link de uma playlist do YouTube nas linhas da lista |
 | `js/catalogo.js` | Recebe os cursos, confere e calcula os pesos |
+| `js/reuso.js` | Curso feito com o conteúdo de outro: monta, guarda e conta cada coisa uma vez só |
 | `js/migracao.js` | Traz o progresso da versão anterior |
 | `js/util.js` | Funções pequenas de data, texto e sorteio |
 | `js/estado.js` | Salvar, carregar, exportar e importar |
@@ -366,6 +369,18 @@ O curso está em `cursos/git.js`, com os 13 vídeos da playlist do Curso em Víd
 Enquanto não tem vídeos, ele aparece como *Em breve*, com o ícone dele, na tela inicial, no menu lateral e na lista de cursos do Pomodoro, mas não abre. Abra `cursos/javascript.js` e preencha `modulos` como no `MODELO.js`: com o primeiro vídeo, ele passa a abrir sozinho. Não mude o `id`.
 
 **O mesmo conteúdo em dois cursos:** um módulo com `usar: 'javascript'` mostra os vídeos do curso de JavaScript. Marcar em um conta nos dois.
+
+## Curso Python
+
+Para quem quer só a linguagem: 183 vídeos em 4 módulos, cerca de 53 horas. O conteúdo é o do módulo Python do curso de Engenharia de IA, lido de lá (`cursos/python.js`). SQL, bancos de dados, IA e ciência de dados ficam de fora, e os exercícios que falam disso também.
+
+- **Progresso compartilhado:** vídeo, tópico, exercício, desafio ou chefão feito em um curso aparece feito no outro, na hora. Desmarcar também vale para os dois (o site avisa antes).
+- **Cada curso tem a própria conta:** porcentagem, mapa, previsão e checklist. A prática obrigatória conta só no curso em que você estudou.
+- **Nada conta em dobro:** o mesmo vídeo, tópico, exercício, desafio ou chefão feito nos dois vale XP, conquistas gerais e totais uma vez só.
+- **Anotações, resumos, revisões e o minuto em que você parou** são do vídeo: aparecem nos dois cursos.
+- O endereço é `#/py`. Links antigos com `#/python` continuam abrindo o curso de IA.
+
+Como funciona por dentro: `cursos/LEIA-ME.md`.
 
 ## Adicionar um curso
 

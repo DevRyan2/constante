@@ -88,7 +88,7 @@ function secoesNoMapa(curso, m) {
 // Uma fase dentro do módulo: itens para marcar e o mini-projeto que fecha.
 function faseDoMapa(curso, m, e, unica) {
   const itens = Progresso.itensDoModulo(m, [e.fase]), situacao = Progresso.situacaoFase(curso, m, e), chave = `fase-${curso.id}-${m.id}-${e.fase}`;
-  const feitos = itens.filter(i => Progresso.itemFeitoEm(curso, i)).length, projeto = Catalogo.desafios[curso.id].find(d => d.id === e.projeto);
+  const feitos = itens.filter(i => Progresso.itemFeitoEm(curso, i)).length, projeto = e.projeto && (Catalogo.desafios[curso.id].find(d => d.id === e.projeto) || Pratica.desafio(curso, e.projeto));
   const dona = e.modulo === m.id;   // o projeto aparece uma vez só, no módulo principal da fase
   const trava = projeto && Recomendador.bloqueio(curso, projeto);   // só abre depois dos vídeos e itens que ele pede
   const abrir = !projeto ? '' : trava ? ` <span class="trava">${icone('cadeado')}${esc(trava.texto)}</span>` : ` <button class="link" data-acao="abrirProjeto" data-id="${projeto.id}">Abrir o projeto</button>`;

@@ -22,7 +22,7 @@ const Progresso = {
     return Estado.curso(curso.id).pesosModulos[modulo.id] ?? modulo.peso;
   },
   visto(curso, video) {
-    return Boolean(Estado.verVideo(video).visto);
+    return Boolean(Estado.verVideo(video).visto) && !(Reuso.semRepetir && Reuso.repetido(video));
   },
   feito(curso, x) {
     return x.tipo === 'topico' ? this.topicoFeito(curso, x) : this.visto(curso, x);
@@ -84,12 +84,12 @@ const Progresso = {
 
   itensRoadmap: curso => curso.roadmap?.itens || [],
   topicoFeito(curso, topico) {
-    return Boolean(Estado.curso(curso.id).temas[topico.id]);
+    return Boolean(Reuso.temas(curso)[topico.id]);
   },
   // Quando o item ficou completo (todas as partes marcadas), ou 0.
   // Um item ligado a outro curso também fica completo quando aquele curso chega a 100%.
   itemFeitoEm(curso, item) {
-    const marcas = item.partes.map(p => Estado.curso(curso.id).temas[p.id] || 0);
+    const temas = Reuso.temas(curso), marcas = item.partes.map(p => temas[p.id] || 0);
     if (marcas.every(Boolean)) return Math.max(...marcas);
     const outro = Catalogo.cursos[item.curso];
     return outro && this.percentual(outro) === 100 ? Math.max(1, ...outro.videos.map(v => Estado.verVideo(v).visto || 0)) : 0;
@@ -180,11 +180,12 @@ const Progresso = {
   sessoes(cursoId) {
     return cursoId ? Estado.dados.sessoes.filter(s => s.curso === cursoId) : Estado.dados.sessoes;
   },
-  // Datas dos vídeos vistos. Vídeo emprestado aparece nos dois cursos, mas conta uma vez só no total.
+  // Datas dos vídeos vistos. Sem curso, cada vídeo conta uma vez. Com curso, só os concluídos de verdade nele:
+  // o que aparece feito porque foi visto no outro curso não é atividade deste (js/reuso.js).
   datasDeVideos(cursoId) {
     const curso = Catalogo.cursos[cursoId];
-    const fichas = curso ? curso.videos.map(v => Estado.verVideo(v)) : this.fichas(cursoId).flatMap(f => Object.values(f.videos));
-    return fichas.filter(v => v.visto).map(v => chaveDia(new Date(v.visto)));
+    const datas = curso ? curso.videos.map(v => Reuso.feitoAqui(v)) : Reuso.videos().map(v => v.visto);
+    return datas.filter(Boolean).map(quando => chaveDia(new Date(quando)));
   },
   videosDoDia(dia, cursoId) {
     return this.datasDeVideos(cursoId).filter(d => d === dia).length;
@@ -346,10 +347,8 @@ const Progresso = {
   xp() {
     let total = Math.floor(this.totais().tudo / 60) * XP.minuto;
     const tabela = quando => quando < Estado.dados.xpDesde ? XP_ANTIGO : XP;
-    for (const [id, ficha] of Object.entries(Estado.dados.cursos)) {
-      for (const [video, v] of Object.entries(ficha.videos)) if (v.visto) total += tabela(v.visto).video[nivelParaXp(Catalogo.cursos[id]?.porId[video]) || 'minimo'];
-      for (const quando of Object.values(ficha.temas)) if (quando) total += tabela(quando).topico;
-    }
+    for (const v of Reuso.videos()) total += tabela(v.visto).video[nivelParaXp(v.video) || 'minimo'];
+    for (const quando of Reuso.temasFeitos()) total += tabela(quando).topico;
     return total + Object.values(Estado.dados.dias).filter(d => d.fechado).length * XP.dia + this.voltasPremiadas().length * XP.volta + this.xpRevisoes() + Pratica.xp() + Caderno.xp() + Missoes.xp();
   },
   // Cada nível pede 100 XP a mais que o anterior: 100, 200, 300...
@@ -375,8 +374,7 @@ const Progresso = {
     const listas = dias.filter(d => Object.values(d.listas || {}).some(l => l.checklist)).length;
     const doDia = {};
     for (const s of completos) doDia[s.dia] = (doDia[s.dia] || 0) + 1;
-    const cursos = Object.values(Catalogo.cursos), videos = this.datasDeVideos().length;
-    const modulos = cursos.flatMap(x => x.modulos.map(m => [x, m])).filter(([x, m]) => m.conta.length && this.percentualModulo(x, m) === 100).length;
+    const videos = this.datasDeVideos().length, modulos = Reuso.modulosCompletos();
     const voltei = voltas.some(v => v.fora >= Estado.dados.config.apoio.retornoDias);
     const { resumos, revisoes, longas } = this.memoria(), anotados = this.diasAnotados().length, semanas = this.semanasCumpridas(), olhadas = Object.values(Estado.dados.semanas).filter(s => s.olhada && s.olhada !== 'pulou').length;
     // De um recurso desligado em Ajustes só aparecem as que você já ganhou.
@@ -450,18 +448,22 @@ const Progresso = {
   // As de um curso. O roadmap só entra se o curso tiver um. Curso ainda vazio não tem nenhuma.
   conquistasDoCurso(curso) {
     if (!curso.modulos.some(m => m.conta.length)) return [];
-    const pct = this.percentual(curso), mapa = this.percentualRoadmap(curso), c = this.conquista;
+    // "repetida": atingida só porque o conteúdo em comum foi feito no outro curso. A conquista é sua do mesmo jeito,
+    // mas não conta de novo para as molduras e os títulos (js/visual-catalogo.js).
+    const c = (...x) => this.conquista(...x), com = (x, real) => Object.assign(x, { repetida: x.atingiu && real < x.meta });
+    const pct = this.percentual(curso), pctReal = Reuso.percentualSemRepetir(curso), mapa = this.percentualRoadmap(curso);
     const notas = curso.videos.filter(v => Estado.verVideo(v).nota?.trim()).length;
-    const vistos = curso.videos.filter(v => this.visto(curso, v)).length;
+    const vistos = curso.videos.filter(v => this.visto(curso, v)).length, vistosReais = curso.videos.filter(v => this.visto(curso, v) && !Reuso.repetido(v)).length;
     return [
-      c(`${curso.id}-video-1`, curso.nome, 'Primeiro Vídeo', 'play', vistos, 1, 'vídeo assistido'),
-      ...[[25, 1], [50, 2], [75, 2], [100, 3]].map(([n, r]) => c(`${curso.id}-pct-${n}`, curso.nome, n === 100 ? 'Curso completo' : `${n}% do curso`, 'bandeira', pct, n, '% concluído', r)),
-      ...(curso.modulos.length > 1 ? curso.modulos.filter(m => m.conta.length).map(m => c(`${curso.id}-mod-${m.id}`, curso.nome, `${m.nome}: completo`, m.icone || 'bandeira', this.percentualModulo(curso, m), 100, '% do módulo', 1)) : []),
-      ...(curso.roadmap ? [
+      com(c(`${curso.id}-video-1`, curso.nome, 'Primeiro Vídeo', 'play', vistos, 1, 'vídeo assistido'), vistosReais),
+      ...[[25, 1], [50, 2], [75, 2], [100, 3]].map(([n, r]) => com(c(`${curso.id}-pct-${n}`, curso.nome, n === 100 ? 'Curso completo' : `${n}% do curso`, 'bandeira', pct, n, '% concluído', r), pctReal)),
+      ...(curso.modulos.length > 1 ? curso.modulos.filter(m => m.conta.length).map(m => com(c(`${curso.id}-mod-${m.id}`, curso.nome, `${m.nome}: completo`, m.icone || 'bandeira', this.percentualModulo(curso, m), 100, '% do módulo', 1), Reuso.moduloSemRepetir(curso, m))) : []),
+      // Curso feito com o conteúdo de outro: anotação e mapa já têm conquista no curso de onde o conteúdo vem.
+      ...(curso.roadmap && !curso.fonte ? [
         c(`${curso.id}-trilha-25`, curso.nome, 'Além do curso', 'mapa', mapa, 25, '% do mapa', 1),
         c(`${curso.id}-trilha-100`, curso.nome, 'Mapa completo', 'mapa', mapa, 100, '% do mapa', 3),
       ] : []),
-      c(`${curso.id}-notas-10`, curso.nome, 'Caderno cheio', 'nota', notas, 10, 'vídeos com anotação'),
+      ...(curso.fonte ? [] : [c(`${curso.id}-notas-10`, curso.nome, 'Caderno cheio', 'nota', notas, 10, 'vídeos com anotação')]),
     ];
   },
   // Sem curso: a central completa. Com curso: as gerais mais as dele.

@@ -181,7 +181,7 @@ function telaAulas(curso) {
   const busca = UI.busca.trim().toLowerCase(), vistos = curso.videos.filter(v => Progresso.visto(curso, v)).length;
   const resta = Progresso.tempoDeVideo(curso, curso.videos.filter(v => !Progresso.visto(curso, v)));
   const passa = v => (!busca || v.titulo.toLowerCase().includes(busca)) && (UI.filtro === 'todos' || (UI.filtro === 'faltam' && !Progresso.visto(curso, v)) || (UI.filtro === 'essenciais' && v.nivel === 'alto') || (UI.filtro === 'notas' && Estado.verVideo(v).nota?.trim()));
-  const filtrando = busca || UI.filtro !== 'todos';
+  const filtrando = busca || UI.filtro !== 'todos', todas = Reuso.linhaDasAulas(curso, curso.videos);
   if (!curso.videos.length) return `<div class="titulo-tela"><h1>Aulas</h1></div><section class="cartao">${cursoVazio(curso)}</section>`;
   const modulos = curso.modulos.map((m, im) => {
     let parte = '';   // título que separa blocos de seções, como "Orientação a objetos"
@@ -196,10 +196,10 @@ function telaAulas(curso) {
     }).join('');
     if (!secoes) return '';
     const pct = Progresso.percentualModulo(curso, m), semDuracao = m.videos.filter(v => !Progresso.duracaoVideo(curso, v)).length;
-    return `<section class="cartao modulo"><header><div><h2>${esc(m.nome)}</h2><p class="suave">${plural(m.videos.length, 'vídeo', 'vídeos')}, ${duracao(Progresso.tempoDeVideo(curso, m.videos))}${semDuracao ? ` (sem contar ${semDuracao} com duração a confirmar)` : ''}.</p></div>${anel(pct, { tamanho: 64, traco: 6, dentro: `<b>${decimal(pct, 0)}%</b>` })}</header>${secoes}${filtrando ? '' : cartaoChefao(curso, m)}</section>`;
+    return `<section class="cartao modulo"><header><div><h2>${esc(m.nome)}</h2><p class="suave">${plural(m.videos.length, 'vídeo', 'vídeos')}, ${duracao(Progresso.tempoDeVideo(curso, m.videos))}${semDuracao ? ` (sem contar ${semDuracao} com duração a confirmar)` : ''}.${todas ? '' : ` ${Reuso.linhaDasAulas(curso, m.videos)}`}</p></div>${anel(pct, { tamanho: 64, traco: 6, dentro: `<b>${decimal(pct, 0)}%</b>` })}</header>${secoes}${filtrando ? '' : cartaoChefao(curso, m)}</section>`;
   }).join('');
   const semVideo = curso.modulos.filter(m => !m.videos.length && m.conta.length);
-  return `<div class="titulo-tela"><div><h1>Aulas</h1><p class="suave">${vistos} de ${curso.videos.length} vídeos assistidos${resta ? `, faltam ${duracao(resta)}` : ''}.</p></div>${abasDeAulas(curso, 'aulas')}</div>
+  return `<div class="titulo-tela"><div><h1>Aulas</h1><p class="suave">${vistos} de ${curso.videos.length} vídeos assistidos${resta ? `, faltam ${duracao(resta)}` : ''}.${todas ? ` ${todas}` : ''}</p></div>${abasDeAulas(curso, 'aulas')}</div>
     <div class="filtros"><input type="search" id="busca" placeholder="Buscar vídeo" aria-label="Buscar vídeo" value="${esc(UI.busca)}" data-digitou="busca">
       <div class="grupo" role="group" aria-label="Filtro">${[['todos', 'Todos'], ['faltam', 'Faltam'], ['essenciais', 'Essenciais'], ['notas', 'Com anotação']].map(([id, n]) => `<button data-acao="filtro" data-id="${id}" aria-pressed="${UI.filtro === id}">${n}</button>`).join('')}</div></div>
     ${modulos || '<div class="cartao vazio"><p>Nenhum vídeo com esse filtro.</p></div>'}
@@ -218,7 +218,7 @@ function janelaVideo(curso, v) {
     <label class="campo"><span>Anotações</span><textarea id="nota" rows="9" data-digitou="nota" data-id="${v.id}" placeholder="O que você aprendeu? O que ficou confuso?">${esc(d.nota || '')}</textarea></label>
     <div class="acoes">${botaoAssistir(curso, v)}<button class="botao" data-acao="video" data-id="${v.id}">${icone('certo')}${visto ? 'Desmarcar' : 'Marcar como assistido'}</button>
       <button class="botao" data-acao="estudarVideo" data-id="${v.id}">${icone('relogio')}Pomodoro neste vídeo</button>${botaoRevisao(v)}</div>
-    ${situacaoRevisao(v)}${Caderno.botao(Caderno.chaveDoVideo(v))}
+    ${situacaoRevisao(v)}${Reuso.linhaDoVideo(v)}${Caderno.botao(Caderno.chaveDoVideo(v))}
     ${!Dono.ligado() ? '' : `<details class="avancado" data-chave="avancado-video" ${UI.aberto('avancado-video')}><summary>${icone('ajustes')}Avançado${icone('abrir', 'giro')}</summary>
       <p class="miudo">Configurações desta aula. Não mudam o que você já estudou.${Dono.porNuvem() ? ' Com a nuvem, o que você muda aqui vale para todos (os arquivos dos cursos continuam sendo a base).' : ''}</p>
       ${v.falta?.includes('peso') ? `<p class="miudo">Peso provisório: a importância desta aula ainda não foi confirmada. Dá para mudar o peso aqui ou tirar o "?" da linha no arquivo do curso.</p>` : ''}
@@ -302,7 +302,7 @@ function corpoExercicio(curso, ex, prefixo) {
         : prever ? '' : bloco('solucao', 'Ver solução', 'codigo', `<p class="miudo">Tente por pelo menos 15 minutos antes. Existem outras soluções corretas.</p><div class="com-copia"><button class="botao pequeno" data-acao="copiar">${icone('copiar')}Copiar</button><pre class="codigo">${realcar(ex.solucao)}</pre></div>`)}
       ${ex.terminal ? bloco('terminal', 'Versão com terminal (opcional, mais difícil)', 'codigo', `<p class="miudo">O curso não usa terminal. Faça isto só depois da versão sem terminal, no PowerShell, dentro da pasta do repositório.</p><div class="com-copia"><button class="botao pequeno" data-acao="copiar">${icone('copiar')}Copiar</button><pre class="codigo">${esc(ex.terminal)}</pre></div>`) : ''}
     </div>
-    ${Travado.bloco(curso, ex, prefixo === 'semana' ? 's' : 'e')}
+    ${Catalogo.desafios[curso.id]?.some(d => d.id === ex.id) ? Reuso.linhaDaPratica(curso, 'projeto', ex.id) : Reuso.linhaDaPratica(curso, 'exercicio', ex.chave || `f:${ex.id}`)}${Travado.bloco(curso, ex, prefixo === 'semana' ? 's' : 'e')}
     ${ex.vitrine ? `<p class="miudo vitrine">${icone('bandeira')}<span>Terminou? Guarde o link do seu repositório (https://github.com/seu-usuario/nome-do-repositorio). Ele vai poder entrar na Vitrine de projetos.</span></p>` : ''}`;
 }
 
@@ -310,7 +310,7 @@ const botoesDeNivel = curso => NIVEIS_INICIAIS.map(([id, nome]) => `<button clas
 
 function telaExercicios(curso) {
   const ex = Recomendador.doDia(curso), des = Recomendador.daSemana(curso), n = Recomendador.contagem(curso), opiniao = Estado.dados.exercicios[curso.id]?.atual?.opiniao;
-  const lib = Recomendador.liberados(curso), nomes = curso.nomesTopicos || {};
+  const lib = Recomendador.liberados(curso), nomes = curso.nomesTopicos || {}, feitas = new Set(Reuso.feitas(curso).filter(f => f.tipo === 'exercicio').map(f => f.id));
   const todos = Recomendador.fixos(curso), topicos = [...new Set(todos.map(e => e.topicos[0]))];
   const lista = UI.topico ? todos.filter(e => e.topicos.includes(UI.topico)) : [];
   return `<div class="titulo-tela"><div><h1>Exercícios</h1><p class="suave">${esc(curso.textoExercicios || 'Escolhidos pelo que você já estudou. Aqui não há nada para marcar: faça no seu editor e compare com o gabarito.')}</p></div></div>
@@ -324,13 +324,13 @@ function telaExercicios(curso) {
     </section>
     ${des ? `<section class="cartao pratica desafio"><div class="titulo-secao"><div><p class="suave">Desafio da semana, até ${dataCurta(somarDias(inicioDaSemana(chaveDia()), 6))}</p><h2>${esc(des.titulo)}</h2></div>${etiquetasExercicio(curso, des)}</div>
       <details class="revelar principal" data-chave="desafio-${des.id}" ${UI.aberto(`desafio-${des.id}`)}><summary>Abrir o desafio${icone('abrir', 'giro')}</summary><div>${corpoExercicio(curso, des, 'semana')}</div></details>
-      <footer><span class="miudo">Um mini-projeto para fazer em vários dias.</span><button class="botao" data-acao="outroDesafio">${icone('trocar')}Outro desafio</button></footer></section>` : ''}
+      <footer><span class="miudo">Um mini-projeto para fazer em vários dias.</span>${Catalogo.desafios[curso.id].length > 1 ? `<button class="botao" data-acao="outroDesafio">${icone('trocar')}Outro desafio</button>` : ''}</footer></section>` : ''}
     <section class="cartao">
       <div class="titulo-secao"><h2>Praticar por assunto</h2><span class="suave">${totalExercicios(n)}</span></div>
       <div class="topicos">${topicos.map(t => `<button data-acao="topico" data-id="${t}" aria-pressed="${UI.topico === t}" class="${t in lib ? '' : 'trancado'}">${t in lib ? '' : icone('cadeado')}${esc(nomes[t] || t)}</button>`).join('')}</div>
       ${lista.length ? `<ul class="banco">${lista.map(e => {
         const trava = Recomendador.bloqueio(curso, e, lib);
-        return `<li>${trava ? `<div class="trancado"><span>${icone('cadeado')}${esc(e.titulo)}</span><small>${esc(trava.texto)}</small></div>` : `<button data-acao="abrirExercicio" data-id="f:${e.id}"><span>${esc(e.titulo)}</span><small>${NOMES_NIVEL[e.nivel]}</small></button>`}</li>`;
+        return `<li>${trava ? `<div class="trancado"><span>${icone('cadeado')}${esc(e.titulo)}</span><small>${esc(trava.texto)}</small></div>` : `<button data-acao="abrirExercicio" data-id="f:${e.id}"><span>${feitas.has(`f:${e.id}`) ? icone('certo') : ''}${esc(e.titulo)}</span><small>${NOMES_NIVEL[e.nivel]}</small></button>`}</li>`;
       }).join('')}</ul>${lista.some(e => !Recomendador.livre(e, lib)) ? '<p class="miudo">Os que têm cadeado abrem quando você marcar como assistido o vídeo que ensina o assunto.</p>' : ''}` : '<p class="miudo">Escolha um assunto para ver a lista.</p>'}
     </section>
     ${cartaoDesafiosPraticos(curso)}`;

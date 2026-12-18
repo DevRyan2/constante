@@ -14,6 +14,7 @@
 
 const FUNCOES = [
   { id: 'cursos', icone: 'mapa', titulo: 'Cursos com caminho certo', texto: 'Cada curso mostra as aulas na ordem e quanto você já andou, para você nunca se perder.', ir: '#/' },
+  { id: 'curso-python', icone: 'python', titulo: 'Curso só de Python', texto: 'Para quem quer só a linguagem. As aulas em comum com o curso de IA já aparecem feitas.', ir: '#/py' },
   { id: 'assistir', icone: 'play', titulo: 'Assistir aqui mesmo', texto: 'Os vídeos tocam dentro do site e a aula se marca sozinha quando você vê 90% dela.', ir: '#/{curso}/aulas' },
   { id: 'continuar', icone: 'iniciar', titulo: 'Continuar de onde parou', texto: 'Parou um vídeo no meio? O Próximo passo leva você de volta ao minuto exato.', ir: '#/{curso}/hoje' },
   { id: 'pomodoro', icone: 'relogio', titulo: 'Pomodoro', texto: 'Um relógio de foco: 25 minutos estudando e uma pausa curta, para render sem cansar.', ir: '#/{curso}/hoje' },

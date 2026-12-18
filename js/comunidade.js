@@ -25,10 +25,8 @@ const Comunidade = {
   xpDaSemana() {
     const seg = inicioDaSemana(chaveDia()), desde = dataDaChave(seg).getTime(), d = Estado.dados;
     let xp = Math.floor(d.sessoes.filter(s => s.dia >= seg).reduce((t, s) => t + s.seg, 0) / 60) * XP.minuto;
-    for (const [id, ficha] of Object.entries(d.cursos)) {
-      for (const [video, v] of Object.entries(ficha.videos)) if (v.visto && v.visto >= desde) xp += XP.video[nivelParaXp(Catalogo.cursos[id]?.porId[video]) || 'minimo'];
-      for (const quando of Object.values(ficha.temas)) if (quando && quando >= desde) xp += XP.topico;
-    }
+    for (const v of Reuso.videos()) if (v.visto >= desde) xp += XP.video[nivelParaXp(v.video) || 'minimo'];
+    for (const quando of Reuso.temasFeitos()) if (quando >= desde) xp += XP.topico;
     xp += Object.entries(d.dias).filter(([dia, r]) => dia >= seg && r.fechado).length * XP.dia;
     xp += Progresso.voltasPremiadas().filter(dia => dia >= seg).length * XP.volta;
     if (apoio().xpRevisao) {

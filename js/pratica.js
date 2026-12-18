@@ -25,14 +25,17 @@ const Pratica = {
     const f = Estado.curso(curso.id), n = tipo === 'desafio' ? f.desafioCada : f.praticaCada;
     return Number.isFinite(n) && n >= 0 ? n : PADRAO_PRATICA[tipo];
   },
-  feitos: () => Object.entries(Estado.dados.praticas).flatMap(([curso, p]) => (p.feitos || []).map(f => ({ ...f, curso }))),
+  todos: () => Object.entries(Estado.dados.praticas).flatMap(([curso, p]) => (p.feitos || []).map(f => ({ ...f, curso }))),
+  // Para XP, conquistas e totais: o mesmo exercício feito em dois cursos conta uma vez só (js/reuso.js).
+  feitos: () => Reuso.praticas(Pratica.todos()),
   // Onde o bloco atual começou: a última prática que conta (um desafio vale também como exercício).
   inicioDoBloco(curso, tipo) {
     const fs = this.ver(curso.id).feitos.filter(f => tipo === 'exercicio' || f.tipo === 'desafio');
     return Math.max(Estado.dados.praticaDesde || 0, ...fs.map(f => f.quando));
   },
-  // Vídeo concluído = marcado como assistido (90% no player ou à mão).
-  videosDesde: (curso, t) => curso.videos.filter(v => (Estado.verVideo(v).visto || 0) > t).length,
+  // Vídeo concluído = marcado como assistido (90% no player ou à mão), neste curso. O que aparece feito porque foi
+  // concluído no outro curso não conta aqui: nem trava, nem destrava (js/reuso.js).
+  videosDesde: (curso, t) => curso.videos.filter(v => Reuso.contaNaPratica(v) > t).length,
 
   desafiosLiberados(curso) {
     const lib = Recomendador.liberados(curso);
@@ -70,7 +73,7 @@ const Pratica = {
     if (d.opcoes?.tipo === s.tipo && d.opcoes.dia === dia && d.opcoes.bloco === s.bloco) return d.opcoes.ids;
     let ids = [];
     if (s.tipo === 'desafio') {
-      const feitos = new Set(d.feitos.map(f => f.id)), lista = this.desafiosLiberados(curso);
+      const feitos = new Set(Reuso.feitas(curso).map(f => f.id)), lista = this.desafiosLiberados(curso);
       ids = [...lista.filter(x => !feitos.has(x.id)), ...lista.filter(x => feitos.has(x.id))].slice(0, 3).map(x => x.id);
     } else {
       // O recomendador de sempre, pedindo 3 diferentes (os assuntos das últimas aulas têm prioridade).
@@ -98,16 +101,17 @@ const Pratica = {
     d.opcoes = null;
     d.adiado = null;
     if (tipo === 'desafio') {
-      const x = this.desafio(curso, id);
-      Estado.dados.projetos.push({ id: `d-${agora}`, origem: 'desafio', curso: curso.id, ref: id, nome: x?.titulo || id, data: chaveDia(), descricao: texto, link });
+      const x = this.desafio(curso, id), jaEsta = Estado.dados.projetos.some(p => p.origem === 'desafio' && p.ref === id && p.curso !== curso.id && Reuso.chaveCaderno(`${p.curso}|d`) === Reuso.chaveCaderno(`${curso.id}|d`));
+      if (!jaEsta) Estado.dados.projetos.push({ id: `d-${agora}`, origem: 'desafio', curso: curso.id, ref: id, nome: x?.titulo || id, data: chaveDia(), descricao: texto, link });
     }
     mudou();
   },
 
   /* ---------- contas para XP, ofensiva e conquistas ---------- */
   xp() { return this.feitos().reduce((t, f) => t + (XP_PRATICA[f.tipo] || 0), 0); },
-  doDia(dia) { return this.feitos().filter(f => f.dia === dia).length; },
-  dias() { return this.feitos().map(f => f.dia); },
+  // Praticar de novo em outro curso também é estudar: no dia, conta.
+  doDia(dia) { return this.todos().filter(f => f.dia === dia).length; },
+  dias() { return this.todos().map(f => f.dia); },
   // Semanas seguidas com pelo menos 1 desafio. Sem punir: a semana atual ainda vazia não quebra a conta.
   sequenciaSemanas() {
     const semanas = new Set(this.feitos().filter(f => f.tipo === 'desafio').map(f => inicioDaSemana(f.dia)));
@@ -144,7 +148,7 @@ function corpoDesafio(curso, x) {
     <details class="revelar" data-chave="${chave}-dica" ${UI.aberto(`${chave}-dica`)}><summary>${icone('ideia')}Ver dica${icone('abrir', 'giro')}</summary><div><p>${esc(x.dica)}</p></div></details>
     <div class="caso conferir"><h4>Deu certo quando…</h4><ul>${x.deuCerto.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>
     ${x.turbinada ? `<details class="revelar" data-chave="${chave}-turbo" ${UI.aberto(`${chave}-turbo`)}><summary>${icone('raio')}Versão turbinada (opcional)${icone('abrir', 'giro')}</summary><div><p>${esc(x.turbinada)}</p></div></details>` : ''}
-    ${Travado.bloco(curso, x, 'd')}`;
+    ${Reuso.linhaDaPratica(curso, 'desafio', x.id)}${Travado.bloco(curso, x, 'd')}`;
 }
 
 // Formulário de registro do desafio: 1 ou 2 frases, link opcional.
@@ -226,7 +230,7 @@ function telaTrava(curso, v) {
 // No topo da tela de Exercícios: quanto falta, a sequência e o desafio relâmpago.
 function cartaoPratica(curso) {
   const ex = Pratica.situacao(curso, 'exercicio'), de = Pratica.situacao(curso, 'desafio'), trava = Pratica.trava(curso);
-  const feitos = Pratica.ver(curso.id).feitos, desafios = feitos.filter(f => f.tipo === 'desafio').length, seq = Pratica.sequenciaSemanas();
+  const feitos = Reuso.feitas(curso), desafios = feitos.filter(f => f.tipo === 'desafio').length, seq = Pratica.sequenciaSemanas();
   const linha = s => s.cada === 0 ? 'desligado em Ajustes' : !s.temLiberado ? 'ainda sem nada liberado pelo que você estudou' : s.devido ? 'agora' : `em ${plural(s.faltam, 'vídeo', 'vídeos')}`;
   const relampago = !trava && Pratica.relampago(curso);
   return `<section class="cartao pratica-resumo"><div class="titulo-secao"><h2>Prática</h2><span class="suave">${plural(desafios, 'desafio feito', 'desafios feitos')}${seq ? ` · ${plural(seq, 'semana seguida', 'semanas seguidas')} com desafio` : ''}</span></div>
@@ -242,7 +246,7 @@ function cartaoPratica(curso) {
 function cartaoDesafiosPraticos(curso) {
   const lista = Catalogo.praticos[curso.id] || [];
   if (!lista.length) return '';
-  const lib = Recomendador.liberados(curso), feitos = new Set(Pratica.ver(curso.id).feitos.filter(f => f.tipo === 'desafio').map(f => f.id));
+  const lib = Recomendador.liberados(curso), feitos = new Set(Reuso.feitas(curso).filter(f => f.tipo === 'desafio').map(f => f.id));
   return `<section class="cartao"><div class="titulo-secao"><h2>Desafios práticos</h2><span class="suave">${feitos.size} de ${lista.length} feitos</span></div>
     <ul class="banco">${lista.map(x => {
       const trava = Recomendador.bloqueio(curso, x, lib);

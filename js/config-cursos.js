@@ -47,7 +47,7 @@ const ConfigCursos = {
     for (const l of lista) {
       const curso = Catalogo.cursos[l?.curso], itens = curso ? curso.modulos.flatMap(m => m.conta) : [];
       const v = curso?.porId[l?.video], x = v || itens.find(i => i.id === l?.video);
-      if (!this.valido(l) || !x || (l.campo !== 'peso' && !v) || (v && v.dono !== curso.id)) { this.ignoradas++; continue; }
+      if (!this.valido(l) || !x || (l.campo !== 'peso' && !v) || (v && v.dono !== curso.id) || (v?.origem && l.campo !== 'peso')) { this.ignoradas++; continue; }   // num curso reaproveitado, só o peso é dele
       if (l.campo === 'peso') { pesos.push({ curso, x, valor: Number(l.valor) }); this.aplicadas.push(l); continue; }
       this.lembrar(v);
       if (l.campo === 'duracao') { v.duracao = l.valor; v.falta = (v.falta || []).filter(f => f !== 'duração'); }
@@ -55,6 +55,7 @@ const ConfigCursos = {
       if (l.campo === 'importancia') { v.nivel = l.valor; v.proporcao = PESOS_PADRAO[v.tipo]?.[l.valor] ?? v.proporcao; v.falta = (v.falta || []).filter(f => f !== 'peso'); tocados.add(curso); }
       this.aplicadas.push(l);
     }
+    for (const c of Reuso.derivados()) if (tocados.has(Catalogo.cursos[c.fonte])) tocados.add(c);
     for (const c of tocados) calcularPesos(c);   // importância nova: refaz as proporções
     // Peso exato de um item: o módulo mantém o total, e os outros itens dele se ajustam.
     const porModulo = new Map();
@@ -103,5 +104,5 @@ const ConfigCursos = {
 // nunca muda o XP de quem já assistiu (os totais e o XP ficam iguais).
 function nivelParaXp(v) {
   if (!v) return '';
-  return (typeof ConfigCursos === 'object' && ConfigCursos.originais.get(v)?.nivel) || v.nivel;
+  return (typeof ConfigCursos === 'object' && ConfigCursos.originais.get(v.origem || v)?.nivel) || v.nivel;
 }

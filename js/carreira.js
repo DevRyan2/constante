@@ -24,6 +24,8 @@ const MAXIMO_VERSOES = 5;   // além da principal
 const HABILIDADES_DO_MODULO = {
   'ia|python': [['Python', 'Linguagens'], ['Orientação a objetos', 'Conhecimentos']], 'ia|banco': [['SQL', 'Linguagens'], ['SQLite', 'Bancos de dados']],
   'ia|dados': [['Pandas', 'Bibliotecas'], ['NumPy', 'Bibliotecas']], 'ia|matematica': [['Estatística básica', 'Conhecimentos']], 'ia|llms': [['APIs de IA', 'Conhecimentos'], ['RAG', 'Conhecimentos']], 'ia|ml': [['scikit-learn', 'Bibliotecas']],
+  // Curso Python: os mesmos nomes do módulo de IA, para a sugestão não vir repetida.
+  'py|fundamentos': [['Lógica de programação', 'Conhecimentos']], 'py|estruturas': [['Lógica de programação', 'Conhecimentos']], 'py|funcoes': [['Python', 'Linguagens']], 'py|objetos': [['Python', 'Linguagens'], ['Orientação a objetos', 'Conhecimentos']],
   'git|git': [['Git', 'Ferramentas'], ['GitHub', 'Ferramentas'], ['Markdown', 'Linguagens']],
 };
 const MODELOS_EXPERIENCIA = ['Operei ___, seguindo ___ (normas ou procedimentos)', 'Organizei ___, o que ajudou a equipe a ___', 'Reduzi ___ ao ___ (número só se você puder comprovar)', 'Registrei e conferi ___ usando ___', 'Atendi ___ e resolvi ___'];
