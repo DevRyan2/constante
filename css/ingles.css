@@ -186,3 +186,73 @@
 .ingles-voz { display: grid; gap: 14px; align-content: start; }
 .ingles-voz > h2 { margin-bottom: 0; }
 .ingles-voz .botao svg { width: 22px; height: 22px; flex: none; }
+
+/* "Já sei" ao lado de "Mostrar a resposta" (só em palavra nova). Mesma paleta dos cartões. */
+.ci-duplo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 10px; }
+.ci-jasei { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; border-radius: 14px; border: 2px solid var(--border); background: var(--surface); color: var(--text);
+  font-family: inherit; font-size: 17px; font-weight: 700; cursor: pointer; box-shadow: var(--sombra-cartao); }
+.ci-jasei:hover { border-color: var(--answer); }
+.ci-jasei:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+.ci-jasei kbd { font-family: inherit; font-size: 12px; font-weight: 600; opacity: .75; }
+@media (max-width: 560px) { .ci-jasei kbd { display: none; } }
+
+/* Palavras que já sei */
+.ingles-sei { display: grid; gap: 14px; }
+.ingles-sei-filtros { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; }
+.ingles-sei-lista { display: grid; }
+.ingles-sei-lista li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--linha); }
+.ingles-sei-lista li > span { min-width: 0; overflow-wrap: anywhere; }
+.ingles-sei-lista small { display: block; color: var(--suave); }
+.ingles-sei-lista .botao { flex: none; }
+@media (max-width: 520px) { .ingles-sei-filtros { grid-template-columns: minmax(0, 1fr); } }
+
+/* Teste de nível: o mesmo cartão, com opções grandes (1 a 4 e "Não sei"). */
+.etiqueta { display: inline-block; vertical-align: middle; margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: .72rem; font-weight: 700; letter-spacing: .02em; background: var(--fundo2); color: var(--suave); }
+.selo-nivel { display: inline-grid; place-items: center; min-width: 2.6em; padding: 3px 8px; border-radius: 999px; font-size: .8rem; font-weight: 800; letter-spacing: .04em; border: 1px solid var(--linha); }
+.cartao-ingles .mode-teste { color: var(--purple); background: var(--purple-soft); }
+.cartao-ingles mark { background: none; color: var(--blue); font-weight: 800; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.teste-progresso { flex: 1; display: grid; gap: 4px; min-width: 0; font-size: .88rem; color: var(--suave); max-width: 420px; margin: 0 auto; }
+.teste-cartao .question-area { padding-bottom: 0; }
+.teste-opcoes { width: min(100%, 680px); margin: 14px auto 0; display: grid; gap: 10px; }
+.teste-opcao { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px 16px; border-radius: 14px; border: 2px solid var(--border); background: var(--surface); color: var(--text);
+  font-family: inherit; font-size: 17px; font-weight: 650; line-height: 1.3; text-align: left; cursor: pointer; box-shadow: var(--sombra-cartao); overflow-wrap: anywhere; }
+.teste-opcao:hover { border-color: var(--blue); background: var(--blue-soft); }
+.teste-opcao:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+.teste-opcao kbd { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--surface-soft); border: 1px solid var(--border); font-family: inherit; font-size: 13px; color: var(--muted); }
+.teste-opcao span { min-width: 0; }
+.teste-nao-sei { color: var(--muted); border-style: dashed; }
+.teste-dica { text-align: center; margin: 12px auto 24px; }
+.teste-intro h1 { margin: 0 0 12px; font-size: clamp(1.5rem, 6vw, 2rem); line-height: 1.2; }
+.teste-intro p + p { margin-top: 10px; }
+.teste-intro .acoes { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0 14px; }
+.teste-resultado { text-align: center; }
+.teste-resultado .teste-nivel { font-size: clamp(52px, 14vw, 72px); margin: 4px 0 8px; }
+.teste-resultado .teste-frase { font-weight: 650; max-width: 46ch; margin: 0 auto 18px; }
+.teste-resultado > p + p { margin-top: 10px; }
+.teste-niveis { list-style: none; padding: 0; margin: 0 auto 18px; display: grid; gap: 10px; max-width: 480px; text-align: left; font-size: 16px; }
+.teste-niveis li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 12px; }
+.teste-niveis .selo-nivel { border-color: var(--border); color: var(--blue); grid-row: span 2; }
+.teste-niveis li > span:not(.selo-nivel) { overflow-wrap: anywhere; }
+.teste-escolhas { width: min(100%, 680px); margin: 16px auto 32px; display: grid; gap: 14px; }
+.teste-escolhas h2 { margin: 0; }
+.teste-escolha { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--linha); border-radius: 14px; }
+.teste-escolha.recomendada { border: 2px solid var(--acento); }
+.teste-escolha h3, .teste-escolha p { margin: 0; }
+.teste-escolha .botao { justify-self: start; min-height: 48px; }
+.conferir-contador { font-size: .9rem; color: var(--suave); margin: 0; }
+.conferir-botoes { grid-template-columns: 1fr 1fr; }
+.ingles-convite, .ingles-conferir { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.ingles-convite h2, .ingles-conferir h2 { margin: 0 0 4px; }
+.ingles-convite p, .ingles-conferir p { margin: 0; }
+.ingles-convite .acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.ingles-testes { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 6px; }
+.ingles-testes li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .teste-opcao { min-height: 56px; font-size: 16px; padding: 10px 12px; }
+  .teste-opcao kbd { display: none; }
+  .teste-escolha .botao { justify-self: stretch; }
+}
+.teste-niveis .barra, .teste-progresso .barra { height: 8px; }
+.teste-niveis .barra { background: var(--surface-soft); border: 1px solid var(--border); }
+.teste-niveis .barra span { background: var(--blue); }
+.ingles-nivel-ajustes h3 { margin: 16px 0 6px; font-size: 1rem; }

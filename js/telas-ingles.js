@@ -37,6 +37,15 @@ const Ingles = {
     }
     return false;
   },
+  // O deck inteiro (os 4 níveis): para o teste de nível e a lista "Palavras que já sei".
+  prontoTodos() {
+    if (DeckIngles.indice && NIVEIS_INGLES.every(DeckIngles.pronto)) return true;
+    if (!this.buscandoTodos) {
+      this.buscandoTodos = true;
+      DeckIngles.abrir().then(() => Promise.all(NIVEIS_INGLES.map(n => DeckIngles.carregarNivel(n)))).catch(() => {}).finally(() => { this.buscandoTodos = false; if (ehCursoCartoes(rota().curso)) desenhar(); });
+    }
+    return false;
+  },
   carregando() {
     if (DeckIngles.erro && !this.buscando) return `<section class="cartao ingles-espera" role="alert">${icone('alerta')}<div><h2>O deck não abriu</h2><p class="suave">${esc(DeckIngles.erro)}</p><button class="botao" data-acao="inglesTentar">${icone('trocar')}Tentar de novo</button></div></section>`;
     return `<section class="cartao ingles-espera" role="status">${icone('cartas')}<div><h2>Abrindo o deck</h2><p class="suave">Na primeira vez ele vem da internet. Depois, funciona até sem ela.</p></div></section>`;
@@ -75,7 +84,7 @@ function telaInglesHoje() {
   const f = DadosIngles.resumoDaFila(), total = f.aprendendo + f.revisoes + f.novos, dia = DadosIngles.doDia(), meta = DadosIngles.config().metaDia, t = DadosIngles.contar();
   const amanha = DadosIngles.previsao(2)[1];
   return `${tituloIngles('Inglês', `${decimal(DeckIngles.indice.total, 0)} cartões do A1 ao B2, na ordem das palavras mais usadas.`)}
-    <div class="grade">
+    <div class="grade">${conviteTeste()}${cartaoConferir()}
       <section class="cartao c7 ingles-hoje">
         <h2>${total ? `${plural(total, 'cartão', 'cartões')} para hoje` : dia.respostas ? 'Tudo em dia' : 'Nada vencendo agora'}</h2>
         <dl class="trio">${numeroIngles(f.novos, 'Novos', 'n-novo')}${numeroIngles(f.aprendendo, 'Aprendendo', 'n-aprendendo')}${numeroIngles(f.revisoes, 'Revisões', 'n-revisao')}</dl>
@@ -86,8 +95,39 @@ function telaInglesHoje() {
         <p class="miudo suave">+${XP_INGLES.cartao} XP por cartão, até ${XP_INGLES.tetoDia} XP por dia.</p></section>
       ${cartaoNiveis(t)}
       <section class="cartao c6"><h2>Quando você termina</h2>${textoPrevisaoNivel()}<p class="miudo"><a class="link" href="#/ingles/estatisticas">Ver estatísticas</a></p></section>
+      ${cartaoNivelHoje()}
     </div>
     ${linkCreditos()}`;
+}
+// Depois de um teste: o nível estimado e o vocabulário conhecido (aprendido + presumido), com "Refazer o teste".
+function cartaoNivelHoje() {
+  const u = DadosIngles.ultimoTeste(); if (!u) return '';
+  const v = DadosIngles.vocabulario();
+  return `<section class="cartao c12 ingles-nivel-hoje"><div><h2>Seu nível estimado: <span class="selo-nivel">${u.nivel}</span></h2>
+      <p>Vocabulário conhecido: <b>${plural(v.total, 'cartão', 'cartões')}</b> <span class="suave">(${decimal(v.aprendido, 0)} aprendidos aqui + ${decimal(v.presumido, 0)} presumidos)</span></p>
+      <p class="miudo suave">Pelo teste de ${dataCurta(chaveDia(new Date(u.em)))}. Estimativa de vocabulário, só sua.</p></div>
+    <a class="botao" href="#/ingles/teste" data-acao="testeNovo">${icone('alvo')}Refazer o teste</a></section>`;
+}
+// O vocabulário conhecido nas estatísticas: separado de "dominadas" e do estado dos cartões.
+function cartaoVocabulario() {
+  const v = DadosIngles.vocabulario(), partes = [[v.botao, 'pelo botão "Já sei"'], [v.teste, 'acertos do teste'], [v.conferido, 'conferidos'], [v.estimado, 'dos níveis conhecidos por estimativa']].filter(([n]) => n);
+  return `<section class="cartao c12 ingles-vocab"><div class="titulo-secao"><h2>Vocabulário conhecido</h2><span class="suave">em cartões</span></div>
+    <dl class="trio"><div><dt>Aprendido no site</dt><dd>${decimal(v.aprendido, 0)}</dd></div><div><dt>Presumido</dt><dd>${decimal(v.presumido, 0)}</dd></div><div><dt>Total</dt><dd>${decimal(v.total, 0)}</dd></div></dl>
+    <p class="miudo suave">Aprendido: passou pelas revisões. Presumido: ${partes.length ? partes.map(([n, s]) => `${decimal(n, 0)} ${s}`).join(', ') : 'nenhum ainda (vem do "Já sei" e do teste de nível)'}. O presumido não conta em "dominadas", em XP nem em conquistas.</p></section>`;
+}
+// Na primeira vez (nenhum cartão estudado e nenhum teste): o convite para o teste de nível.
+function conviteTeste() {
+  const d = DadosIngles.dados();
+  if (d.nivel.convite === 'visto' || d.nivel.testes.length || Object.values(d.cartoes).some(x => x.r)) return '';
+  return `<section class="cartao c12 ingles-convite"><div><h2>Quer descobrir seu nível? (3 min)</h2><p class="suave">Assim você não estuda de novo o que já sabe. Sem cronômetro, e só você vê o resultado.</p></div>
+    <div class="acoes"><a class="botao principal" href="#/ingles/teste">${icone('alvo')}Fazer o teste</a><button class="botao" data-acao="inglesSemTeste">Começar do A1</button></div></section>`;
+}
+// Níveis conhecidos por estimativa: a conferência opcional de hoje.
+function cartaoConferir() {
+  const nv = DadosIngles.dados().nivel; if (!nv.estimados.length) return '';
+  const restam = DadosIngles.conferirRestam(), lista = nv.estimados.join(', ');
+  return `<section class="cartao c12 ingles-conferir"><div><h2>Conferir o que já sei <span class="etiqueta">opcional</span></h2><p class="suave">${restam ? `Até ${restam} palavra${restam === 1 ? '' : 's'} hoje do ${lista}, que ficou como conhecido por estimativa. Serve para achar buracos.` : 'Pronto por hoje. Amanhã tem mais, se você quiser.'}</p></div>
+    ${restam ? `<a class="botao" href="#/ingles/conferir">${icone('certo')}Conferir agora</a>` : ''}</section>`;
 }
 const tituloIngles = (titulo, texto) => `<div class="titulo-tela"><div><h1>${esc(titulo)}</h1><p class="suave">${esc(texto)}</p></div></div>`;
 
@@ -122,9 +162,10 @@ function telaInglesEstudar() {
         ${botaoOuvir('Ouvir a frase com a lacuna', c.id)}</div>`;
   const acoes = `<div class="ci-acoes" role="group" aria-label="Ações deste cartão">
       <button class="link" data-acao="inglesSuspender">${icone('parar')}Suspender este cartão</button><button class="link" data-acao="inglesAdiar">${icone('agenda')}Adiar para amanhã</button>
-      <button class="link" data-acao="inglesAnotar">${icone('lapis')}${x?.nota ? 'Editar a nota' : 'Anotar'}</button><button class="link" data-acao="inglesDificil" ${x?.dificil ? 'disabled' : ''}>${icone('caderno')}${x?.dificil ? 'Marcado como difícil' : 'Marcar como difícil'}</button></div>`;
+      <button class="link" data-acao="inglesAnotar">${icone('lapis')}${x?.nota ? 'Editar a nota' : 'Anotar'}</button><button class="link" data-acao="inglesDificil" ${x?.dificil ? 'disabled' : ''}>${icone('caderno')}${x?.dificil ? 'Marcado como difícil' : 'Marcar como difícil'}</button>${modo === 'r' && !x?.r ? `<button class="link" data-acao="inglesJaSei">${icone('certo')}Já sei esta palavra</button>` : ''}</div>`;
+  const novo = modo === 'r' && !x?.r, jaSei = `<button class="ci-jasei" data-acao="inglesJaSei" aria-label="Já sei esta palavra (J)">Já sei <kbd>J</kbd></button>`;
   const base = revelado ? botoesResposta(id, modo)
-    : modo === 'r' ? `<button class="ci-virar" data-acao="inglesVirar">Mostrar a resposta <kbd>Espaço</kbd></button>`
+    : modo === 'r' ? `<div class="${novo ? 'ci-duplo' : ''}">${novo ? jaSei : ''}<button class="ci-virar" data-acao="inglesVirar">Mostrar a resposta <kbd>Espaço</kbd></button></div>`
     : `<button class="ci-virar" type="submit" form="form-lacuna">Conferir <kbd>Enter</kbd></button>`;
   return `${topo(`${contadores}<span class="espaco"></span>${desfazer}`)}
     <article class="cartao-ingles paleta-ingles card-shell modo-${modo} ${revelado ? 'virado' : ''}" aria-live="polite">
@@ -132,7 +173,7 @@ function telaInglesEstudar() {
     </article>
     ${revelado ? acoes : ''}
     <div class="ci-base paleta-ingles">${base}
-      <p class="ci-teclas">${revelado ? 'Teclas: 1 Errei · 2 Difícil · 3 Bom · 4 Fácil · Z desfaz · V ouve' : modo === 'r' ? 'Espaço ou toque no cartão para virar · V ouve' : 'Enter confere a resposta'}</p></div>`;
+      <p class="ci-teclas">${revelado ? 'Teclas: 1 Errei · 2 Difícil · 3 Bom · 4 Fácil · Z desfaz · V ouve' : modo === 'r' ? `Espaço ou toque no cartão para virar · V ouve${novo ? ' · J já sei' : ''}` : 'Enter confere a resposta'}</p></div>`;
 }
 // O selo do modo (e o do nível, no verso), como no deck.
 const cabecaCartao = (modo, nivel = '') => `<div class="card-head"><span class="mode-badge ${modo === 'r' ? 'mode-recognition' : 'mode-production'}" lang="en">${modo === 'r' ? 'RECOGNITION' : 'PRODUCTION'}</span>${nivel ? `<span class="level-badge">${esc(nivel)}</span>` : ''}</div>`;
@@ -203,18 +244,145 @@ function telaInglesEstatisticas() {
   const comCartoes = ultimos.filter(d => porDia[d]?.respostas).length, descanso = ultimos.filter(d => !porDia[d]?.respostas && Estado.dados.dias[d]?.descanso).length;
   const respostas = Object.values(porDia).reduce((s, x) => s + x.respostas, 0), ms = Object.values(porDia).reduce((s, x) => s + x.ms, 0);
   const prev = DadosIngles.previsao(7), nomesDia = i => i === 0 ? 'hoje' : i === 1 ? 'amanhã' : DIAS[dataDaChave(somarDias(hoje, i)).getDay()];
-  const fases = ['novo', 'aprendendo', 'jovem', 'maduro'], semEstado = DeckIngles.indice.total - Object.values(DadosIngles.dados().cartoes).filter(x => x.r).length;
+  const fases = ['novo', 'aprendendo', 'jovem', 'maduro'], semEstado = DeckIngles.indice.total - Object.values(DadosIngles.dados().cartoes).filter(x => x.r || x.s === 'conhecido').length - DadosIngles.vocabulario().estimado;   // "já sei" e níveis por estimativa não são novos
   return `${tituloIngles('Estatísticas do Inglês', 'Cada sentido de palavra é um cartão. A produção conta à parte.')}
     <div class="grade">
       <section class="cartao c6"><h2>Cartões por estado</h2><dl class="quarteto ingles-estados">${fases.map(f => `<div class="f-${f}"><dt>${NOMES_FASE_INGLES[f]}</dt><dd>${decimal(f === 'novo' ? semEstado : t[f], 0)}</dd></div>`).join('')}</dl>
-        <p class="miudo suave">Maduro: revisão com intervalo de 21 dias ou mais. ${t.suspensos ? `${plural(t.suspensos, 'cartão suspenso', 'cartões suspensos')}. ` : ''}${t.conhecidos ? `${plural(t.conhecidos, 'presumido conhecido', 'presumidos conhecidos')}.` : ''}</p></section>
+        <p class="miudo suave">Maduro: revisão com intervalo de 21 dias ou mais. ${t.suspensos ? `${plural(t.suspensos, 'cartão suspenso', 'cartões suspensos')}. ` : ''}${t.conhecidos ? `<a class="link" href="#/ingles/sei">${plural(t.conhecidos, 'palavra marcada como "já sei"', 'palavras marcadas como "já sei"')}</a> (fora desta conta).` : ''}</p></section>
       <section class="cartao c6"><h2>Retenção real</h2>${retencao === null ? '<p class="suave">Aparece quando você tiver revisões dos últimos 30 dias.</p>' : `<p class="numero">${decimal(retencao * 100, 1)}%</p>${barra(retencao * 100, 'Retenção real')}<p class="miudo">${retencao >= alvo - 0.03 ? 'Perto' : retencao > alvo ? 'Acima' : 'Abaixo'} da meta de ${decimal(alvo * 100, 0)}%, em ${plural(r30.em, 'revisão', 'revisões')} nos últimos 30 dias.</p>`}
         <p class="miudo suave">${plural(comCartoes, 'dia', 'dias')} com cartões nos últimos 30${descanso ? ` (${plural(descanso, 'dia de descanso', 'dias de descanso')} não conta${descanso === 1 ? '' : 'm'} como falta)` : ''}. Tempo médio: ${respostas ? `${decimal(ms / respostas / 1000, 1)} s por cartão` : 'ainda sem respostas'}.</p></section>
+      ${cartaoVocabulario()}
       ${cartaoNiveis(t)}
       <section class="cartao c6"><h2>Próximos 7 dias</h2><ul class="ingles-previsao">${prev.map((n, i) => `<li><span>${nomesDia(i)}</span>${barra(Math.max(...prev) ? n / Math.max(...prev) * 100 : 0, `Revisões ${nomesDia(i)}`)}<b>${n}</b></li>`).join('')}</ul></section>
       <section class="cartao c12"><div class="titulo-secao"><h2>Respostas por dia</h2><span class="suave">últimos 30 dias</span></div>${graficoContagem(ultimos.map(d => ({ rotulo: dataCurta(d), valor: porDia[d]?.respostas || 0, destaque: d === hoje, dica: `${dataCurta(d)}: ${plural(porDia[d]?.respostas || 0, 'resposta', 'respostas')}${porDia[d]?.novos ? `, ${porDia[d].novos} novos` : ''}` })), 'Respostas de cartões por dia nos últimos 30 dias')}</section>
       <section class="cartao c12"><h2>Quando você termina</h2>${textoPrevisaoNivel()}${previsaoPorNivel()}</section>
     </div>${linkCreditos()}`;
+}
+
+/* ---------- Palavras que já sei ---------- */
+
+// ptCurto (o significado curto) fica em js/ingles-teste.js.
+function telaInglesSei() {
+  const titulo = tituloIngles('Palavras que já sei', 'Fora da fila de novos e sem revisões. Qualquer uma pode voltar ao estudo, sem perder nada.');
+  if (!Ingles.prontoTodos()) return titulo + Ingles.carregando();
+  const nivel = NIVEIS_INGLES.includes(UI.inglesSeiNivel) ? UI.inglesSeiNivel : '', busca = semAcento(String(UI.inglesSeiBusca || '').trim().toLowerCase());
+  const todas = DadosIngles.presumidasDoNivel('').map(id => DeckIngles.cartao(id)).filter(Boolean).sort((a, b) => a.ordem - b.ordem);
+  const lista = todas.filter(c => (!nivel || c.nivel === nivel) && (!busca || semAcento(c.palavra.toLowerCase()).includes(busca) || semAcento(ptCurto(c).toLowerCase()).includes(busca)));
+  const mostrar = lista.slice(0, UI.inglesSeiMais || 100), porNivel = Object.fromEntries(NIVEIS_INGLES.map(n => [n, todas.filter(c => c.nivel === n).length]));
+  const origem = { b: 'botão Já sei', t: 'teste de nível', c: 'conferida' };
+  return `${titulo}
+    <section class="cartao ingles-sei">
+      <div class="ingles-sei-filtros">
+        <label class="campo"><span>Procurar</span><input type="search" data-digitou="inglesSeiBusca" value="${esc(UI.inglesSeiBusca || '')}" autocomplete="off" placeholder="palavra ou significado"></label>
+        <label class="campo"><span>Nível</span><select data-mudou="inglesSeiNivel"><option value="">Todos (${decimal(todas.length, 0)})</option>${NIVEIS_INGLES.map(n => `<option value="${n}" ${n === nivel ? 'selected' : ''}>${n} (${decimal(porNivel[n], 0)})</option>`).join('')}</select></label>
+      </div>
+      ${nivel && porNivel[nivel] ? `<p><button class="botao" data-acao="inglesDevolverNivel" data-id="${nivel}">${icone('desfazer')}Devolver todas do ${nivel} ao estudo</button></p>` : ''}
+      ${!todas.length ? '<p class="suave">Nenhuma palavra marcada ainda. Na tela de estudo, o botão "Já sei" aparece nas palavras novas.</p>'
+        : !lista.length ? '<p class="suave">Nada encontrado com esse filtro.</p>'
+        : `<ul class="ingles-sei-lista">${mostrar.map(c => { const x = DadosIngles.registro(c.id); return `<li><span><b lang="en">${textoDoDeck(c.palavra)}</b> <span class="selo-nivel">${c.nivel}</span><small>${textoDoDeck(c.classe)} · ${textoDoDeck(ptCurto(c))}${x?.sabe ? ` · ${origem[x.sabe]}` : ''}</small></span><button class="botao pequeno" data-acao="inglesDevolver" data-id="${esc(c.id)}">Estudar esta</button></li>`; }).join('')}</ul>
+          ${lista.length > mostrar.length ? `<p><button class="botao" data-acao="inglesSeiMais">Mostrar mais (${decimal(lista.length - mostrar.length, 0)})</button></p>` : ''}`}
+    </section>${linkCreditos()}`;
+}
+
+/* ---------- Teste de nível ---------- */
+
+// O teste em andamento (só na memória: sair e voltar continua de onde parou; recarregar a página começa de novo).
+const SessaoTeste = { e: null, fim: null, limpar() { this.e = null; this.fim = null; } };
+const cinco = x => Math.round(x * 20) * 5;   // porcentagem de 5 em 5: sem falsa precisão
+const FRASES_NIVEL = {
+  A1: 'Você está no começo, e as palavras mais usadas vão render muito. Um passo de cada vez.',
+  A2: 'Você já tem uma boa base. Agora é ampliar com as palavras do dia a dia.',
+  B1: 'Você já se vira bem. O B1 e o B2 trazem as palavras que faltam para ler com folga.',
+  B2: 'Seu vocabulário já é amplo. O curso ajuda a fechar os buracos que sobraram.',
+};
+// A frase de exemplo com a palavra marcada (o texto vem escapado).
+function fraseComPalavra(frase, palavra) {
+  const html = textoDoDeck(frase), alvo = esc(palavra).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return html.replace(new RegExp(`\\b(${alvo})\\b`, 'i'), '<mark>$1</mark>');
+}
+const topoTeste = (conteudo = '<span class="espaco"></span>', sair = 'Sair do teste') => `<header class="estudo-topo"><a class="botao-icone" href="#/ingles/hoje" aria-label="${sair}">${icone('voltar')}</a>${conteudo}</header>`;
+function telaInglesTeste() {
+  if (!Ingles.prontoTodos()) return topoTeste() + Ingles.carregando();
+  if (SessaoTeste.fim) return topoTeste('<span class="espaco"></span>', 'Voltar ao Inglês') + resultadoTeste(SessaoTeste.fim);
+  if (!SessaoTeste.e) return topoTeste('<span class="espaco"></span>', 'Voltar ao Inglês') + introTeste();
+  const e = SessaoTeste.e, p = e.atual;
+  return `${topoTeste(`<div class="teste-progresso"><span>Pergunta ${e.respostas.length + 1}</span>${barra(e.respostas.length / TESTE_NIVEL.maximo * 100, 'Progresso do teste')}</div>`)}
+    <article class="cartao-ingles paleta-ingles card-shell teste-cartao" aria-live="polite">
+      <div class="card-head"><span class="mode-badge mode-teste">TESTE DE NÍVEL</span></div>
+      <div class="question-area"><h2 class="front-word" lang="en">${esc(p.palavra)}</h2>
+        <p class="context-sentence" lang="en">${fraseComPalavra(p.frase, p.palavra)}</p>
+        <p class="prompt">O que <strong lang="en">${esc(p.palavra)}</strong> significa nesta frase?</p></div>
+    </article>
+    <div class="teste-opcoes paleta-ingles" role="group" aria-label="Escolha o significado">
+      ${p.opcoes.map((o, i) => `<button class="teste-opcao" data-acao="testeResponder" data-id="${i}"><kbd>${i + 1}</kbd><span>${textoDoDeck(o)}</span></button>`).join('')}
+      <button class="teste-opcao teste-nao-sei" data-acao="testeResponder" data-id="-1"><kbd>N</kbd><span>Não sei</span></button>
+    </div>
+    <p class="miudo suave teste-dica">Sem cronômetro. "Não sei" é uma resposta válida. Teclas: 1 a 4 e N.</p>`;
+}
+function introTeste() {
+  const u = DadosIngles.ultimoTeste();
+  return `<section class="cartao-ingles paleta-ingles card-shell teste-intro">
+      <div class="card-head"><span class="mode-badge mode-teste">TESTE DE NÍVEL</span></div>
+      <h1>Descubra seu nível (3 min)</h1>
+      <p>Você vê uma palavra em inglês dentro de uma frase e escolhe o significado. São de 24 a 36 perguntas, sem cronômetro.</p>
+      <p>Não sabe? Toque em "Não sei": conta como errada, sem problema nenhum. O teste não dá XP, não conta como dia de estudo e só você vê o resultado.</p>
+      <div class="acoes"><button class="botao principal grande" data-acao="testeComecar">${icone('iniciar')}Começar o teste</button><a class="botao" href="#/ingles/hoje">Agora não</a></div>
+      ${u ? `<p class="miudo suave">Último teste: ${dataCurta(chaveDia(new Date(u.em)))}, nível ${u.nivel}. Refazer não apaga o histórico nem as palavras já marcadas.</p>` : ''}
+    </section>`;
+}
+function resultadoTeste(r) {
+  const i = NIVEIS_INGLES.indexOf(r.nivel), estimados = TesteNivel.estimadosDe(r), lista = n => n.length > 1 ? `${n.slice(0, -1).join(', ')} e ${n.at(-1)}` : n[0];
+  const marcar = (r.certos || []).filter(id => { const x = DadosIngles.registro(id); return !x?.r && !x?.p && x?.s !== 'conhecido' && x?.s !== 'suspenso'; }).length;
+  const linhas = NIVEIS_INGLES.map((n, k) => {
+    const p = r.pct[n], f = r.faixa[n];
+    const acima = NIVEIS_INGLES.slice(k + 1).find(m => r.pct[m] !== null);
+    if (p === null) return `<li><span class="selo-nivel">${n}</span><span class="suave">não testado${k < i && acima ? `: deve ser alto, como o ${acima}` : ''}</span></li>`;
+    return `<li><span class="selo-nivel">${n}</span><span>cerca de <b>${cinco(p)}%</b> <small class="suave">(entre ${cinco(f[0])}% e ${cinco(f[1])}%)</small></span>${barra(p * 100, `Nível ${n}`)}</li>`;
+  }).join('');
+  return `<section class="cartao-ingles paleta-ingles card-shell teste-resultado" aria-live="polite">
+      <div class="card-head"><span class="mode-badge mode-teste">RESULTADO</span></div>
+      <p class="prompt">Seu nível estimado de vocabulário</p>
+      <p class="front-word teste-nivel">${r.nivel}</p>
+      <p class="teste-frase">${FRASES_NIVEL[r.nivel]}</p>
+      <ul class="teste-niveis">${linhas}</ul>
+      <p>Você provavelmente já sabe cerca de <b>${decimal(r.palavras, 0)}</b> dos ${decimal(DeckIngles.indice?.total || 5200, 0)} cartões do deck (cada cartão é um sentido de uma palavra).</p>
+      <p class="miudo suave">É uma estimativa feita com ${plural(r.perguntas, 'pergunta', 'perguntas')}: mede vocabulário, não conversação nem gramática.</p>
+    </section>
+    <section class="cartao teste-escolhas"><h2>Como você quer começar?</h2>
+      <div class="teste-escolha recomendada"><h3>Começar pelo meu nível <span class="etiqueta">recomendado</span></h3>
+        <p>${marcar ? `${plural(marcar, 'palavra que você acertou vai', 'palavras que você acertou vão')} para "Já sei"` : 'Nada do teste vai para "Já sei"'}${estimados.length ? `, o ${lista(estimados)} fica${estimados.length > 1 ? 'm' : ''} como conhecido${estimados.length > 1 ? 's' : ''} por estimativa (com uma conferência opcional de até 20 palavras por dia)` : ''} e os novos começam no ${r.nivel}.</p>
+        <button class="botao principal" data-acao="testeAplicar" data-id="meu">Começar no ${r.nivel}</button></div>
+      <div class="teste-escolha"><h3>Começar do A1 de qualquer jeito</h3><p>Nada é marcado. Os novos seguem a ordem do deck, das palavras mais usadas para as menos usadas.</p>
+        <label class="liga"><span>Terminar cada nível antes do próximo<small>Opcional: estuda o A1 inteiro antes do A2.</small></span><input type="checkbox" role="switch" id="teste-por-nivel" ${DadosIngles.config().ordem === 'nivel' ? 'checked' : ''}></label>
+        <button class="botao" data-acao="testeAplicar" data-id="a1">Começar do A1</button></div>
+      <div class="teste-escolha"><h3>Escolher o nível na mão</h3><p>Os novos começam no nível que você escolher, e os níveis abaixo dele ficam como conhecidos por estimativa, com a mesma conferência opcional.</p>
+        <label class="campo"><span>Nível inicial</span><select id="teste-nivel-mao">${NIVEIS_INGLES.map(n => `<option ${n === r.nivel ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <button class="botao" data-acao="testeAplicar" data-id="mao">Começar neste nível</button></div>
+      <p class="miudo suave">Nenhuma opção apaga nada. Dá para desfazer em Ajustes do curso.</p>
+    </section>`;
+}
+
+/* ---------- Conferir o que já sei ---------- */
+
+const SessaoConferir = { id: null, revelado: false };
+function telaInglesConferir() {
+  if (!Ingles.prontoTodos()) return topoTeste('<span class="espaco"></span>', 'Voltar ao Inglês') + Ingles.carregando();
+  const nv = DadosIngles.dados().nivel, feitas = DadosIngles.conferirDeHoje();
+  const topo = topoTeste(`<p class="estudo-contadores conferir-contador">${feitas} de 20 hoje</p><span class="espaco"></span>`, 'Voltar ao Inglês');
+  const atual = SessaoConferir.id && DeckIngles.cartao(SessaoConferir.id);
+  if (!atual || !DadosIngles.estimada(atual)) { const c = DadosIngles.proximoConferir(); Object.assign(SessaoConferir, { id: c?.id || null, revelado: false }); }
+  if (!SessaoConferir.id) {
+    const msg = !nv.estimados.length ? 'Nenhum nível está como conhecido por estimativa.' : DadosIngles.conferirRestam() ? 'Você conferiu todas as palavras dos níveis conhecidos por estimativa.' : 'Pronto por hoje: 20 palavras conferidas. Amanhã tem mais, se você quiser.';
+    return `${topo}<section class="cartao ingles-espera">${icone('certo')}<div><h2>${msg}</h2><p><a class="botao" href="#/ingles/hoje">${icone('voltar')}Voltar ao Inglês</a></p></div></section>`;
+  }
+  const c = DeckIngles.cartao(SessaoConferir.id), rev = SessaoConferir.revelado;
+  const frente = `<div class="ci-frente">${cabecaCartao('r')}<div class="question-area"><h2 class="front-word ci-palavra" lang="en">${textoDoDeck(c.palavra)}</h2>
+      ${c.exemplo ? `<p class="context-sentence" lang="en">${textoDoDeck(c.exemplo)}</p>` : ''}<p class="prompt">Você sabe o que isso significa <strong>neste contexto</strong>?</p></div>${botaoOuvir('Ouvir a palavra e o exemplo', c.id)}</div>`;
+  const base = rev ? `<div class="ci-duplo conferir-botoes"><button class="ci-nota nota-1" data-acao="conferirResponder" data-id="nao"><b>Não sabia</b><kbd>1</kbd></button><button class="ci-nota nota-3" data-acao="conferirResponder" data-id="sim"><b>Eu sabia</b><kbd>2</kbd></button></div>`
+    : `<button class="ci-virar" data-acao="conferirVirar">Mostrar a resposta <kbd>Espaço</kbd></button>`;
+  return `${topo}
+    <article class="cartao-ingles paleta-ingles card-shell modo-r ${rev ? 'virado' : ''}" aria-live="polite">${rev ? versoHtml(c, null, 'r') : frente}</article>
+    <div class="ci-base paleta-ingles">${base}<p class="ci-teclas">Conferência opcional: "Eu sabia" vai para "Já sei"; "Não sabia" entra no estudo, na frente da fila. Não dá XP.</p></div>`;
 }
 
 /* ---------- Ajustes do curso ---------- */
@@ -237,6 +405,9 @@ function telaInglesAjustes() {
         <label class="liga"><span>Lembrar dos cartões<small>Junto do lembrete do seu plano se-então, só com o site aberto: avisa quantos cartões há para hoje.</small></span><input type="checkbox" role="switch" data-mudou="ingles" data-id="lembrar" ${c.lembrar ? 'checked' : ''}></label>
       </section>
       ${secaoVozIngles(c)}
+      ${secaoNivelIngles()}
+      <section class="cartao c6"><h2>Palavras que já sei</h2><p class="suave">As palavras marcadas com "Já sei" ficam fora da fila de novos e sem revisões. Dá para devolver qualquer uma ao estudo.</p>
+        <p><a class="botao" href="#/ingles/sei">${icone('certo')}Ver as palavras que já sei</a></p></section>
       <section class="cartao c6"><h2>Reiniciar um cartão</h2><p class="suave">O cartão volta a ser novo nos dois modos. As respostas antigas continuam nas estatísticas.</p>
         <label class="campo"><span>Procurar uma palavra que você já estudou</span><input type="search" id="ingles-busca" data-digitou="inglesBusca" value="${esc(UI.inglesBusca || '')}" lang="en" autocomplete="off"></label>
         ${busca ? achados.length ? `<ul class="ingles-achados">${achados.map(x => `<li><span><b lang="en">${textoDoDeck(x.palavra)}</b> <small>${textoDoDeck(x.classe)} · ${textoDoDeck(x.pt)}</small></span><button class="botao pequeno" data-acao="inglesReiniciar" data-id="${esc(x.id)}">Reiniciar</button></li>`).join('')}</ul>` : '<p class="miudo suave">Nenhuma palavra estudada começa assim.</p>' : ''}</section>
@@ -244,6 +415,19 @@ function telaInglesAjustes() {
       <section class="cartao c6 perigo"><h2>Apagar meu progresso de Inglês</h2><p class="suave">Apaga só os cartões e as respostas do Inglês. Antes, o site baixa uma cópia para você e guarda outra no navegador. Os outros cursos não mudam.</p>
         <button class="botao perigo" data-acao="inglesApagar">${icone('lixo')}Apagar meu progresso de Inglês</button></section>
     </div>${linkCreditos()}`;
+}
+
+// Onde os novos começam, o teste de nível (refazer, desfazer) e o histórico.
+function secaoNivelIngles() {
+  const nv = DadosIngles.dados().nivel, lista = n => n.length > 1 ? `${n.slice(0, -1).join(', ')} e ${n.at(-1)}` : n[0];
+  const regra = nv.inicial
+    ? `Os novos seguem a ordem do deck (as palavras mais usadas primeiro), começando no <b>${nv.inicial}</b>. Depois vêm os níveis abaixo que não ficaram como conhecidos e, por fim, os de cima.${nv.estimados.length ? ` O ${lista(nv.estimados)} fica${nv.estimados.length > 1 ? 'm' : ''} como conhecido${nv.estimados.length > 1 ? 's' : ''} por estimativa: só aparece${nv.estimados.length > 1 ? 'm' : ''} em "Conferir o que já sei".` : ''} Palavras devolvidas ao estudo vêm na frente.`
+    : 'Os novos seguem a ordem do deck: as palavras mais usadas primeiro, do A1 ao B2 (ou nível por nível, se você escolher "Por nível").';
+  return `<section class="cartao c6 ingles-nivel-ajustes"><h2>Nível e teste</h2><p>${regra}</p>
+      <div class="acoes"><a class="botao" href="#/ingles/teste" data-acao="testeNovo">${icone('alvo')}${nv.testes.length ? 'Refazer o teste de nível' : 'Fazer o teste de nível'}</a>
+        ${nv.aplicado ? `<button class="botao" data-acao="testeDesfazer">${icone('desfazer')}Desfazer a configuração do teste</button>` : ''}</div>
+      ${nv.testes.length ? `<h3>Testes feitos</h3><ul class="ingles-testes">${nv.testes.slice(-5).reverse().map(x => `<li><span>${dataCurta(chaveDia(new Date(x.em)))}</span><b class="selo-nivel">${x.nivel}</b><small class="suave">${plural(x.perguntas, 'pergunta', 'perguntas')}</small></li>`).join('')}</ul><p class="miudo suave">Só você vê. O teste não vai ao perfil nem ao rank. No currículo, o nível aparece só como sugestão, se você quiser usar.</p>` : ''}
+    </section>`;
 }
 
 // A voz: a lista real de vozes em inglês do aparelho, a velocidade e a leitura automática.
@@ -290,7 +474,7 @@ async function abrirCartaoIngles(id) {
   Interface.janela(`<div class="cartao-ingles paleta-ingles card-shell virado janela-cartao">${versoHtml(c, DadosIngles.registro(id), 'r')}</div><div class="acoes fim"><button class="botao" data-acao="fecharJanela">Fechar</button></div>`, { classe: 'larga' });
 }
 
-const TELAS_INGLES = { hoje: telaInglesHoje, estudar: telaInglesEstudar, estatisticas: telaInglesEstatisticas, configurar: telaInglesAjustes, creditos: telaInglesCreditos };
+const TELAS_INGLES = { hoje: telaInglesHoje, estudar: telaInglesEstudar, estatisticas: telaInglesEstatisticas, configurar: telaInglesAjustes, creditos: telaInglesCreditos, sei: telaInglesSei, teste: telaInglesTeste, conferir: telaInglesConferir };
 
 /* ---------- card do Início e atalho no menu ---------- */
 
@@ -347,6 +531,23 @@ const AcoesIngles = {
     desenhar();
     if (!SessaoIngles.atual && typeof Sincronia === 'object') Sincronia.inglesTerminou();   // acabou a fila: o backup na nuvem vai já
   },
+  // "Já sei": só em cartão novo. Sai da fila sem FSRS e sem XP, e passa ao próximo. Dá para desfazer.
+  inglesJaSei() {
+    const a = SessaoIngles.atual, c = a && DeckIngles.cartao(a.id);
+    if (!c || a.modo !== 'r') return;
+    const copia = DadosIngles.jaSei(a.id);
+    if (copia === null) return Interface.aviso('Este cartão já está em estudo. "Já sei" vale só para palavras novas.');
+    SessaoIngles.limpar(); desenhar();
+    Interface.aviso(`"${c.palavra}" foi para Palavras que já sei.`, 'certo', { acoes: [{ texto: 'Desfazer', fazer: () => { DadosIngles.voltarRegistro(a.id, copia); Object.assign(SessaoIngles, { atual: a, revelado: false, inicio: Date.now(), digitado: '', resultado: null }); desenhar(); } }] });
+  },
+  // "Estudar esta": a palavra volta a ser nova (sem perder nota nem histórico).
+  inglesDevolver(id) { const c = DeckIngles.cartao(id); if (DadosIngles.devolver(id)) { desenhar(); Interface.aviso(`"${c?.palavra || id}" voltou para o estudo.`, 'certo'); } },
+  async inglesDevolverNivel(nivel) {
+    const ids = DadosIngles.presumidasDoNivel(nivel);
+    if (!ids.length) return Interface.aviso(`Nenhuma palavra do ${nivel} marcada como "já sei".`);
+    if (!await Interface.confirmar(`Devolver ${plural(ids.length, 'palavra', 'palavras')} do ${nivel} ao estudo?`, 'Elas voltam a ser novas e entram na fila, na ordem do deck. Nada é apagado.', 'Devolver')) return;
+    DadosIngles.devolver(ids); desenhar(); Interface.aviso(`${plural(ids.length, 'palavra voltou', 'palavras voltaram')} para o estudo.`, 'certo');
+  },
   inglesDesfazer() {
     const u = DadosIngles.desfazerUltima();
     if (!u) return Interface.aviso('Não há resposta para desfazer.');
@@ -380,6 +581,42 @@ const AcoesIngles = {
     desenhar();
     Interface.aviso(`"${c.palavra}" foi para o seu Caderno de erros.`, 'certo');
   },
+  // Teste de nível
+  inglesSemTeste() { DadosIngles.verConvite(); desenhar(); },
+  testeNovo() { SessaoTeste.limpar(); },
+  testeComecar() { SessaoTeste.fim = null; SessaoTeste.e = TesteNivel.novo(DeckIngles.ordenados()); DadosIngles.verConvite(); desenhar(); },
+  testeResponder(i) {
+    const e = SessaoTeste.e; if (!e?.atual) return;
+    TesteNivel.responder(e, Number(i));
+    if (!e.atual) { const r = TesteNivel.registro(e); DadosIngles.guardarTeste(r); SessaoTeste.fim = r; SessaoTeste.e = null; }
+    document.activeElement?.blur?.(); desenhar();
+    if (SessaoTeste.fim) scrollTo(0, 0);
+  },
+  async testeAplicar(opcao) {
+    const r = SessaoTeste.fim || DadosIngles.ultimoTeste(); if (!r) return;
+    // Refazer o teste: as palavras marcadas por testes anteriores ficam, a não ser que a pessoa peça para devolver.
+    const anteriores = Object.entries(DadosIngles.dados().cartoes).filter(([id, x]) => x.s === 'conhecido' && x.sabe === 't' && !(r.certos || []).includes(id)).map(([id]) => id);
+    const devolver = anteriores.length && await Interface.confirmar(`Devolver ao estudo ${plural(anteriores.length, 'palavra marcada', 'palavras marcadas')} no teste anterior?`, 'Elas estão em "Já sei". Se você cancelar, elas continuam lá: nada muda.', 'Devolver ao estudo') ? anteriores : [];
+    const extra = opcao === 'a1' ? { ordemPorNivel: Boolean($('#teste-por-nivel')?.checked) } : opcao === 'mao' ? { nivel: $('#teste-nivel-mao')?.value } : {};
+    const feito = await DadosIngles.aplicarTeste(opcao, { registro: r, devolver, ...extra });
+    if (!feito) return;
+    SessaoTeste.limpar(); SessaoIngles.limpar();
+    location.hash = '#/ingles/hoje'; desenhar();
+    Interface.aviso(opcao === 'a1' ? 'Pronto: os novos começam do A1.' : `Pronto: os novos começam no ${feito.inicial}.${feito.marcadas ? ` ${plural(feito.marcadas, 'palavra foi', 'palavras foram')} para "Já sei".` : ''}`, 'certo', { tempo: 7000 });
+  },
+  async testeDesfazer() {
+    if (!await Interface.confirmar('Desfazer a configuração do teste?', 'Os novos voltam à ordem de antes e as palavras marcadas pelo teste voltam a ser novas. Palavras que você já estudou ficam como estão. Uma cópia é guardada antes.', 'Desfazer')) return;
+    const r = await DadosIngles.desfazerTeste(); SessaoIngles.limpar(); desenhar();
+    if (r) Interface.aviso('Configuração do teste desfeita.', 'certo');
+  },
+  // Conferir o que já sei
+  conferirVirar() { if (SessaoConferir.id) { SessaoConferir.revelado = true; desenhar(); $('.conferir-botoes .nota-3')?.focus({ preventScroll: true }); } },
+  conferirResponder(resp) {
+    if (!SessaoConferir.id || !SessaoConferir.revelado) return;
+    DadosIngles.conferir(SessaoConferir.id, resp === 'sim');
+    Object.assign(SessaoConferir, { id: null, revelado: false }); desenhar();
+  },
+  inglesSeiMais() { UI.inglesSeiMais = (UI.inglesSeiMais || 100) + 200; desenhar(); },
   inglesMais() { DadosIngles.estudarMais(10); SessaoIngles.limpar(); location.hash = '#/ingles/estudar'; desenhar(); },
   inglesReiniciar(id) {
     const c = DeckIngles.cartao(id); if (!c) return;
@@ -401,13 +638,26 @@ const AcoesIngles = {
 // Teclado na sessão de estudo. Devolve true quando a tecla foi usada aqui.
 function teclaIngles(e) {
   const { curso, aba } = rota();
+  if (ehCursoCartoes(curso) && aba === 'teste' && SessaoTeste.e?.atual && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const t = e.key.toLowerCase();
+    if (/^[1-4]$/.test(t)) { e.preventDefault(); AcoesIngles.testeResponder(Number(t) - 1); return true; }
+    if (t === 'n') { e.preventDefault(); AcoesIngles.testeResponder(-1); return true; }
+    return false;
+  }
+  if (ehCursoCartoes(curso) && aba === 'conferir' && SessaoConferir.id && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const t = e.key.toLowerCase();
+    if ((t === ' ' || t === 'enter') && !SessaoConferir.revelado && !e.target.closest?.('button, a, input, select')) { e.preventDefault(); AcoesIngles.conferirVirar(); return true; }
+    if (SessaoConferir.revelado && (t === '1' || t === '2')) { e.preventDefault(); AcoesIngles.conferirResponder(t === '2' ? 'sim' : 'nao'); return true; }
+    return ['1', '2'].includes(t);
+  }
   if (!ehCursoCartoes(curso) || aba !== 'estudar' || !SessaoIngles.atual) return false;
   const t = e.key.toLowerCase();
   if ((t === ' ' || t === 'enter') && !SessaoIngles.revelado && SessaoIngles.atual.modo === 'r') { e.preventDefault(); AcoesIngles.inglesVirar(); return true; }
   if (/^[1-4]$/.test(t) && SessaoIngles.revelado) { e.preventDefault(); AcoesIngles.inglesResponder(t); return true; }
   if (t === 'z') { AcoesIngles.inglesDesfazer(); return true; }
   if (t === 'v') { AcoesIngles.inglesOuvir(); return true; }
-  return ['1', '2', '3', '4', 'm', 's', 'n', 'p'].includes(t);   // na sessão, essas teclas não trocam de página
+  if (t === 'j' && SessaoIngles.atual.modo === 'r' && !DadosIngles.registro(SessaoIngles.atual.id)?.r) { AcoesIngles.inglesJaSei(); return true; }
+  return ['1', '2', '3', '4', 'm', 's', 'n', 'p', 'j'].includes(t);   // na sessão, essas teclas não trocam de página
 }
 
 // Formulários do Inglês: conferir a lacuna e guardar a nota.
@@ -441,5 +691,6 @@ addEventListener('hashchange', e => { if (/#\/ingles\/estudar/.test(e.oldURL) &&
 const MudancasDoIngles = {
   ingles(valor, campo, el) { DadosIngles.mudarConfig(campo, el?.type === 'checkbox' ? el.checked : valor); SessaoIngles.limpar(); desenhar(); },
   vozIngles(valor, campo) { Voz.mudarPrefs(campo, valor); desenhar(); },   // voz e velocidade: só neste aparelho
+  inglesSeiNivel(valor) { UI.inglesSeiNivel = valor; UI.inglesSeiMais = 0; desenhar(); },
 };
-const DigitacaoDoIngles = { inglesBusca(valor) { UI.inglesBusca = valor; desenhar(); } };
+const DigitacaoDoIngles = { inglesBusca(valor) { UI.inglesBusca = valor; desenhar(); }, inglesSeiBusca(valor) { UI.inglesSeiBusca = valor; UI.inglesSeiMais = 0; desenhar(); } };

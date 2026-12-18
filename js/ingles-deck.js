@@ -97,6 +97,7 @@ const DeckIngles = {
   // Os níveis que a ordem de estudo vai pedir: os que já têm progresso e os próximos da fila de novos.
   niveisNecessarios() {
     if (!this.indice) return [];
+    if (DadosIngles.dados().nivel?.inicial) return this.indice.niveis.map(n => n.id);   // com o teste de nível aplicado, os novos podem vir de qualquer nível
     const usados = DadosIngles.niveisComProgresso(), proximo = DadosIngles.config().ordem === 'nivel' ? [DadosIngles.nivelDeNovos()] : this.niveisAte(DadosIngles.ordemDeNovos());
     return NIVEIS_INGLES.filter(n => usados.has(n) || proximo.includes(n));
   },

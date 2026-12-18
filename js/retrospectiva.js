@@ -221,6 +221,11 @@ function calendarioRetro(r) {
     <p class="miudo retro-legenda"><span class="estudou"></span>Estudo${r.descansos.length ? '<span class="descansou"></span>Descanso' : ''}</p>`;
 }
 
+// Teste de nível do Inglês feito no mês: só uma nota na tela (privada), nunca na imagem.
+function notaNivelRetro(mes) {
+  const u = (DadosIngles.dados().nivel?.testes || []).filter(x => chaveDia(new Date(x.em)).startsWith(mes)).at(-1);
+  return u ? `<section class="cartao retro-nivel"><h2>Inglês</h2><p>Neste mês você fez o teste de nível: <b>${esc(u.nivel)}</b>, uma estimativa de vocabulário.</p><p class="miudo suave">Só você vê: não entra na imagem. Se quiser contar, confirme com suas palavras.</p></section>` : '';
+}
 function telaRetrospectiva() {
   const meses = Retro.meses(), mes = meses.includes(UI.retroMes) ? UI.retroMes : Retro.pronta() || Retro.mesAtual(), r = Retro.ver(mes);
   if (!r.parcial && !Estado.dados.retros.vistas[mes]) { Estado.dados.retros.vistas[mes] = true; UI.retroMes = mes; Estado.salvar(); }
@@ -237,6 +242,7 @@ function telaRetrospectiva() {
       <div>${calendarioRetro(r)}</div></section>
     ${destaques.length ? `<section class="cartao"><h2>Destaques</h2><ul class="retro-destaques">${destaques.map(t => `<li>${icone('estrela')}<span>${esc(t)}.</span></li>`).join('')}</ul></section>` : ''}
     <ul class="retro-numeros">${Retro.numeros(r).map(([n, nome]) => `<li class="cartao"><b>${n}</b><span>${esc(nome)}</span></li>`).join('')}</ul>
+    ${notaNivelRetro(mes)}
     ${ritmo.length ? `<section class="cartao"><h2>Quando você rendeu mais</h2><ul class="retro-destaques">${ritmo.join('')}</ul></section>` : ''}
     ${conquistas.length || itens.length ? `<section class="cartao"><h2>O que você ganhou</h2>${conquistas.length ? `<ul class="retro-conquistas">${conquistas.slice(0, 8).map(c => `<li class="rar-${c.raridade}"><span class="selo-desenho">${desenhoConquista(c)}</span><small>${esc(c.nome)}</small></li>`).join('')}</ul>${conquistas.length > 8 ? `<p class="miudo">E mais ${conquistas.length - 8}. <a href="#/conquistas">Ver todas</a></p>` : ''}` : ''}${itens.length ? `<p class="suave">Liberou: ${itens.slice(0, 8).map(x => esc(x.nome)).join(', ')}${itens.length > 8 ? ` e mais ${itens.length - 8}` : ''}.</p>` : ''}</section>` : ''}
     <section class="cartao retro-salvar"><div><h2>Guardar ou mostrar</h2><p class="suave">A imagem não mostra horas, horários, e-mail nem anotações.</p></div><button class="botao principal" data-acao="salvarRetro" data-id="${mes}">${icone('baixar')}Salvar como imagem</button></section>`;

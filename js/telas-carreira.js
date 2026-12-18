@@ -78,8 +78,9 @@ function abaCurriculo() {
     ${concluidos.length ? `<h3>Cursos que você concluiu aqui</h3><div class="acoes">${concluidos.map(c => `<button class="botao" data-acao="cursoNoCurriculo" data-id="${esc(c.curso)}">${icone('mais')}${esc(c.curso)}</button>`).join('')}</div><p class="miudo">Confira o nome, a instituição e o período antes de usar.</p>` : ''}`;
   const idiomas = `<ul class="itens-cv">${d.idiomas.map((x, i) => item('idiomas', i, `${campoCarreira(`idiomas|${i}|idioma`, 'Idioma', x.idioma)}<label class="campo"><span>Nível</span><select id="cv-nivel-${i}" data-mudou="nivelIdioma" data-id="${i}"><option value="">Escolha</option>${NIVEIS_IDIOMA.map(n => `<option ${n === x.nivel ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`, 'este idioma')).join('')}</ul>
     <button class="botao" data-acao="acrescentarAoCurriculo" data-id="idiomas">${icone('mais')}Acrescentar idioma</button>
-    ${DadosIngles.contar().aprendidas >= 50 && !d.idiomas.some(x => /^ingl[eê]s$/i.test(String(x.idioma || '').trim())) ? `<button class="botao" data-acao="inglesNoCurriculo">${icone('mais')}Inglês</button>
-      <p class="miudo">Sugestão porque você estuda Inglês aqui. O nível fica em branco: escolha você o que é verdade hoje. Os cartões não medem conversação.</p>` : ''}`;
+    ${(DadosIngles.contar().aprendidas >= 50 || DadosIngles.ultimoTeste()) && !d.idiomas.some(x => /^ingl[eê]s$/i.test(String(x.idioma || '').trim())) ? `<button class="botao" data-acao="inglesNoCurriculo">${icone('mais')}Inglês</button>
+      <p class="miudo">Sugestão porque você estuda Inglês aqui. O nível fica em branco: escolha você o que é verdade hoje. Os cartões não medem conversação.</p>` : ''}
+    ${sugestaoNivelIngles(d)}`;
   return `${seletorVersao()}
     ${parteDoForm('dados', 'Seus dados', dados, true)}${parteDoForm('objetivo', 'Objetivo', objetivo)}${parteDoForm('habilidades', 'Habilidades técnicas', habilidades)}${parteDoForm('projetos', 'Projetos', listaProjetos)}
     ${parteDoForm('experiencia', 'Experiência profissional', experiencia)}${parteDoForm('formacao', 'Formação e cursos', formacao)}${parteDoForm('idiomas', 'Idiomas', idiomas)}
@@ -109,6 +110,16 @@ function htmlVaga() {
 
 /* ---------- guardar e atualizar ---------- */
 
+// Com um teste de nível feito e o Inglês no currículo com o nível em branco: só uma SUGESTÃO, que a pessoa confirma com um toque.
+// Nunca preenche sozinho e nunca troca um nível já escolhido. O teste mede vocabulário, por isso a sugestão é conservadora.
+const NIVEL_CV_DO_TESTE = { A1: 'Básico', A2: 'Básico', B1: 'Intermediário', B2: 'Intermediário' };
+function sugestaoNivelIngles(d) {
+  const u = DadosIngles.ultimoTeste(), i = d.idiomas.findIndex(x => /^ingl[eê]s$/i.test(String(x.idioma || '').trim()));
+  if (!u || i < 0 || d.idiomas[i].nivel) return '';
+  const nivel = NIVEL_CV_DO_TESTE[u.nivel];
+  return `<p class="recado cv-sugestao-ingles">${icone('ideia')}<span>Pelo seu teste de nível do Inglês (${u.nivel}, vocabulário), uma sugestão: <b>${nivel}</b>. Conversação pode ser diferente: use só se for verdade hoje.</span></p>
+    <button class="botao" data-acao="nivelInglesNoCurriculo" data-id="${i}">Usar "${nivel}"</button>`;
+}
 function escreverNaCarreira(chave, valor) {
   const d = Curriculo.d(), [onde, a, b] = chave.split('|');
   if (onde === 'dados' && a in d.dados) d.dados[a] = valor;
@@ -153,6 +164,7 @@ const AcoesDaCarreira = {
     desenhar();
   },
   // Só o idioma: o nível é sempre escolhido por você.
+  nivelInglesNoCurriculo(i) { const u = DadosIngles.ultimoTeste(), x = Curriculo.d().idiomas[Number(i)]; if (!u || !x || x.nivel) return; x.nivel = NIVEL_CV_DO_TESTE[u.nivel]; Estado.salvar(); desenhar(); },
   inglesNoCurriculo() { const d = Curriculo.d(); d.idiomas.push({ idioma: 'Inglês', nivel: '' }); Estado.salvar(); desenhar(); $(`#cv-nivel-${d.idiomas.length - 1}`)?.focus(); },
   cursoNoCurriculo(nome) { const c = Curriculo.cursosConcluidos().find(x => x.curso === nome); if (!c) return; Curriculo.d().formacao.push({ curso: c.curso, instituicao: '', periodo: c.periodo }); Estado.salvar(); desenhar(); },
   novaHabilidade() {

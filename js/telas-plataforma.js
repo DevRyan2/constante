@@ -102,7 +102,7 @@ function moldura(curso, aba, conteudo) {
   // Página do vídeo: limpa, sem menus nem painel. O Pomodoro aparece no topo dela.
   if (aba === 'assistir') return `<div class="casca casca-assistir ${Estado.dados.config.player.cinema ? 'cinema' : ''}"><main class="tela tela-assistir">${conteudo}</main></div>`;
   // Sessão de cartões de Inglês: página limpa, como a do vídeo.
-  if (aba === 'estudar' && ehCursoCartoes(curso)) return `<div class="casca casca-estudo"><main class="tela tela-estudo-ingles">${conteudo}</main></div>`;
+  if (['estudar', 'teste', 'conferir'].includes(aba) && ehCursoCartoes(curso)) return `<div class="casca casca-estudo"><main class="tela tela-estudo-ingles">${conteudo}</main></div>`;
   const p = Pomodoro.p, pct = curso ? (ehCursoCartoes(curso) ? DadosIngles.percentual() : Progresso.percentual(curso)) : 0, abas = barraDeBaixo(curso);
   const ativa = aba === 'pesos' ? 'aulas' : aba;
   const link = ([id, nome, ic]) => `<a href="${endereco(curso, id)}" ${ativa === id ? 'aria-current="page"' : ''}>${icone(ic)}<span>${nome}</span></a>`;
