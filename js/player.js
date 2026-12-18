@@ -149,6 +149,7 @@ const Assistir = {
       if (s === 0) { this.dados().pos = 0; this.posSalva = 0; Estado.salvar(); this.mostrarSobre('fim'); }
     }
     this.atualizarInfo();
+    MiniCheck.player(s);
   },
 
   // Olha onde o vídeo está. Se andou no ritmo normal desde a última olhada, o trecho conta.
@@ -370,6 +371,7 @@ function telaAssistir(curso) {
         <ul class="momentos">${momentosHtml(nota)}</ul>
         <label class="campo"><span>Suas anotações desta aula</span><textarea id="nota-player" rows="10" data-digitou="nota" data-id="${esc(v.id)}" placeholder="O que você aprendeu? O que ficou confuso?">${esc(nota)}</textarea></label>
         <p class="miudo">São as mesmas anotações da janela do vídeo. Uma linha que começa com o minuto (12:40) vira um atalho para aquele ponto.</p>
+        ${Caderno.botao(Caderno.chaveDoVideo(v))}
       </aside>
     </div>
   </div>`;

@@ -5,7 +5,7 @@
    Todos os caminhos são relativos a este arquivo: funciona na raiz do site
    e numa subpasta do GitHub Pages, como /constante/.
    ===================================================================== */
-const CAIXA = 'constante-v49';   // mude junto com o ?v= do index.html
+const CAIXA = 'constante-v54';   // mude junto com o ?v= do index.html
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {

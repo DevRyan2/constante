@@ -350,7 +350,7 @@ const Progresso = {
       for (const [video, v] of Object.entries(ficha.videos)) if (v.visto) total += tabela(v.visto).video[nivelParaXp(Catalogo.cursos[id]?.porId[video]) || 'minimo'];
       for (const quando of Object.values(ficha.temas)) if (quando) total += tabela(quando).topico;
     }
-    return total + Object.values(Estado.dados.dias).filter(d => d.fechado).length * XP.dia + this.voltasPremiadas().length * XP.volta + this.xpRevisoes() + Pratica.xp();
+    return total + Object.values(Estado.dados.dias).filter(d => d.fechado).length * XP.dia + this.voltasPremiadas().length * XP.volta + this.xpRevisoes() + Pratica.xp() + Caderno.xp();
   },
   // Cada nível pede 100 XP a mais que o anterior: 100, 200, 300...
   nivel(xp = this.xp()) {
@@ -416,6 +416,7 @@ const Progresso = {
         c('revisao-50', 'Memória', 'Memória Treinada', 'trocar', revisoes, 50, 'revisões feitas', 1),
         c('memoria-longa', 'Memória', 'Longo Prazo', 'ideia', longas, 1, '', 1, { texto: 'Lembrar do mesmo vídeo nas 4 revisões' }),
         c('memoria-longa-20', 'Memória', 'Memória de Elefante', 'ideia', longas, 20, 'vídeos lembrados nas 4 revisões', 2),
+        ...Caderno.conquistas(c, unica),
       ]),
 
       unica('planejador', 'Reflexão', 'Planejador', 'lista', plano.criadoEm, 'Montar o seu plano se-então'),

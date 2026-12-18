@@ -80,7 +80,7 @@ const Travado = {
   // O botão discreto que fica no fim de cada exercício e desafio.
   bloco(curso, x, tipo) {
     const chave = `${curso.id}|${tipo}|${tipo === 'e' ? x.chave || `f:${x.id}` : x.id}`;
-    return `<div class="travado" data-travado="${esc(chave)}">${this.conteudo(chave)}</div>`;
+    return `<div class="travado" data-travado="${esc(chave)}">${this.conteudo(chave)}</div>${Caderno.botao(chave)}`;
   },
   achar(chave) {
     const [cursoId, tipo, id] = chave.split('|'), curso = Catalogo.cursos[cursoId];
@@ -111,6 +111,7 @@ const Travado = {
   avancar(chave) {
     const n = Math.min(4, (this.degraus.get(chave) || 0) + 1);
     this.degraus.set(chave, n);
+    if (n === 1) Caderno.anotar(chave, 'travado');   // sozinho, sem você escrever nada (js/caderno.js)
     if (n === 4) this.paraRefazer(chave);
     this.redesenhar(chave);
   },

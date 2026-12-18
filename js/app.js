@@ -6,7 +6,7 @@
 
 // Telas de um curso e telas da plataforma. Estatísticas, conquistas e ajustes servem para os dois.
 const TELAS = { hoje: telaHoje, aulas: telaAulas, roadmap: telaRoadmap, exercicios: telaExercicios, estatisticas: telaEstatisticas, conquistas: telaConquistas, ajustes: telaAjustes, pesos: telaPesos, assistir: telaAssistir, ambiente: telaAmbiente };
-const TELAS_GERAIS = { inicio: telaInicio, diario: telaDiario, estatisticas: telaEstatisticas, conquistas: telaConquistas, projetos: telaProjetos, historico: telaHistorico, ajustes: telaAjustes, dono: telaDono, comunidade: telaComunidade, novidades: telaNovidades, funcoes: telaFuncoes, perfil: telaPerfil, personalizar: telaPersonalizar, u: telaPerfilPublico };
+const TELAS_GERAIS = { inicio: telaInicio, diario: telaDiario, estatisticas: telaEstatisticas, conquistas: telaConquistas, projetos: telaProjetos, historico: telaHistorico, ajustes: telaAjustes, dono: telaDono, comunidade: telaComunidade, novidades: telaNovidades, funcoes: telaFuncoes, perfil: telaPerfil, caderno: telaCaderno, personalizar: telaPersonalizar, u: telaPerfilPublico };
 
 // #/ é a tela inicial, #/estatisticas é da plataforma e #/ia/aulas é de um curso.
 // #/git/assistir/a05 é a página do vídeo a05 (id é o terceiro pedaço).
@@ -122,6 +122,7 @@ function irPara(endereco) {
 }
 
 const Acoes = {
+  ...AcoesDoCaderno,   // js/caderno.js
   ir(id) { location.hash = endereco(rota().curso || (TELAS_GERAIS[id] ? null : cursoAtual()), id); },
   paleta() { Paleta.abrir(); },
   recorte(id) { UI.recorte = id; desenhar(); },
@@ -190,10 +191,10 @@ const Acoes = {
     if (Progresso.sequencia().fechouHoje) return Interface.janela(`<h2>Seu dia já está garantido</h2><p class="suave">Você já fez o que fecha o dia. Se hoje está pesado, pode parar por aqui sem culpa: a sequência continua.</p>${fraseDoPorque()}<div class="acoes fim"><button class="botao principal" data-acao="fecharJanela">Combinado</button></div>`, { classe: 'estreita' });
     Interface.janela(janelaDificil(), { classe: 'estreita' });
   },
-  dificilFoco(minutos) { Estado.dia().dificil = true; mudou(); if (!Progresso.sequencia().fechouHoje) this.sessaoLeve(minutos); else Interface.fechar(); },
-  dificilDepois() { Estado.dia().dificil = true; Interface.fechar(); mudou(); scrollTo({ top: 0 }); },
-  dificilRevisao() { Estado.dia().dificil = true; mudou(); abrirRevisao(); },
-  diaNormal() { delete Estado.dia().dificil; mudou(); },
+  dificilFoco(minutos) { Caderno.diaDificil(); mudou(); if (!Progresso.sequencia().fechouHoje) this.sessaoLeve(minutos); else Interface.fechar(); },
+  dificilDepois() { Caderno.diaDificil(); Interface.fechar(); mudou(); scrollTo({ top: 0 }); },
+  dificilRevisao() { Caderno.diaDificil(); mudou(); abrirRevisao(); },
+  diaNormal() { Caderno.diaNormal(); mudou(); },
   descansarHoje() {
     if (Progresso.descansoUsado()) return;
     Estado.dia().descanso = true; Interface.fechar(); mudou(); scrollTo({ top: 0 });
@@ -206,6 +207,7 @@ const Acoes = {
     Interface.janela(janelaPlano(), { classe: 'larga' });
     $('#plano-form').onsubmit = e => { e.preventDefault(); salvarPlano(new FormData(e.target)); };
   },
+  usarHorario(hora) { usarHorario(hora); },   // Estatísticas > Seu melhor horário (js/melhor-horario.js)
   agenda() { Interface.janela(janelaAgenda(), { classe: 'larga' }); },
   baixarAgenda() {
     baixarTexto(arquivoAgenda({ pularDescanso: Boolean($('#pular-descanso')?.checked) }), 'constante-plano.ics', 'text/calendar;charset=utf-8');
@@ -620,6 +622,7 @@ const Digitacao = {
     if (valor.trim()) Estado.dia(dia).aprendi = valor; else delete Estado.dia(dia).aprendi;
     this.depois(1500);
   },
+  caderno(valor, id) { Caderno.escrever(id, valor); this.depois(1500, false); },
   resumo(valor, id) { Progresso.guardarResumo(cursoAtual().porId[id], valor); this.depois(1500, false); },
   porque(valor) {
     Estado.dados.porque.texto = valor;
@@ -721,7 +724,7 @@ function boasVindasDepois() {
 }
 // Aba que o navegador guardou inteira na memória (voltar, reabrir): também conta como abrir o site.
 addEventListener('pageshow', e => { if (e.persisted) { Novidades.mostradaNestaAbertura = false; setTimeout(() => Novidades.talvezMostrar(), 800); } });
-addEventListener('hashchange', () => { Pomodoro.salvarTrecho(); Estado.salvar(); abrirExercicioConta(); Efeitos.trocarPagina(desenhar); boasVindasDepois(); });   // ao mudar de tela, o foco até aqui já aparece nas estatísticas
+addEventListener('hashchange', () => { Pomodoro.salvarTrecho(); Estado.salvar(); abrirExercicioConta(); Efeitos.trocarPagina(desenhar); boasVindasDepois(); MiniCheck.mudouTela(); });   // ao mudar de tela, o foco até aqui já aparece nas estatísticas
 // Outra aba mudou o progresso: recarrega daqui para as duas ficarem iguais.
 addEventListener('storage', e => { if (e.key === CHAVE && e.newValue) { Estado.carregar(); if (!$('#janela').open) desenhar(); } });
 // Garante que a última anotação digitada seja salva ao sair.

@@ -9,8 +9,10 @@ const ouLista = itens => itens.length < 2 ? itens.join('') : `${itens.slice(0, -
 /* ---------- resumo depois do vídeo (opcional) ---------- */
 
 // O vídeo já está marcado quando esta janela abre. Pular, ou fechar, não muda nada nele.
-function pedirResumo(curso, v) {
+// Antes dela vem o mini-check (js/mini-check.js), quando ele pode aparecer. pedido: você tocou em "Escrever um resumo".
+function pedirResumo(curso, v, pedido = false) {
   const { celebrados } = Estado.dados;
+  if (!pedido && MiniCheck.oferecer(curso, v)) return;
   if (!apoio().resumo || Estado.verVideo(v).resumo || celebrados.semResumo === chaveDia()) return;
   Interface.depoisDaFesta(() => {
     if (!Progresso.visto(curso, v)) return;   // você desfez nesse meio-tempo
@@ -34,9 +36,10 @@ function pedirResumo(curso, v) {
 
 // Mostra só o que cabe hoje. O que passar do limite não aparece em lugar nenhum.
 function cartaoRevisoes() {
-  const n = Progresso.revisoesDeHoje().length;
+  const lista = Progresso.revisoesDeHoje(), n = lista.length, doCaderno = lista.filter(x => x.caderno).length;
   if (!n || Progresso.descansoHoje()) return '';
-  return `<section class="faixa gentil revisoes"><span class="faixa-icone">${icone('ideia')}</span><div><strong>${n === 1 ? 'Uma revisão rápida' : `${n} revisões rápidas`}</strong><span>Tente lembrar de ${n === 1 ? 'um vídeo' : 'uns vídeos'} com as suas palavras. Leva ${n === 1 ? '1 minuto' : `uns ${n} minutos`}.</span></div><div class="acoes"><button class="botao" data-acao="revisar">Revisar</button></div></section>`;
+  const oque = doCaderno === n ? (n === 1 ? 'um ponto do seu caderno' : 'uns pontos do seu caderno') : n === 1 ? 'um vídeo' : doCaderno ? 'uns vídeos e do seu caderno' : 'uns vídeos';
+  return `<section class="faixa gentil revisoes"><span class="faixa-icone">${icone('ideia')}</span><div><strong>${n === 1 ? 'Uma revisão rápida' : `${n} revisões rápidas`}</strong><span>Tente lembrar de ${oque} com as suas palavras. Leva ${n === 1 ? '1 minuto' : `uns ${n} minutos`}.</span></div><div class="acoes"><a class="link" href="#/caderno">Caderno de erros</a><button class="botao" data-acao="revisar">Revisar</button></div></section>`;
 }
 
 function abrirRevisao() {
@@ -52,6 +55,7 @@ function abrirRevisao() {
       caixa.innerHTML = `<h2>Pronto por hoje</h2><p class="suave">${plural(feitas, 'revisão feita', 'revisões feitas')}${xp ? `, +${xp} XP hoje` : ''}. Lembrar um pouco por dia é o que faz ficar.</p><div class="acoes fim"><button class="botao principal" data-acao="fecharJanela">Fechar</button></div>`;
       return $('.principal', caixa).focus();
     }
+    if (x.caderno) return revisarDoCaderno(caixa, x, total > 1 ? `${Math.min(feitas + 1, total)} de ${total}, ` : '', fez => { if (fez) feitas++; mostrar(); });
     const link = Progresso.linkVideo(x.curso, x.video), resumo = x.dados.resumo?.texto;
     const rodape = `<p class="miudo">${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">Abrir o vídeo</a> · ` : ''}<button class="link" data-r="tirar">Tirar das revisões</button></p>`;
     const botoes = (travado = false) => `<div class="acoes"><button class="botao principal" data-r="lembrei" ${travado ? 'disabled' : ''}>${icone('certo')}Lembrei</button><button class="botao" data-r="denovo">Quero ver de novo amanhã</button></div>`;

@@ -54,6 +54,7 @@ const Comparar = {
         num(`video:${c}:${id}`, v.visto ? 1 : 0);
         num(`assistido:${c}:${id}`, Math.round(Trechos.soma(v.player?.vistos)));
         num(`revisao:${c}:${id}`, v.rev?.feitas?.length || 0);
+        num(`check:${c}:${id}`, v.check?.r ? 1 : 0);
         txt(`nota:${c}:${id}`, v.nota); txt(`resumo:${c}:${id}`, v.resumo?.texto);
       }
       for (const [id, q] of Object.entries(ficha.temas)) num(`tema:${c}:${id}`, q ? 1 : 0);
@@ -71,6 +72,10 @@ const Comparar = {
     for (const [s, x] of Object.entries(d.semanas)) txt(`semana:${s}`, x?.texto);
     for (const h of d.historico) num(`historico:${h.id}`, 1 + (h.seg || 0));
     for (const id of Object.keys(d.ambiente || {})) num(`ambiente:${id}`, d.ambiente[id] ? 1 : 0);
+    // Caderno de erros: revisões e itens dominados só crescem.
+    for (const i of d.caderno.itens) { num(`caderno:${i.chave}`, 1 + (i.n || 0) + (i.vezes || 0)); txt(`caderno-erro:${i.chave}`, i.erro); txt(`caderno-solucao:${i.chave}`, i.solucao); }
+    num('caderno-revisoes', d.caderno.feitas.length);
+    for (const k of Object.keys(d.caderno.dominados)) num(`caderno-dominado:${k}`, 1);
     txt('porque', d.porque.texto);
     for (const k of ['gatilho', 'local', 'obstaculo', 'saida']) txt(`plano:${k}`, d.plano[k]);
     return { numeros, textos };

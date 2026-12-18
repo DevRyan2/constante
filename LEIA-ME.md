@@ -75,6 +75,25 @@ Embaixo de cada exercício e desafio há um botão discreto, *Estou travado*. A 
 
 As dicas dos desafios práticos e das missões de Git estão em `cursos/ia/ajuda.js` e `cursos/git-ajuda.js`. Os outros exercícios usam a própria `dica` e `solucao`, com uma dica de direção pelo assunto (`DICAS_POR_TEMA` em `js/travado.js`). As soluções marcadas com `testada: false` não foram rodadas (precisam de biblioteca ou programa instalado) e avisam isso na tela.
 
+## Caderno de erros
+
+Junta o que ficou confuso e traz de volta até ficar fácil. Só você vê.
+
+- **Entra sozinho** quando você toca em *Estou travado*, em *Hoje foi difícil* ou responde *Mais ou menos* ou *Não entendi* no mini-check. Em qualquer vídeo, exercício ou desafio há também o botão *Anotar no caderno*.
+- **Notas opcionais:** *O que eu errei* e *Como eu resolvi*.
+- **Revisão:** aparece no cartão de revisões de sempre, em 2, 7 e 21 dias, no máximo 3 por dia. *Já domino* avança; *Ainda erro* volta ao começo. Na terceira vez, o item vai para *Dominados*.
+- **Onde fica:** menu do perfil (a bolinha), cartão de revisões, *Estou travado* e `Ctrl + K`.
+
+## Mini-check depois do vídeo
+
+Ao concluir uma aula, uma janela curta pergunta como foi: *Entendi tudo*, *Mais ou menos* ou *Não entendi*. Embaixo, três começos de frase viram anotação com um toque. É opcional, aparece uma vez por vídeo e não mexe em XP. Não aparece com o Pomodoro ligado, nem em vídeo que já tem anotação, e espera o vídeo parar. Para desligar: *Ajustes > Notificações e novidades*.
+
+## Previsão de término e melhor horário
+
+- **Previsão:** em *Hoje*, *Estatísticas* e *Meu perfil*. Usa o quanto a barra do curso andou nos últimos 14 dias de estudo (os mais recentes pesam mais) e quantos dias por semana você estuda. É uma estimativa, com uma faixa de datas.
+- **Melhor horário:** em *Estatísticas*, depois de 10 dias de estudo. Soma foco, vídeo e itens concluídos em blocos de 2 horas, no horário de Brasília. O botão *Usar como horário do lembrete* só muda o plano se você confirmar.
+- O dia de descanso planejado não conta como estudo nem como falta nessas contas.
+
 ## Preparar ambiente
 
 Cada curso tem a página *Preparar ambiente* (atalho na tela *Hoje* enquanto falta algo, e em *Exercícios*): o que instalar, para que serve, tamanho do download, link oficial, como conferir que funcionou e como desinstalar. Cada item tem *Já instalei*, que vale para todos os cursos que usam o mesmo item. Não trava nada. Links, versões e os tamanhos marcados como confirmados foram conferidos nas páginas oficiais em 17/12/2026; o resto está escrito como palpite, e nada foi instalado para testar.
@@ -182,7 +201,7 @@ Sem configurar nada, o site é igual a antes: tudo no navegador, funcionando sem
 
 - **Computador:** o menu lateral tem só *Início*, *Histórico*, *Estatísticas*, *Conquistas* e *Projetos*, mais as páginas do curso aberto.
 - **Celular:** a barra de baixo tem 5 itens: *Hoje*, *Aulas*, *Exercícios*, *Mapa* e *Mais*, que abre o resto.
-- **Bolinha do canto:** abre o menu do perfil, com *Meu perfil*, *Editar perfil*, *Diário*, *Novidades*, *O que ele faz*, *Ajustes*, *Conta e nuvem*, *Cópia de segurança* e *Sair*. O pontinho avisa que há novidade.
+- **Bolinha do canto:** abre o menu do perfil, com *Meu perfil*, *Editar perfil*, *Diário*, *Caderno de erros*, *Novidades*, *O que ele faz*, *Ajustes*, *Conta e nuvem*, *Cópia de segurança* e *Sair*. O pontinho avisa que há novidade.
 - **Ajustes:** em seções, uma aberta por vez. `#/ajustes/pomodoro` (ou `aparencia`, `avisos`, `copia`, `conta`, `avancado`) abre direto na seção.
 
 **Foto:** JPEG, PNG ou WebP. O site corta em quadrado, reduz para 128x128 e guarda só no navegador (`constante:perfil`), fora do arquivo de backup. Nunca aceita SVG. Ela só vai para a nuvem se você tiver conta **e** ligar *Perfil público*.
@@ -230,7 +249,7 @@ Depois ligue as notificações em *Ajustes > Pomodoro*.
 - Para mudar qualquer peso: *Ajustes > Avançado > Editar pesos*. O botão *Ajustar as somas* faz tudo voltar a somar 100%.
 - **Progresso no Roadmap** é outra barra: mede só os tópicos que você marca.
 
-**Nível e XP** somam todos os cursos: 2 XP por minuto de foco, 5, 10 ou 20 por vídeo conforme a importância, 10 por tópico, 20 por dia fechado e 50 por voltar depois de uma parada (no máximo 1 vez a cada 7 dias). Cada revisão dá 3 XP, contando no máximo 5 por dia (revisões feitas antes de 16/12/2026 continuam sem XP). Dá para desligar em *Ajustes > Avançado > Memória e diário*. Resumos não dão XP, e o tempo de vídeo também não vira minutos de foco. O que você marcou antes desta versão mantém o valor antigo.
+**Nível e XP** somam todos os cursos: 2 XP por minuto de foco, 5, 10 ou 20 por vídeo conforme a importância, 10 por tópico, 20 por dia fechado e 50 por voltar depois de uma parada (no máximo 1 vez a cada 7 dias). Cada revisão dá 3 XP, contando no máximo 5 por dia (revisões feitas antes de 16/12/2026 continuam sem XP). Dá para desligar em *Ajustes > Avançado > Memória e diário*. Resumos não dão XP, e o tempo de vídeo também não vira minutos de foco. O que você marcou antes desta versão mantém o valor antigo. Vencer um item do Caderno de erros dá 5 XP, até 3 por dia e uma vez por item; esse XP não entra no rank da semana.
 
 ## Subir a versão do site
 
@@ -291,6 +310,8 @@ A janela aparece **toda vez que a página é carregada no dia da novidade**, com
 | `js/fogo.js`, `js/visual.js`, `js/visual-catalogo.js`, `css/visual.css` | O fogo da sequência, as molduras, os títulos e a tela *Personalizar* |
 | `nuvem/esquema.sql`, `nuvem/migracao-perfil.sql`, `nuvem/migracao-visual.sql`, `nuvem/PASSO-A-PASSO.md`, `nuvem/TESTE-COM-DUAS-CONTAS.md` | O banco (tabelas e regras), como ligar e como testar com um amigo |
 | `js/dono.js`, `js/boas-vindas.js` | Modo dono (com *Exportar alterações dos cursos*) e as boas-vindas de 3 passos |
+| `js/caderno.js`, `js/mini-check.js` | Caderno de erros e a pergunta rápida depois do vídeo |
+| `js/previsao.js`, `js/melhor-horario.js`, `css/ritmo.css` | Previsão de término, melhor horário e o visual das quatro novidades |
 | `js/travado.js`, `js/ambiente.js` | *Estou travado* e *Preparar ambiente* (com os itens comuns: Python, VS Code, Git...) |
 | `js/historico.js`, `js/desenhos.js`, `js/frases-pausa.js`, `js/sobre.js`, `js/versao.js` | Histórico, desenhos das conquistas, frases da pausa e *Sobre este site* |
 | `js/interface.js` | Ícones, gráficos, janelas e confete |

@@ -28,7 +28,7 @@ const fichaCurso = () => ({ videos: {}, pesos: {}, pesosModulos: {}, temas: {}, 
 
 function estadoInicial() {
   return {
-    versao: 9,
+    versao: 10,
     criadoEm: Date.now(),
     xpDesde: Date.now(),   // a partir daqui vale a tabela nova de XP (veja XP em progresso.js)
     regrasDesde: '',       // dia em que os dados viraram versão 5. Vazio para quem começou nela
@@ -37,6 +37,7 @@ function estadoInicial() {
       nuvemBackup: false,
       mostrarNovidades: true,   // a janela de Novidades ao abrir o site (js/novidades.js)
       dicaDoDia: true,          // a Dica do dia na tela Hoje (js/funcoes.js)   // backup na nuvem (js/sincronia.js): só com conta, e começa desligado
+      miniCheck: true,          // a pergunta rápida depois de concluir um vídeo (js/mini-check.js)
       tema: 'escuro',
       efeitos: 'auto',   // 'auto' segue o sistema, 'ligados' ou 'desligados'
       metaMinutos: 45,
@@ -87,6 +88,8 @@ function estadoInicial() {
     // fogoVisto -> até qual estágio já comemorou. calculadoEm -> quando o que você já merecia foi calculado.
     // aviso -> quantos foram liberados nessa conta, esperando a janela. destravou -> exercícios refeitos depois de travar.
     visual: { moldura: '', titulo: '', liberados: {}, fogoMaior: 0, fogoVisto: 0, calculadoEm: 0, aviso: 0, destravou: 0 },
+    // Caderno de erros (js/caderno.js): o que ficou confuso e volta em 2, 7 e 21 dias
+    caderno: { itens: [], feitas: [], dominados: {} },
     ultimoBackup: null,
     adiarBackup: null,
   };
@@ -232,6 +235,7 @@ const Estado = {
     for (const v of Object.values(limpo.cursos).flatMap(f => Object.values(f.videos))) {
       if (v.resumo && !ehTexto(v.resumo.texto)) delete v.resumo;
       if (v.rev && !(Array.isArray(v.rev.feitas) && Number.isInteger(v.rev.passo) && ehTexto(v.rev.proxima))) delete v.rev;
+      if (v.check && !(Number.isFinite(v.check.em) && ['', 'tudo', 'meio', 'nao'].includes(v.check.r))) delete v.check;
       if (v.player) {   // (o Histórico é conferido logo abaixo, fora deste laço)
         const p = v.player, numero = n => Number.isFinite(n) && n >= 0;
         if (!p || typeof p !== 'object' || !numero(p.pos) || !numero(p.dur) || !Array.isArray(p.vistos)) delete v.player;
@@ -244,6 +248,7 @@ const Estado = {
     limpo.refazer = Array.isArray(limpo.refazer) ? limpo.refazer.filter(r => r && typeof r.chave === 'string') : [];
     if (!limpo.ambiente || typeof limpo.ambiente !== 'object' || Array.isArray(limpo.ambiente)) limpo.ambiente = {};
     for (const [id, p] of Object.entries(limpo.praticas)) if (!p || !Array.isArray(p.feitos)) delete limpo.praticas[id]; else p.feitos = p.feitos.filter(f => f && typeof f.id === 'string' && Number.isFinite(f.quando));
+    limpo.caderno = Caderno.limpar(limpo.caderno);
     const vis = limpo.visual, inteiro = n => Math.max(0, Math.floor(Number(n)) || 0);
     for (const campo of ['fogoMaior', 'fogoVisto', 'calculadoEm', 'aviso', 'destravou']) vis[campo] = inteiro(vis[campo]);
     vis.fogoMaior = Math.min(vis.fogoMaior, 6); vis.fogoVisto = Math.min(vis.fogoVisto, 6);

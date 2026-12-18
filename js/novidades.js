@@ -29,6 +29,14 @@
 
 const NOVIDADES = [
   {
+    dia: '2026-12-18', itens: [
+      { versao: 66, titulo: 'Quando você termina', destaque: 1, texto: 'Uma estimativa para cada curso, pelo seu ritmo real.', ir: '#/{curso}/estatisticas' },
+      { versao: 67, titulo: 'Seu melhor horário', texto: 'Descubra em que parte do dia você rende mais.', ir: '#/estatisticas' },
+      { versao: 69, titulo: 'Caderno de erros', destaque: 2, texto: 'O que ficou confuso volta até ficar fácil. Só você vê.', ir: '#/caderno' },
+      { versao: 68, titulo: 'Entendeu a aula?', destaque: 3, texto: 'Três toques depois do vídeo, e uma frase pronta para anotar.', ir: '#/{curso}/aulas' },
+    ],
+  },
+  {
     dia: '2026-12-17', itens: [
       { versao: 65, titulo: 'Fogo no descanso', destaque: 3, texto: 'No dia de descanso, a chama dorme com uma lua.', ir: '#/perfil' },
       { versao: 64, titulo: 'Enfeites para os amigos', texto: 'Sua moldura e seu título na ficha pública e no rank.', ir: '#/comunidade', soComNuvem: true },

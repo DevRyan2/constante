@@ -45,7 +45,7 @@ const Comunidade = {
       curso: ultimoCurso()?.id || '', xpTotal: Math.round(Progresso.xp()), xpSemana: Math.round(this.xpDaSemana()),
       dias: Object.entries(Estado.dados.dias).filter(([dia, r]) => dia >= seg && r.fechado).length,
       sequencia: s.atual, sequenciaMax: Math.max(s.recorde, s.atual),
-      conquistas: !completo && !Perfil.eu().mostrarConquistas ? [] : Progresso.listaConquistas().filter(c => c.ganhou).map(c => c.id).filter(id => /^[a-z0-9-]{1,60}$/.test(id)).slice(0, 300),
+      conquistas: !completo && !Perfil.eu().mostrarConquistas ? [] : Progresso.listaConquistas().filter(c => c.ganhou).map(c => c.id).filter(id => /^[a-z0-9-]{1,60}$/.test(id) && (completo || conquistaPublica(id))).slice(0, 300),
       nivel: n.n, titulo: Projetos.titulo().nome,
     };
   },
@@ -93,7 +93,7 @@ function telaComunidade() {
   const fora = Nuvem.indisponivel ? `<p class="recado">${icone('alerta')}<span>Nuvem indisponível agora. Mostrando o que já estava carregado.</span></p>` : '';
   let corpo = '';
   if (aba === 'perfil') {
-    corpo = `<section class="cartao">${Perfil.ficha({ ...Perfil.minhaFicha(), ...(Perfil.eu().mostrarConquistas ? {} : { conquistas: null }), ...(Perfil.eu().mostrarProjetos ? {} : { projetos: null }) })}
+    corpo = `<section class="cartao">${Perfil.ficha({ ...Perfil.minhaFicha(), conquistas: Perfil.eu().mostrarConquistas ? Perfil.minhaFicha().conquistas.filter(conquistaPublica) : null, ...(Perfil.eu().mostrarProjetos ? {} : { projetos: null }) })}
       <div class="acoes ficha-acoes"><button class="botao" data-acao="editarPerfil">${icone('lapis')}Editar perfil</button>${p.publico ? `<button class="botao" data-acao="copiarLinkPerfil">${icone('link')}Copiar link do meu perfil</button>` : ''}</div></section>
       <section class="cartao"><h2>Quem vê o meu perfil</h2>
         <label class="liga"><span>Perfil público<small>Qualquer pessoa com o link vê esta ficha, mesmo sem conta. Nunca o e-mail, anotações, diário, memória, histórico nem horas.</small></span><input type="checkbox" role="switch" data-acao="perfilPublico" ${p.publico ? 'checked' : ''}></label>

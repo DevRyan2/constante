@@ -35,7 +35,7 @@ Object.assign(Progresso, {
   diasDeEstudo() {
     const fechados = Object.keys(Estado.dados.dias).filter(d => Estado.dados.dias[d].fechado);
     const revisoes = this.videosSalvos().flatMap(x => x.dados.rev?.feitas || []);
-    return new Set([...Object.keys(this.segundosPorDia()), ...this.datasDeVideos(), ...revisoes, ...fechados, ...Pratica.dias()]);
+    return new Set([...Object.keys(this.segundosPorDia()), ...this.datasDeVideos(), ...revisoes, ...Estado.dados.caderno.feitas, ...fechados, ...Pratica.dias()]);
   },
   // Quantos dias você estudou nos últimos 30. Quem começou agora é comparado só com os dias que já teve.
   consistencia(hoje = chaveDia()) {

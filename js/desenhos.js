@@ -77,6 +77,7 @@ const DESENHO_DA_CONQUISTA = {
   'resumo-1': 'lapis', 'resumo-20': 'caderno', 'revisao-1': 'lampada', 'revisao-50': 'lampada', 'memoria-longa': 'nuvem-ideia', 'memoria-longa-20': 'nuvem-ideia',
   'maos-na-massa': 'ferramenta', construtor: 'engrenagem', 'obra-completa': 'montanha', praticante: 'alvo', relampago: 'raio', automatizador: 'engrenagem',
   'portfolio-vivo': 'estrela', 'projeto-de-fase': 'bandeira', 'vitrine-cheia': 'coroa', turbinado: 'raio',
+  'caderno-1': 'caderno', 'caderno-10': 'livro', 'caderno-em-dia': 'lista',
   planejador: 'bussola', 'meu-porque': 'coracao', 'aprendi-7': 'caderno', 'aprendi-30': 'livro', 'domingo-4': 'calendario', carta: 'envelope', 'carta-aberta': 'chave',
 };
 // Conquistas de cada curso: o final do id decide o desenho. "Primeiro Vídeo" usa o desenho do curso (campo desenho no arquivo do curso).

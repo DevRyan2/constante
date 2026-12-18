@@ -200,7 +200,7 @@ function ligarJanelaPratica(d, curso, s) {
     if (b.dataset.praticaFiz) { Interface.fechar(); Pratica.registrar(curso, 'exercicio', b.dataset.praticaFiz); return Interface.aviso('Prática feita. Pode seguir para o próximo vídeo.', 'certo'); }
     if (b.dataset.pratica === 'voltar') return abrirPratica(curso, { relampago: s.relampago });
     if (b.dataset.pratica === 'adiar') { Pratica.adiar(curso, s); Estado.salvar(); Interface.fechar(); return Interface.aviso('Combinado: a prática fica para amanhã.', 'certo'); }
-    if (b.dataset.pratica === 'dificil') { Estado.dia().dificil = true; Interface.fechar(); mudou(); return Interface.aviso('Tudo bem. Hoje a prática não trava nada.', 'certo'); }
+    if (b.dataset.pratica === 'dificil') { Caderno.diaDificil(curso); Interface.fechar(); mudou(); return Interface.aviso('Tudo bem. Hoje a prática não trava nada.', 'certo'); }
   };
   const form = $('.registro-desafio', d);
   if (form) form.onsubmit = e => {

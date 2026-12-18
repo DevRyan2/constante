@@ -161,7 +161,7 @@ function janelaDificil() {
     <div class="opcoes">
       ${opcao('dificilFoco', a.minimoMinutos, 'relogio', `${a.minimoMinutos} minutos de foco`, 'Começa agora e fecha o dia')}
       ${opcao('dificilDepois', '', 'play', prox ? '1 vídeo' : 'Deixar para mais tarde', prox ? 'Assista quando der. Um só já fecha o dia' : 'O dia fica pequeno, e você escolhe a hora')}
-      ${Progresso.revisoesDeHoje().length ? opcao('dificilRevisao', '', 'ideia', '1 revisão', 'Lembrar de um vídeo já fecha o dia') : ''}
+      ${Progresso.revisoesDeHoje().length ? opcao('dificilRevisao', '', 'ideia', '1 revisão', 'Uma revisão rápida já fecha o dia') : ''}
       ${a.descanso && !usado ? opcao('descansarHoje', '', 'lua', 'Descansar hoje', 'Usa o descanso desta semana e guarda a sequência') : ''}
     </div>`;
 }

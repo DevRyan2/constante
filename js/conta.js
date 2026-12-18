@@ -38,7 +38,7 @@ const TEXTO_PRIVACIDADE = [
   'O que fica guardado na nuvem: o seu apelido, o desenho e, se você ligar o backup, uma cópia do seu progresso, que só você vê.',
   'O que os outros veem: nada, até você ligar "Perfil público". Ligado, qualquer pessoa com o link vê só o apelido, a foto ou o desenho e um resumo: curso atual, nível, XP, sequência e, se você deixar, conquistas e projetos.',
   'A sua foto só sai deste aparelho com o perfil público ligado. Desligou, ela sai da nuvem.',
-  'O que nunca aparece para ninguém: o seu e-mail, anotações, diário, memória, histórico de vídeos e horas detalhadas.',
+  'O que nunca aparece para ninguém: o seu e-mail, anotações, diário, memória, Caderno de erros, previsão, melhor horário, histórico de vídeos e horas detalhadas.',
   'Você pode exportar ou apagar tudo quando quiser, em Ajustes > Conta.',
 ];
 

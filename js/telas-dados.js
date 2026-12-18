@@ -39,11 +39,13 @@ function telaEstatisticas(curso) {
   return `<div class="titulo-tela"><div><h1>Estatísticas</h1><p class="suave">Só o tempo de foco conta. As pausas ficam de fora.</p></div>${filtroDeCurso(curso)}</div>
     <div class="grade">
       ${cartaoConstancia()}
+      ${cartaoPrevisao(so)}
       <section class="cartao c5 meta-edita">${anel(pctMeta, { tamanho: 112, traco: 9, dentro: `<b>${decimal(pctMeta, 0)}%</b>` })}<div><h2>${contar(geral.hoje, 'duracao', 'est-hoje')} hoje</h2>${so && listaDeCursos().length > 1 ? `<p class="miudo">${duracao(t.hoje)} em ${esc(so.nome)}. A meta soma todos os cursos.</p>` : ''}<label class="campo em-linha"><span>Meta diária</span><input type="number" min="5" max="720" step="5" value="${meta}" data-config="metaMinutos"><span>min</span></label></div></section>
       <section class="cartao c7"><dl class="quarteto"><div><dt>Semana</dt><dd>${contar(t.semana, 'duracao', 'est-semana')}</dd></div><div><dt>Mês</dt><dd>${contar(t.mes, 'duracao', 'est-mes')}</dd></div><div><dt>Ano</dt><dd>${contar(t.ano, 'duracao', 'est-ano')}</dd></div><div><dt>Desde o início</dt><dd>${contar(t.tudo, 'duracao', 'est-tudo')}</dd></div></dl></section>
       <section class="cartao c12"><div class="titulo-secao"><h2>Horas de foco</h2><div class="grupo" role="group" aria-label="Período">${[['semana', 'Semana'], ['mes', 'Mês'], ['ano', 'Ano']].map(([id, n]) => `<button data-acao="periodo" data-id="${id}" aria-pressed="${UI.periodo === id}">${n}</button>`).join('')}</div></div>
         ${graficoBarras(g.dados, { meta: g.meta, resumo: `Foco no período: ${duracao(totalPeriodo)}. Os valores por dia estão no histórico abaixo.` })}</section>
       <section class="cartao c12"><div class="titulo-secao"><h2>Calendário de constância</h2><span class="suave">${plural(t.diasAtivos, 'dia com foco', 'dias com foco')}</span></div>${calendario(id)}<p class="miudo">A cor compara o dia com a sua meta. Cada vídeo assistido vale como 10 minutos.</p></section>
+      ${cartaoMelhorHorario()}
       ${so && so.modulos.length > 1 ? `<section class="cartao c6"><h2>Tempo por módulo</h2>${ranking(porModulo, m => Progresso.modulo(so, m)?.nome || 'Estudo livre')}</section>`
         : `<section class="cartao c6"><h2>Tempo por curso</h2>${ranking(porCurso, c => Catalogo.cursos[c]?.nome || 'Estudo livre')}</section>`}
       <section class="cartao c6"><h2>Tempo por aula ou tópico</h2>${ranking(porVideo, (c, v) => Progresso.nomeDoEstudo(Catalogo.cursos[c], v))}</section>
@@ -121,7 +123,7 @@ const secoesDeAjustes = curso => [
   ...(curso ? [['curso', 'Este curso', curso.icone, 'checklist nível prática']] : []),
   ['pomodoro', 'Pomodoro', 'relogio', 'foco pausa som alarme meta do dia regra chama'],
   ['aparencia', 'Aparência e efeitos', 'sol', 'tema claro escuro efeitos cinema'],
-  ['avisos', 'Notificações e novidades', 'faisca', 'dica do dia lembrete notificação'],
+  ['avisos', 'Notificações e novidades', 'faisca', 'dica do dia lembrete notificação mini-check'],
   ['copia', 'Cópia de segurança e dados', 'baixar', 'backup exportar importar restaurar cópias'],
   ...(Nuvem.configurada() && !curso ? [['conta', 'Conta', 'pessoa', 'nuvem entrar sair login privacidade sincronizar']] : []),
   ['avancado', 'Avançado', 'ajustes', 'vídeos player congelador descanso plano memória revisões diário pesos versão'],
@@ -170,6 +172,7 @@ function telaAjustes(curso) {
         ${chaveLiga('Notificações do sistema', 'pomodoro.notificar', p.notificar && Aviso.permitido(), `No fim do foco e da pausa. ${notificacoes}`)}
         ${chaveLiga('Mostrar novidades ao abrir o site', 'mostrarNovidades', c.mostrarNovidades !== false, 'No dia de uma atualização, uma janela curta conta o que mudou. Dá para fechar ou esconder até o fim do dia.')}
         ${chaveLiga('Dica do dia na tela Hoje', 'dicaDoDia', c.dicaDoDia !== false, 'Uma função do site por dia, com um botão para experimentar.')}
+        ${chaveLiga('Mini-check depois do vídeo', 'miniCheck', c.miniCheck !== false, 'Três toques para dizer se entendeu, com um começo de frase para anotar. Uma vez por vídeo, e nunca durante o Pomodoro.')}
         ${numero('Lembrar da cópia de segurança a cada', 'lembrarBackupDias', c.lembrarBackupDias, 0, 90, 'dias')}<p class="miudo">O lembrete da cópia é uma linha discreta na tela inicial e em Hoje. Use 0 para desligar. O lembrete do horário de estudo fica em Avançado > Plano.</p>
         <div class="acoes"><button class="botao" data-acao="verNovidades">${icone('faisca')}Ver novidades</button><a class="botao" href="#/funcoes">${icone('ideia')}O que o Constante faz</a></div></section>`,
     copia: () => `<section class="cartao"><h2>Cópia de segurança</h2>

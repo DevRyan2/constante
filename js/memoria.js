@@ -39,15 +39,23 @@ Object.assign(Progresso, {
     const d = Estado.video(video);
     d.rev = { passo: 0, proxima: somarDias(chaveDia(), PASSOS_REVISAO[0]), feitas: d.rev?.feitas || [], pedida: true };
   },
+  // Todas as do dia: vídeos e Caderno de erros (js/caderno.js).
   revisoesDoDia(dia = chaveDia()) {
+    return this.revisoesDeVideo(dia) + Caderno.revisoesDoDia(dia);
+  },
+  revisoesDeVideo(dia) {
     return this.videosSalvos().reduce((t, x) => t + (x.dados.rev?.feitas || []).filter(d => d === dia).length, 0);
   },
   // As de hoje, da que espera há mais tempo para a mais nova. O que passa do limite fica para outro dia, em silêncio.
   revisoesDeHoje() {
     if (!apoio().revisoes) return [];
     const hoje = chaveDia(), limite = limitar(apoio().revisoesPorDia, 1, MAXIMO_REVISOES) - this.revisoesDoDia(hoje);
-    return this.videosSalvos().filter(({ dados }) => dados.visto && (dados.resumo?.texto || dados.rev?.pedida) && dados.rev?.proxima && dados.rev.proxima <= hoje)
-      .sort((a, b) => a.dados.rev.proxima.localeCompare(b.dados.rev.proxima)).slice(0, Math.max(0, limite));
+    const videos = this.videosSalvos().filter(({ dados }) => dados.visto && (dados.resumo?.texto || dados.rev?.pedida) && dados.rev?.proxima && dados.rev.proxima <= hoje).map(x => ({ ...x, proxima: x.dados.rev.proxima }));
+    // As do caderno entram na mesma fila (no máximo 3 por dia) e têm o campo "caderno".
+    const caderno = Caderno.paraHoje(hoje), lista = [...videos, ...caderno].sort((a, b) => a.proxima.localeCompare(b.proxima)).slice(0, Math.max(0, limite));
+    // Com muitos vídeos esperando, o caderno ainda tem uma vaga garantida por dia.
+    if (lista.length && caderno.length && !lista.some(x => x.caderno) && !Caderno.revisoesDoDia(hoje)) lista[lista.length - 1] = caderno[0];
+    return lista;
   },
   // XP das revisões: pouco, e no máximo 5 por dia. Só conta o que foi feito desde que a novidade chegou.
   xpRevisoes() {
@@ -59,7 +67,7 @@ Object.assign(Progresso, {
   // Quanto XP as revisões ainda podem dar hoje.
   xpRevisaoHoje() {
     const hoje = chaveDia();
-    return apoio().xpRevisao && hoje >= XP_REVISAO_DESDE ? Math.min(this.revisoesDoDia(hoje), MAXIMO_REVISOES) * XP.revisao : 0;
+    return apoio().xpRevisao && hoje >= XP_REVISAO_DESDE ? Math.min(this.revisoesDeVideo(hoje), MAXIMO_REVISOES) * XP.revisao : 0;
   },
   // Lembrou: a próxima fica mais longe. Quis ver de novo: volta amanhã. Os dois valem como revisão feita.
   responderRevisao(video, lembrou) {

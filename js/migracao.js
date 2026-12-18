@@ -10,6 +10,7 @@
    Versão 7: chegou o Histórico. Os vídeos já marcados entram nele com a data salva (sem inventar hora).
    Versão 8: prática obrigatória, desafios práticos e Vitrine de projetos. Só acrescenta.
    Versão 9: fogo evolutivo, molduras e títulos. Só acrescenta.
+   Versão 10: Caderno de erros e mini-check. Só acrescenta.
 
    Cada passo recebe uma cópia dos dados e devolve na versão seguinte.
    Depois de cada passo tudo é contado de novo: se algum número não bater,
@@ -19,7 +20,7 @@
 removeEventListener('error', errosDeCurso);   // os cursos já carregaram
 
 const Migracao = {
-  ATUAL: 9,
+  ATUAL: 10,
   DE: 'python', PARA: 'ia',
 
   passos: {
@@ -129,6 +130,12 @@ const Migracao = {
       if (!d.visual || typeof d.visual !== 'object' || Array.isArray(d.visual)) d.visual = {};
       return {};
     },
+
+    // 9 -> 10: um lugar novo para o Caderno de erros (js/caderno.js), que começa em branco. Nada antigo muda.
+    9(d) {
+      if (!d.caderno || typeof d.caderno !== 'object' || Array.isArray(d.caderno)) d.caderno = { itens: [], feitas: [], dominados: {} };
+      return {};
+    },
   },
 
   // Conta tudo que existe nos dados, em qualquer versão. Serve para comparar antes e depois.
@@ -162,6 +169,7 @@ const Migracao = {
       'letras dos resumos, do diário e das cartas': soma(videos, v => (v.resumo?.texto || '').length) + soma(dias, x => (x.aprendi || '').length) + soma(d.cartas || [], c => (c.texto || '').length),
       'cartas': (d.cartas || []).length,
       'semanas registradas': tamanho(d.semanas),
+      'itens do caderno': (d.caderno?.itens || []).length + tamanho(d.caderno?.dominados),
       'vídeos com progresso no player': videos.filter(v => v.player).length,
       'segundos vistos no player': Math.round(soma(videos, v => soma(v.player?.vistos || [], ([a, b]) => b - a))),
     };

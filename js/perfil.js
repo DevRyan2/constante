@@ -100,6 +100,7 @@ const Perfil = {
         ${itemFolha('Editar perfil', 'lapis', { acao: 'editarPerfil' })}
         <hr>
         ${itemFolha('Diário', 'nota', { ir: '#/diario', atual: aba === 'diario' })}
+        ${itemFolha('Caderno de erros', 'caderno', { ir: '#/caderno', atual: aba === 'caderno' })}
         ${Comunidade.visivel() ? itemFolha('Comunidade e rank', 'pessoas', { ir: '#/comunidade', atual: aba === 'comunidade' }) : ''}
         ${itemFolha('Novidades', 'faisca', { ir: '#/novidades', ponto: Novidades.temNova(), atual: aba === 'novidades' })}
         ${itemFolha('O que ele faz', 'ideia', { ir: '#/funcoes', atual: aba === 'funcoes' })}
@@ -281,7 +282,7 @@ function telaPerfil() {
   const tempo = desde < 1 ? 'começou hoje' : desde < 60 ? plural(desde, 'dia', 'dias') : plural(Math.floor(desde / 30), 'mês', 'meses');
   return `<div class="titulo-tela"><div><h1>Meu perfil</h1><p class="suave">${eu.publico ? 'O seu perfil está público: quem tem o link vê a ficha.' : 'Só você vê esta página.'}</p></div>
       <div class="acoes"><button class="botao principal" data-acao="editarPerfil">${icone('lapis')}Editar perfil</button><button class="botao" data-acao="personalizar">${icone('estrela')}Moldura e título</button>${eu.publico ? `<button class="botao" data-acao="copiarLinkPerfil">${icone('link')}Copiar link do meu perfil</button>` : ''}</div></div>
-    <section class="cartao">${Perfil.ficha(f, { extras: `<div><dt>Estudei nesta semana</dt><dd>${plural(dias, 'dia', 'dias')}</dd></div><div><dt>No Constante há</dt><dd>${tempo}</dd></div>` })}</section>
+    <section class="cartao">${Perfil.ficha(f, { extras: `<div><dt>Estudei nesta semana</dt><dd>${plural(dias, 'dia', 'dias')}</dd></div><div><dt>No Constante há</dt><dd>${tempo}</dd></div>` })}${linhaPrevisaoPerfil()}</section>
     <section class="cartao"><div class="titulo-secao"><h2>O que eu já sei fazer</h2><a class="link" href="#/projetos">Ver projetos</a></div>
       ${sabe.length ? `<ul class="habilidades">${sabe.map(h => `<li class="sabe">${icone('certo')}<span>${esc(h.nome)}</span><small>${esc(h.curso.nome)}</small></li>`).join('')}</ul>` : '<p class="suave">Registre um desafio ou projeto e as suas habilidades aparecem aqui.</p>'}</section>
     ${Nuvem.configurada() && !eu.conta ? '<p class="miudo">Quer mostrar o seu perfil para os amigos? <a href="#/ajustes/conta">Entre com uma conta grátis</a> e ligue "Perfil público".</p>' : ''}`;

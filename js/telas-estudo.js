@@ -103,7 +103,7 @@ const cursoVazio = curso => `<h2>Aguardando seus vídeos</h2><p class="suave">${
 function telaHoje(curso) {
   const tarefas = Progresso.tarefas(curso), ok = tarefas.filter(t => t.ok).length;
   const t = Progresso.totais(), meta = Estado.dados.config.metaMinutos, ex = Recomendador.doDia(curso);
-  return `${avisoDoTopo(curso)}${cartaoPasso(curso)}<p class="atalho-historico"><a class="link" href="#/historico/${curso.id}">${icone('relogio')}Histórico de vídeos</a></p>${cartaoDicaDoDia()}${cartaoAmbiente(curso)}${cartaoRevisoes()}${lembreteBackup()}${faixaModulos(curso)}
+  return `${avisoDoTopo(curso)}${cartaoPasso(curso)}${linhaPrevisao(curso)}<p class="atalho-historico"><a class="link" href="#/historico/${curso.id}">${icone('relogio')}Histórico de vídeos</a></p>${cartaoDicaDoDia()}${cartaoAmbiente(curso)}${cartaoRevisoes()}${lembreteBackup()}${faixaModulos(curso)}
   <div class="grade">
     <div class="c7 inteiro">${cartaoPomodoro()}</div>
     <div class="c5 sem-painel">${cartaoFoguinho()}</div>
@@ -218,7 +218,7 @@ function janelaVideo(curso, v) {
     <label class="campo"><span>Anotações</span><textarea id="nota" rows="9" data-digitou="nota" data-id="${v.id}" placeholder="O que você aprendeu? O que ficou confuso?">${esc(d.nota || '')}</textarea></label>
     <div class="acoes">${botaoAssistir(curso, v)}<button class="botao" data-acao="video" data-id="${v.id}">${icone('certo')}${visto ? 'Desmarcar' : 'Marcar como assistido'}</button>
       <button class="botao" data-acao="estudarVideo" data-id="${v.id}">${icone('relogio')}Pomodoro neste vídeo</button>${botaoRevisao(v)}</div>
-    ${situacaoRevisao(v)}
+    ${situacaoRevisao(v)}${Caderno.botao(Caderno.chaveDoVideo(v))}
     ${!Dono.ligado() ? '' : `<details class="avancado" data-chave="avancado-video" ${UI.aberto('avancado-video')}><summary>${icone('ajustes')}Avançado${icone('abrir', 'giro')}</summary>
       <p class="miudo">Configurações desta aula. Não mudam o que você já estudou.${Dono.porNuvem() ? ' Com a nuvem, o que você muda aqui vale para todos (os arquivos dos cursos continuam sendo a base).' : ''}</p>
       ${v.falta?.includes('peso') ? `<p class="miudo">Peso provisório: a importância desta aula ainda não foi confirmada. Dá para mudar o peso aqui ou tirar o "?" da linha no arquivo do curso.</p>` : ''}
