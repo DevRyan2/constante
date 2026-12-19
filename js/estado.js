@@ -88,7 +88,9 @@ function estadoInicial() {
     // moldura e titulo -> o que você escolheu. liberados -> id: quando ganhou (nunca sai). fogoMaior -> o maior estágio já alcançado.
     // fogoVisto -> até qual estágio já comemorou. calculadoEm -> quando o que você já merecia foi calculado.
     // aviso -> quantos foram liberados nessa conta, esperando a janela. destravou -> exercícios refeitos depois de travar.
-    visual: { moldura: '', titulo: '', liberados: {}, fogoMaior: 0, fogoVisto: 0, calculadoEm: 0, aviso: 0, destravou: 0 },
+    visual: { moldura: '', titulo: '', liberados: {}, fogoMaior: 0, fogoVisto: 0, calculadoEm: 0, aviso: 0, destravou: 0,
+      // O nome (cor), as tags ao lado do nome (até 2) e as insígnias em destaque (até 3): só ids do catálogo. catalogo: a versão do catálogo já conferida.
+      nomeCor: '', nomeEstilo: '', tags: [], insignias: [], catalogo: 0 },
     // Caderno de erros (js/caderno.js): o que ficou confuso e volta em 2, 7 e 21 dias
     caderno: { itens: [], feitas: [], dominados: {} },
     // Missões da semana (js/missoes.js), por segunda-feira: { lista: [{ id, base, feita }], trocou }
@@ -141,6 +143,7 @@ const Estado = {
       this.primeiraVez = !texto;   // ninguém estudou neste navegador ainda (boas-vindas, e sem "Novidades")
       if (!texto) return;
       const dados = JSON.parse(texto);
+      this.tirarFonteAntiga(dados, texto);
       if (dados.versao < Migracao.ATUAL) this.migrar(dados, texto);
       else this.dados = this.ajeitar(dados);
     } catch (erro) {
@@ -150,6 +153,18 @@ const Estado = {
     }
   },
 
+  // Prompt G: as fontes de arquivo do nome saíram. Quem tinha uma escolhida volta ao nome normal ("Normal").
+  // Antes, guarda o texto original numa gaveta de cópia (aparece em Ajustes > Cópia de segurança). Depois confere:
+  // tirando o campo antigo, todo o resto tem de ficar igual; se não ficar, nada muda.
+  tirarFonteAntiga(dados, texto) {
+    const v = dados?.visual;
+    if (!v || typeof v !== 'object' || !('nomeFonte' in v)) return;
+    const antes = JSON.stringify({ ...dados, visual: { ...v, nomeFonte: undefined } });
+    if (v.nomeFonte) try { const gaveta = `${CHAVE_ANTES}${dados.versao}-fonte:${chaveDia()}`; if (!localStorage.getItem(gaveta)) localStorage.setItem(gaveta, texto); } catch { /* sem espaço: segue, o campo é só enfeite */ }
+    const fonte = v.nomeFonte;
+    delete v.nomeFonte;
+    if (JSON.stringify(dados) !== antes) v.nomeFonte = fonte;   // a conferência não bateu: deixa como estava
+  },
   // Preenche o que faltar, para dados salvos por uma versão anterior continuarem servindo.
   ajeitar(dados, { unir = true } = {}) {
     const d = completar(estadoInicial(), dados);
@@ -305,9 +320,13 @@ const Estado = {
     limpo.retros = Retro.limpar(limpo.retros);
     limpo.carreira = Curriculo.limpar(limpo.carreira);
     const vis = limpo.visual, inteiro = n => Math.max(0, Math.floor(Number(n)) || 0);
-    for (const campo of ['fogoMaior', 'fogoVisto', 'calculadoEm', 'aviso', 'destravou']) vis[campo] = inteiro(vis[campo]);
+    for (const campo of ['fogoMaior', 'fogoVisto', 'calculadoEm', 'aviso', 'destravou', 'catalogo']) vis[campo] = inteiro(vis[campo]);
+    const idOk = x => typeof x === 'string' && /^[a-z0-9_-]{1,40}$/.test(x);
+    delete vis.nomeFonte;   // as fontes de arquivo saíram (prompt G): quem tinha uma volta ao nome normal
+    for (const campo of ['moldura', 'titulo', 'nomeCor', 'nomeEstilo']) if (!idOk(vis[campo])) vis[campo] = '';   // nomeEstilo: só o id (o apelido nunca é guardado convertido)
+    vis.tags = [...new Set(vis.tags.filter(idOk))].slice(0, 2); vis.insignias = [...new Set(vis.insignias.filter(idOk))].slice(0, 3);
     vis.fogoMaior = Math.min(vis.fogoMaior, 6); vis.fogoVisto = Math.min(vis.fogoVisto, 6);
-    vis.liberados = Object.fromEntries(Object.entries(vis.liberados).filter(([id, quando]) => /^[a-z0-9-]{1,40}$/.test(id) && Number.isFinite(quando)));
+    vis.liberados = Object.fromEntries(Object.entries(vis.liberados).filter(([id, quando]) => /^[a-z0-9_-]{1,44}$/.test(id) && Number.isFinite(quando)));
     for (const ficha of Object.values(limpo.cursos)) ficha.tarefas = ficha.tarefas.filter(t => t && typeof t.id === 'string' && typeof t.tipo === 'string');
     this.dados = limpo;
     if (juntar) Reuso.darConquistas();

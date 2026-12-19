@@ -6,6 +6,7 @@
 registrarCurso({
   id: 'javascript',
   nome: 'JavaScript',
+  sigla: 'JS',   // nome curto, na tag do curso (js/perfil-selos.js)
   descricao: 'A linguagem dos sites e dos apps web',
   icone: 'javascript',
   linguagem: 'javascript',

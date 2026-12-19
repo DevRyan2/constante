@@ -8,8 +8,11 @@
      quando  -> [medida, meta]. Sem "quando", já vem liberado.
      secreto -> true: aparece como "???" até liberar.
      curso   -> só existe se este curso existir (para as medidas de um curso).
-     desenho -> (molduras) função que devolve o SVG, numa caixa de 120 x 120.
-                A foto ocupa o círculo do meio, com raio 50: desenhe fora dele.
+     fam     -> (molduras) a família do desenho: o arquivo decoracoes/<fam>.svg
+                (feito por ferramentas/decoracoes.py). Vários ids usam a mesma.
+     cores   -> (molduras) as 4 cores da paleta: principal, sombra, destaque e
+                brilho. Família + paleta é uma combinação única.
+     Quanto mais rara, mais detalhes e mais movimento (js/decoracoes.js).
 
    MEDIDAS: de onde vem cada número e a frase da condição. Só usam o que o
    site já guarda. De propósito, nada aqui premia horas a mais.
@@ -55,41 +58,78 @@ const MEDIDAS = {
 
 /* ---------- molduras ---------- */
 
-// Repete um desenho em volta do círculo. Desenhe a peça no alto (x perto de 60, y perto de 5).
-const roda = (n, peca, desde = 0, ate = 360) => Array.from({ length: n }, (_, i) => `<g transform="rotate(${+(desde + (ate - desde) * i / (ate - desde === 360 ? n : n - 1)).toFixed(2)} 60 60)">${typeof peca === 'function' ? peca(i) : peca}</g>`).join('');
-const aro = (r, cor, grossura, mais = '') => `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${cor}" stroke-width="${grossura}" ${mais}/>`;
-
 const MOLDURAS = [
   // Comuns
-  { id: 'anel-simples', nome: 'Anel simples', nivel: 0, desenho: () => aro(54, 'var(--acento)', 6) },
-  { id: 'anel-duplo', nome: 'Anel duplo', nivel: 0, desenho: () => aro(52.500, 'var(--acento)', 3.500) + aro(59, 'var(--acento)', 2.500, 'opacity=".75"') },
-  { id: 'pontinhos', nome: 'Pontinhos', nivel: 0, desenho: () => roda(20, '<circle cx="60" cy="4.500" r="3.600" fill="#5B9DF5"/>') },
-  { id: 'costura', nome: 'Costura', nivel: 0, desenho: () => aro(55, '#A8643A', 9) + aro(55, '#FFE3C2', 2.200, 'stroke-dasharray="8 6.400" stroke-linecap="round"') },
-  { id: 'ondas', nome: 'Ondas', nivel: 0, quando: ['videos', 10], desenho: () => aro(52, '#1E88C9', 4) + roda(12, '<path d="M45 5c5-8 10-8 15 0s10 2 15 0" fill="none" stroke="#46B4F0" stroke-width="3.600" stroke-linecap="round"/>') },
-  { id: 'folhas', nome: 'Folhas', nivel: 0, quando: ['dias', 5], desenho: () => aro(52, '#3C8A43', 3) + roda(14, i => `<path d="M60 8c-7-1-9-6-7-12 6 1 9 6 7 12z" fill="${i % 2 ? '#5DBB63' : '#3F9E4B'}"/><path d="M60 8c5-1 8-4 7-9-5 0-8 4-7 9z" fill="#86D68A"/>`) },
-  { id: 'bandeirinhas', nome: 'Bandeirinhas', nivel: 0, quando: ['projetos', 1], desenho: () => aro(57, '#8C6A4F', 2) + roda(16, i => `<path d="M54.500 2.500h11L60 12.500z" fill="${['#F2545B', '#FFC233', '#3FA2FF', '#3DBE7B'][i % 4]}"/>`) },
+  { id: 'anel-simples', fam: 'gato', cores: ['#F4B97E', '#B8612A', '#FF9DB5', '#FFF0DE'], nome: 'Gatinho caramelo', nivel: 0 },
+  { id: 'anel-duplo', fam: 'morcego', cores: ['#8C7BB8', '#3E2F66', '#C9B8FF', '#EDE6FF'], nome: 'Morceguinho', nivel: 0 },
+  { id: 'pontinhos', fam: 'gato', cores: ['#C3CEDF', '#5E6D88', '#F5A6C2', '#F2F6FC'], nome: 'Gatinho cinza', nivel: 0 },
+  { id: 'costura', fam: 'coelho', cores: ['#FFF6F0', '#D7B9AE', '#FFB3C7', '#FFFFFF'], nome: 'Coelhinho', nivel: 0 },
+  { id: 'ondas', fam: 'agua', cores: ['#7FD4F5', '#1F6FB2', '#FF9F80', '#EAFBFF'], nome: 'Ondinhas', nivel: 0, quando: ['videos', 10] },
+  { id: 'folhas', fam: 'louros', cores: ['#FFB45C', '#B3471D', '#8E3B1F', '#FFF1DB'], nome: 'Folhas de outono', nivel: 0, quando: ['dias', 5] },
+  { id: 'bandeirinhas', fam: 'festa', cores: ['#FF6B6B', '#7A3E1D', '#FFD93D', '#4DABF7'], nome: 'Festa junina', nivel: 0, quando: ['projetos', 1] },
   // Raras
-  { id: 'chamas', nome: 'Chamas', nivel: 1, quando: ['seq', 7], desenho: () => aro(52.500, '#E8500C', 4) + roda(14, i => `<path d="${i % 2 ? 'M52 10c-2-8 5-10 6-20 6 5 12 12 10 20z' : 'M54 10c-1-5 3-7 4-13 4 3 8 8 7 13z'}" fill="${i % 2 ? '#FF8A1F' : '#F0502E'}"/>`) },
-  { id: 'circuito', nome: 'Circuito', nivel: 1, quando: ['exercicios', 10], desenho: () => aro(54, '#0F6B57', 8) + aro(54, '#37E0B0', 1.800, 'stroke-dasharray="22 6"') + roda(8, i => `<path d="M60 6V${i % 2 ? -3 : 0}h${i % 2 ? 8 : -7}" fill="none" stroke="#37E0B0" stroke-width="2.200"/><circle cx="${i % 2 ? 69 : 52}" cy="${i % 2 ? -3 : 0}" r="2.800" fill="#37E0B0"/><circle cx="60" cy="6" r="2.800" fill="#EAFFF7"/>`) },
-  { id: 'engrenagem', nome: 'Engrenagem', nivel: 1, quando: ['desafios', 5], desenho: () => roda(12, '<path d="M53 9l2.500-11h9L67 9z" fill="#8A98AD"/>') + aro(54, '#8A98AD', 8) + aro(54, '#566377', 1.800) + roda(6, '<circle cx="60" cy="6" r="1.900" fill="#E7EDF5"/>', 15, 375) },
-  { id: 'orbita', nome: 'Órbita', nivel: 1, quando: ['nivel', 10], desenho: () => aro(53, '#3A4A86', 5) + '<ellipse cx="60" cy="60" rx="67" ry="53" fill="none" stroke="#8FA8FF" stroke-width="1.800" stroke-dasharray="3 4" transform="rotate(-28 60 60)"/><circle cx="17" cy="17" r="8" fill="#FFB347"/><path d="M6 21q11 5 22-9" fill="none" stroke="#FFE3B0" stroke-width="2"/><circle cx="106" cy="98" r="5" fill="#8FD3FF"/><circle cx="111" cy="33" r="2.800" fill="#fff" stroke="#8FA8FF"/>' },
-  { id: 'quebra-cabeca', nome: 'Quebra-cabeça', nivel: 1, quando: ['modulos', 1], desenho: () => roda(8, i => `<path d="M40.500 4.500A59 59 0 0 1 ${79.500} 4.500L76.500 13a50.500 50.500 0 0 0-33 0z" fill="${['#EF6F6C', '#F7B32B', '#4CB5AE', '#5C80BC'][i % 4]}"/><circle cx="79.500" cy="9" r="4.200" fill="${['#EF6F6C', '#F7B32B', '#4CB5AE', '#5C80BC'][i % 4]}" stroke="#0003"/>`) },
+  { id: 'chamas', fam: 'chamas', cores: ['#FFB13B', '#D2421B', '#FFE066', '#FFF6D5'], nome: 'Chaminhas', nivel: 1, quando: ['seq', 7] },
+  { id: 'circuito', fam: 'maquina', cores: ['#7CE8B8', '#1C5C45', '#3FE0A0', '#E6FFF4'], nome: 'Circuito', nivel: 1, quando: ['exercicios', 10] },
+  { id: 'engrenagem', fam: 'maquina', cores: ['#F2C38B', '#7A4A1C', '#FFB347', '#FFF3E0'], nome: 'Engrenagens', nivel: 1, quando: ['desafios', 5] },
+  { id: 'orbita', fam: 'planeta', cores: ['#9AD0FF', '#2F5FA8', '#FFB86B', '#E8F4FF'], nome: 'Órbita', nivel: 1, quando: ['nivel', 10] },
+  { id: 'quebra-cabeca', fam: 'coroa', cores: ['#FFF3C9', '#C99A3B', '#FF8FA3', '#FFFFFF'], nome: 'Coroa de papel', nivel: 1, quando: ['modulos', 1] },
   // Épicas
-  { id: 'cristais', nome: 'Cristais', nivel: 2, quando: ['seq', 30], desenho: () => aro(52.500, '#2B67C9', 4) + roda(16, i => `<path d="M54 9l${i % 2 ? '1-11 5-6 5 6' : '2-7 4-4 4 4'} 1 ${i % 2 ? 11 : 7}z" fill="${i % 2 ? '#7CC4FF' : '#4A94F0'}" stroke="#DDF1FF" stroke-width="1"/>`) },
-  { id: 'estrelas', nome: 'Estrelas', nivel: 2, quando: ['epicas', 4], desenho: () => aro(53, '#4B2A8C', 6) + roda(10, i => `<path d="M60 ${i % 2 ? -3 : -6}l2.600 6 6.400.6-4.800 4.300 1.400 6.300L60 7.900l-5.600 3.300 1.400-6.300L51 .6l6.400-.6z" fill="${i % 2 ? '#CFA8FF' : '#FFD76A'}" stroke="#4B2A8C" stroke-width=".8"/>`) },
-  { id: 'pixels', nome: 'Pixels', nivel: 2, quando: ['exercicios', 30], desenho: () => roda(24, i => `<rect x="54.500" y="${i % 3 ? 1.500 : -3}" width="8" height="8" fill="${['#FF5D8F', '#B45CFF', '#4DA8FF', '#36D6A0'][i % 4]}"/>${i % 4 ? '' : '<rect x="63" y="-5" width="4.500" height="4.500" fill="#FFD76A"/>'}`) + aro(50.800, '#2A1C4A', 2) },
-  { id: 'raios', nome: 'Raios', nivel: 2, quando: ['nivel', 20], desenho: () => aro(53, '#5A2BC4', 5) + roda(8, '<path d="M63-9L52 3h6l-3 9 12-13h-6z" fill="#FFE14D" stroke="#5A2BC4" stroke-width="1.200" stroke-linejoin="round"/>') },
-  { id: 'trilha', nome: 'Trilha', nivel: 2, quando: ['missoes', 12], desenho: () => aro(53, '#1F6F6B', 7) + aro(53, '#BFF3E6', 1.600, 'stroke-dasharray="9 7"') + roda(3, '<path d="M60 8V-13" stroke="#8C5A2B" stroke-width="2.400" stroke-linecap="round"/><path d="M60.800-13l14 5-14 5.500z" fill="#FFC233" stroke="#8C5A2B" stroke-width="1"/><circle cx="60" cy="8" r="3" fill="#FFC233" stroke="#8C5A2B" stroke-width="1"/>') + roda(3, '<circle cx="60" cy="7" r="4" fill="#BFF3E6" stroke="#1F6F6B" stroke-width="1.600"/><path d="M58 7l1.500 1.600 2.800-3.200" fill="none" stroke="#1F6F6B" stroke-width="1.400" stroke-linecap="round" stroke-linejoin="round"/>', 60, 420) },
-  { id: 'louros', nome: 'Louros', nivel: 2, quando: ['dias', 60], desenho: () => `<path d="M60 115A55 55 0 0 1 22 20M60 115A55 55 0 0 0 98 20" fill="none" stroke="#4E7A2E" stroke-width="3"/>` + roda(9, '<path d="M60 7c-8 0-11-5-11-11 8 0 12 5 11 11z" fill="#7DB84A"/><path d="M60 8c-7 2-11 0-13-5 6-2 11 0 13 5z" fill="#A6D86C" transform="translate(1 3)"/>', 190, 318) + roda(9, '<path d="M60 7c8 0 11-5 11-11-8 0-12 5-11 11z" fill="#7DB84A"/><path d="M60 8c7 2 11 0 13-5-6-2-11 0-13 5z" fill="#A6D86C" transform="translate(-1 3)"/>', 170, 42) + '<path d="M50 114l10 5 10-5-3 10-7-4-7 4z" fill="#B07CFF"/>' },
+  { id: 'cristais', fam: 'gelo', cores: ['#BFF0FF', '#2D8BC9', '#7DE2FF', '#F4FDFF'], nome: 'Cristais de gelo', nivel: 2, quando: ['seq', 30] },
+  { id: 'estrelas', fam: 'estrelas', cores: ['#FFE680', '#C7951A', '#FFD23F', '#FFFBE0'], nome: 'Chuva de estrelas', nivel: 2, quando: ['epicas', 4] },
+  { id: 'pixels', fam: 'pixels', cores: ['#7CFF8A', '#155E2A', '#FF4FD8', '#F2FFF3'], nome: 'Pixels vivos', nivel: 2, quando: ['exercicios', 30] },
+  { id: 'raios', fam: 'nuvem', cores: ['#D5DCEA', '#59657E', '#FFE14D', '#FFFBD6'], nome: 'Nuvem de raios', nivel: 2, quando: ['nivel', 20] },
+  { id: 'trilha', fam: 'flores', cores: ['#9EE6B8', '#2F7A5B', '#B794FF', '#FFF3FF'], nome: 'Jardim encantado', nivel: 2, quando: ['missoes', 12] },
+  { id: 'louros', fam: 'louros', cores: ['#FFE38A', '#A6770E', '#D7263D', '#FFFBE6'], nome: 'Louros de ouro', nivel: 2, quando: ['dias', 60] },
   // Lendárias
-  { id: 'coroa-real', nome: 'Coroa real', nivel: 3, quando: ['seq', 100], desenho: g => aro(54, g, 8) + aro(58.500, '#8F5200', 1.200) + aro(49.800, '#8F5200', 1.200) + '<path d="M36 8L30-17l16 10L60-25l14 18 16-10-6 25q-24-10-48 0z" fill="#FFCB45" stroke="#8F5200" stroke-width="1.800" stroke-linejoin="round"/><circle cx="60" cy="-5" r="4" fill="#E0435C"/><circle cx="45" cy="-1" r="2.800" fill="#4DA8FF"/><circle cx="75" cy="-1" r="2.800" fill="#4DA8FF"/>' + roda(5, '<path d="M60-1l5 6-5 6-5-6z" fill="#fff" stroke="#8F5200"/>', 72, 288) },
-  { id: 'dourada', nome: 'Dourada', nivel: 3, quando: ['lendarias', 1], desenho: g => aro(55, g, 10) + aro(60.500, '#8F5200', 1.200) + aro(50, '#8F5200', 1.200) + aro(55, '#FFF6CF', 1.600, 'stroke-dasharray="2 6"') + roda(4, '<path class="mol-brilha" d="M60-8l3.400 9.600L73 5l-9.600 3.400L60 18l-3.400-9.600L47 5l9.600-3.400z" fill="#FFFBE6" stroke="#C77700" stroke-width="1"/>', 45, 405) },
-  { id: 'sol-eterno', nome: 'Sol eterno', nivel: 3, quando: ['seq', 365], desenho: g => roda(24, i => `<path d="M${i % 2 ? '55.500 4l4.500-11 4.500 11' : '54 5q2-9 6-20 4 11 6 20'}z" fill="${i % 2 ? '#FFB020' : '#FFD95A'}" stroke="#A85F00" stroke-width=".9"/>`) + aro(54, g, 8) + aro(54, '#A85F00', 1.200, 'stroke-dasharray="1 4"') },
-  { id: 'formatura', nome: 'Formatura', nivel: 3, quando: ['cursos', 1], desenho: g => aro(54, '#1F2A5C', 8) + aro(58.500, g, 2) + aro(50.500, g, 1.600) + '<path d="M60-22L96-8 60 6 24-8z" fill="#1F2A5C" stroke="#FFCB45" stroke-width="1.800" stroke-linejoin="round"/><path d="M90-6v14" stroke="#FFCB45" stroke-width="2"/><path d="M87 8h6l1.500 9h-9z" fill="#FFCB45"/>' + roda(9, '<path d="M60 1.500l1.400 3 3.300.4-2.400 2.200.6 3.200-2.900-1.600-2.900 1.600.6-3.200-2.400-2.200 3.300-.4z" fill="#FFE48A"/>', 60, 300) },
+  { id: 'coroa-real', fam: 'coroa', cores: ['#FFE08A', '#A8740D', '#E0245E', '#FFF8D6'], nome: 'Coroa real', nivel: 3, quando: ['seq', 100] },
+  { id: 'dourada', fam: 'asas', cores: ['#FFE7A0', '#B9851A', '#FFC93C', '#FFFBEA'], nome: 'Asas douradas', nivel: 3, quando: ['lendarias', 1] },
+  { id: 'sol-eterno', fam: 'sol', cores: ['#FFD966', '#C5521A', '#FF8C42', '#FFF6CC'], nome: 'Sol eterno', nivel: 3, quando: ['seq', 365] },
+  { id: 'formatura', fam: 'capelo', cores: ['#4A4F63', '#15171F', '#FFC93C', '#FFFFFF'], nome: 'Formatura', nivel: 3, quando: ['cursos', 1] },
   // Secretas
-  { id: 'nevasca', nome: 'Nevasca', nivel: 1, secreto: true, quando: ['gelo', 1], desenho: () => aro(53, '#BFE6FF', 6) + aro(53, '#5FB0E0', 1.200) + roda(8, '<g stroke="#4AA8E0" stroke-width="2.400" stroke-linecap="round"><path d="M60-7v16M53-3l14 8M67-3l-14 8"/></g>') },
-  { id: 'noite-estrelada', nome: 'Noite estrelada', nivel: 1, secreto: true, quando: ['tarde', 5], desenho: () => aro(54, '#1D2560', 9) + roda(14, i => `<circle cx="60" cy="${5 + i % 3}" r="${i % 3 ? 1.300 : 2.100}" fill="#F3F0FF"/>`, 40, 340) + '<path transform="translate(0 -5)" d="M68-9a13 13 0 1 0 11 20A15 15 0 0 1 68-9z" fill="#FFE48A" stroke="#1D2560" stroke-width="1.500"/>' },
-  { id: 'asas-de-fenix', nome: 'Asas de fênix', nivel: 2, secreto: true, quando: ['fenix', 1], desenho: () => aro(53, '#B3261E', 5) + [1, -1].map(l => `<g transform="translate(60 60) scale(${l} 1) translate(5 0)"><path d="M46 26C64 22 72 2 67-30 60-20 56-14 51-12 55-22 54-34 48-46 45-34 42-28 38-25" fill="#FF7A1A" stroke="#B3261E" stroke-width="1.800" stroke-linejoin="round"/><path d="M50 16c9-5 13-16 12-30-4 6-8 9-11 10" fill="none" stroke="#FFE08A" stroke-width="2.600" stroke-linecap="round"/></g>`).join('') + '<path d="M60-12c1 6 8 8 8 16a8 8 0 0 1-16 0c0-8 7-10 8-16z" fill="#FFC233" stroke="#B3261E" stroke-width="1.500"/>' },
+  { id: 'nevasca', fam: 'gelo', cores: ['#E6F4FF', '#7FA7D6', '#BDE3FF', '#FFFFFF'], nome: 'Nevasca', nivel: 1, secreto: true, quando: ['gelo', 1] },
+  { id: 'noite-estrelada', fam: 'lua', cores: ['#FFF3B0', '#D1A93A', '#FFE680', '#FFFBE0'], nome: 'Lua sonolenta', nivel: 1, secreto: true, quando: ['tarde', 5] },
+  { id: 'asas-de-fenix', fam: 'fenix', cores: ['#FFB347', '#C0391B', '#FFDF6B', '#FFF4D6'], nome: 'Asas de fênix', nivel: 2, secreto: true, quando: ['fenix', 1] },
+  // ---------- Novas (perfil F1). Desde o prompt G, todas usam o desenho por família (decoracoes/).
+  // Comuns
+  { id: 'linha-fina', fam: 'aureola', cores: ['#FFF1B8', '#C9A227', '#FFE07A', '#FFFDF0'], nome: 'Auréola', nivel: 0 },
+  { id: 'tracejado', fam: 'raposa', cores: ['#FF9A4D', '#A3400F', '#FFD27A', '#FFF6EA'], nome: 'Raposinha', nivel: 0 },
+  { id: 'bolhas', fam: 'agua', cores: ['#A8E6E1', '#2A8C88', '#FFB3C1', '#F0FFFD'], nome: 'Bolhas', nivel: 0, quando: ['videos', 5] },
+  { id: 'quadradinhos', fam: 'pixels', cores: ['#8BD3FF', '#2C4C8C', '#FF6B8B', '#FFFFFF'], nome: 'Pixelzinho', nivel: 0, quando: ['exercicios', 3] },
+  { id: 'flores', fam: 'flores', cores: ['#A8E07A', '#3F8F4A', '#FF8FB8', '#FFFFFF'], nome: 'Coroa de flores', nivel: 0, quando: ['dias', 15] },
+  { id: 'corda', fam: 'louros', cores: ['#9BE08A', '#2E7D32', '#E2574C', '#F1FFE9'], nome: 'Ramo verde', nivel: 0, quando: ['notas', 3] },
+  { id: 'confete', fam: 'festa', cores: ['#FF5D8F', '#5B3CC4', '#2EC4B6', '#FFE45C'], nome: 'Confete', nivel: 0, quando: ['seq', 5] },
+  { id: 'faixas-coloridas', fam: 'festa', cores: ['#7FDBFF', '#2B59C3', '#FF9F1C', '#C3F584'], nome: 'Serpentinas', nivel: 0, quando: ['diario', 3] },
+  // Raras
+  { id: 'anel-que-gira', fam: 'aureola', cores: ['#E3EEFA', '#6E86A8', '#B9D6FF', '#FFFFFF'], nome: 'Auréola de prata', nivel: 1, quando: ['seq', 14] },
+  { id: 'pulso', fam: 'coelho', cores: ['#FFC4E1', '#B66BB0', '#9FE3FF', '#FFF0FA'], nome: 'Coelho algodão-doce', nivel: 1, quando: ['dias', 20] },
+  { id: 'mare', fam: 'agua', cores: ['#5AB8E8', '#16477A', '#FFD15C', '#E2F6FF'], nome: 'Maré alta', nivel: 1, quando: ['revisoes', 30] },
+  { id: 'favo', fam: 'raposa', cores: ['#FFD15C', '#B87A0B', '#FF9F1C', '#FFF8DC'], nome: 'Raposa do mel', nivel: 1, quando: ['modulos', 2] },
+  { id: 'notas-musicais', fam: 'fones', cores: ['#FF8FB1', '#7A2E57', '#FFD6E5', '#FFF1F6'], nome: 'Fones e notas', nivel: 1, quando: ['missoes', 3] },
+  { id: 'teclado', fam: 'fones', cores: ['#5CF2C0', '#1C2E4A', '#7A5CFF', '#E6FFF7'], nome: 'Fones de jogo', nivel: 1, quando: ['exercicios', 20] },
+  { id: 'bussola', fam: 'sol', cores: ['#FFE37A', '#E59A0B', '#FFC93C', '#FFF7D1'], nome: 'Solzinho', nivel: 1, quando: ['projetos', 3] },
+  { id: 'chuva', fam: 'nuvem', cores: ['#E8EEF7', '#8796B0', '#7CC4FF', '#FFFFFF'], nome: 'Nuvem de chuva', nivel: 1, quando: ['videos', 50] },
+  { id: 'fases-da-lua', fam: 'lua', cores: ['#E8EDF5', '#8A97AE', '#C7D7F2', '#FFFFFF'], nome: 'Fases da lua', nivel: 1, quando: ['dias', 40] },
+  { id: 'satelite', fam: 'planeta', cores: ['#D9DEE8', '#6B7487', '#7DE0C7', '#FFFFFF'], nome: 'Satélite', nivel: 1, quando: ['nivel', 15] },
+  // Épicas
+  { id: 'aurora', fam: 'asas', cores: ['#B8F5E6', '#3E8FB0', '#B78CFF', '#F2FFFB'], nome: 'Asas da aurora', nivel: 2, quando: ['dias', 80] },
+  { id: 'neon', fam: 'gato', cores: ['#FF6FE0', '#8A2BE2', '#3FF5FF', '#FFE3FA'], nome: 'Gato neon', nivel: 2, quando: ['seq', 45] },
+  { id: 'cristal-vivo', fam: 'gelo', cores: ['#C9F7F0', '#1E9C8E', '#9C8CFF', '#F2FFFD'], nome: 'Gelo vivo', nivel: 2, quando: ['revisoes', 150] },
+  { id: 'holografica', fam: 'borboleta', cores: ['#FFB3E6', '#7A5CFF', '#8FF7D6', '#FFF6FF'], nome: 'Borboleta holográfica', nivel: 2, quando: ['epicas', 6] },
+  { id: 'constelacao', fam: 'estrelas', cores: ['#BFD7FF', '#3C5AA6', '#9FC5FF', '#FFFFFF'], nome: 'Constelação', nivel: 2, quando: ['nivel', 25] },
+  { id: 'fogo-vivo', fam: 'chamas', cores: ['#FF6A3D', '#8E1B10', '#FFC15E', '#FFF2C2'], nome: 'Fogo vivo', nivel: 2, quando: ['seq', 60] },
+  { id: 'relampago', fam: 'dragao', cores: ['#9EB3FF', '#2E3A8C', '#FFE65C', '#EEF2FF'], nome: 'Chifres de trovão', nivel: 2, quando: ['desafios', 20] },
+  { id: 'aneis-gemeos', fam: 'planeta', cores: ['#FFB3D1', '#8A3F9E', '#9BE7FF', '#FFF0F8'], nome: 'Anéis gêmeos', nivel: 2, quando: ['modulos', 5] },
+  { id: 'vitral', fam: 'borboleta', cores: ['#5BC0EB', '#1D4E89', '#FDE74C', '#E8F7FF'], nome: 'Borboleta vitral', nivel: 2, quando: ['missoes', 8] },
+  { id: 'radar', fam: 'morcego', cores: ['#4EE6A8', '#0E5A43', '#8CFFD2', '#E6FFF5'], nome: 'Morcego do radar', nivel: 2, quando: ['exercicios', 50] },
+  // Lendárias
+  { id: 'galaxia', fam: 'planeta', cores: ['#B794FF', '#3A1C7A', '#FF7AD9', '#EAD9FF'], nome: 'Galáxia', nivel: 3, quando: ['seq', 200] },
+  { id: 'chama-eterna', fam: 'fenix', cores: ['#7FD8FF', '#2B4FD6', '#C7A6FF', '#F0FAFF'], nome: 'Fênix eterna', nivel: 3, quando: ['dias', 300] },
+  { id: 'coroa-de-luz', fam: 'aureola', cores: ['#FFE48A', '#B8860B', '#FFB347', '#FFFBE6'], nome: 'Coroa de luz', nivel: 3, quando: ['lendarias', 6] },
+  { id: 'prisma', fam: 'cristal', cores: ['#FFFFFF', '#9B7BFF', '#FF6FB5', '#E9FBFF'], nome: 'Prisma', nivel: 3, quando: ['epicas', 15] },
+  { id: 'eclipse', fam: 'lua', cores: ['#4A3B6B', '#140F24', '#FF9F43', '#FFE2B0'], nome: 'Eclipse', nivel: 3, quando: ['nivel', 50] },
+  { id: 'tempestade', fam: 'nuvem', cores: ['#B7C1DB', '#363F5C', '#FFE14D', '#E9F0FF'], nome: 'Tempestade', nivel: 3, quando: ['desafios', 35] },
+  { id: 'infinito', fam: 'dragao', cores: ['#6FE0A2', '#145C4A', '#FFD45C', '#EAFFF3'], nome: 'Dragão infinito', nivel: 3, quando: ['missoes', 40] },
+  { id: 'diamante', fam: 'cristal', cores: ['#E9F8FF', '#3E8FD0', '#9FDBFF', '#FFFFFF'], nome: 'Diamante', nivel: 3, quando: ['cursos', 2] },
 ];
 
 /* ---------- títulos ---------- */

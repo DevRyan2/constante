@@ -64,6 +64,27 @@ O que é igual fica salvo uma vez só, na ficha do curso de origem. O campo `em`
 - O estado de cada cartão pode ser `ativo`, `suspenso` ou `conhecido` ("já sei", com `sabe`: `b` botão, `t` teste, `c` conferido). O bloco `nivel` (versão 2 dos dados) guarda o teste de nível: nível inicial, níveis conhecidos por estimativa, histórico e o que desfazer. O teste (`js/ingles-teste.js`) usa só o deck público: `Word`, `Example_EN`, o significado curto, `classe`, `sinonimos` e a ordem de frequência. O deck nunca muda: só o estado de quem estuda.
 - A voz é a do próprio navegador (`js/voz-ingles.js`), sem serviço de fora. O que ela lê sai do deck: `Word`, `Example_EN` e, na Produção, a `Cloze_Sentence` com a `Cloze_Answer` no lugar dos buracos (`_____`, com ou sem letra de dica). Uma resposta em duas partes usa `...` ("look ... up"). Se a resposta não encaixar nos buracos, a voz lê o `Example_EN`. Nunca lê os campos em português. As vozes mais naturais (e de graça) estão no Microsoft Edge e no Google Chrome.
 
+## Tag e insígnias de cada curso (automático)
+
+Todo curso com conteúdo (e o Inglês) ganha sozinho, sem mexer em nada:
+
+- **uma tag** com o nome curto do curso, ganha com 10% do curso;
+- **5 insígnias:** Bronze (10%), Prata (25%), Ouro (50%), Platina (75%) e Diamante (100%), pela mesma barra de progresso que a pessoa vê.
+
+Os ids ficam `curso-<id>` (a tag) e `<id>-bronze` … `<id>-diamante` (as insígnias). Por isso o `id` do curso deve ter só letras minúsculas, números e hífen. O código está em `js/perfil-selos.js` (`Selos.cursos`).
+
+Campos opcionais no `registrarCurso`:
+
+- `sigla`: o texto da tag, por exemplo `'JS'`. Sem ela, vale o nome (se for curto) ou o id em maiúsculas.
+- `simbolo`: um dos desenhos de `ICONES_SELO`, por exemplo `'chaves'`. Sem ele, o símbolo vem do nome do curso: balão (idiomas), ramos (Git), circuito (IA), colchetes (Python), cilindro (banco de dados), chaves (JavaScript), código (outras linguagens) ou livro.
+
+A cor da tag vem das cores do curso. Se ela não for legível nos dois temas, o site usa uma cor do catálogo.
+
+**Nunca use o logo de verdade de uma tecnologia** (Python, Git, JavaScript, C#…). Os símbolos são desenhos genéricos e próprios.
+
+
+Estilos de letra (`dados/estilos-letra.json`), molduras (`decoracoes/`, feitas por `ferramentas/decoracoes.py`) e presentes exclusivos (`js/exclusivos.js`) são do site inteiro, não de um curso: um curso novo não precisa mexer neles. Nenhum deles muda XP, progresso ou conquistas do curso.
+
 ## Nunca faça
 
 - Mudar a ordem ou apagar linhas de um curso em uso. O progresso é guardado pela posição (`a01`, `a02`…).

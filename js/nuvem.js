@@ -175,16 +175,24 @@ const Nuvem = {
     return this.pedir(this.rest('perfis', `id=eq.${this.usuarioId()}`), { metodo: 'PATCH', corpo, prefer: 'return=representation' });
   },
   // Moldura e título (nuvem/migracao-visual.sql): um pedido à parte, para nunca atrapalhar o resto do perfil.
-  mudarVisual({ moldura, titulo }) {
-    return this.pedir(this.rest('perfis', `id=eq.${this.usuarioId()}`), { metodo: 'PATCH', corpo: { moldura_id: moldura || null, titulo_id: titulo || null }, prefer: 'return=representation' });
+  // Com nuvem/migracao-visual-2.sql (extra), vão juntos o estilo e a cor do nome, as tags e as insígnias destacadas.
+  // Estilo "undefined" (o catálogo não carregou): fica fora do pedido, e o banco guarda o que já tinha.
+  mudarVisual({ moldura, titulo, extra = null }) {
+    const corpo = { moldura_id: moldura || null, titulo_id: titulo || null };
+    if (extra) Object.assign(corpo, extra.estilo === undefined ? {} : { nome_estilo: extra.estilo || null }, { nome_cor: extra.cor || null, tags_equipadas: [...extra.tags], insignias_destaque: [...extra.insignias] });
+    return this.pedir(this.rest('perfis', `id=eq.${this.usuarioId()}`), { metodo: 'PATCH', corpo, prefer: 'return=representation' });
   },
   restaurarVisual(id) { return this.rpc('restaurar_visual', { p_alvo: id }); },
-  // Dono: quem, entre estes perfis, usa moldura ou título.
+  // Dono: quem, entre estes perfis, usa algum enfeite (as colunas de nuvem/migracao-visual-2.sql só se o banco já as tem).
   visuaisPorIds(ids) {
-    const lista = ids.filter(i => /^[0-9a-f-]{36}$/i.test(i));
-    return lista.length ? this.pedir(this.rest('perfis', `select=id,moldura_id,titulo_id&id=in.(${lista.join(',')})`)) : Promise.resolve({ ok: true, dados: [] });
+    const lista = ids.filter(i => /^[0-9a-f-]{36}$/i.test(i)), colunas = ['id', 'moldura_id', 'titulo_id', ...(Visual.bancoPronto2() ? ['nome_estilo', 'nome_cor', 'tags_equipadas', 'insignias_destaque'] : [])];
+    return lista.length ? this.pedir(this.rest('perfis', `select=${colunas.join(',')}&id=in.(${lista.join(',')})`)) : Promise.resolve({ ok: true, dados: [] });
   },
-  async pessoas() { return this.pedir(this.rest('perfis', 'select=id,apelido,avatar&publico=eq.true&oculto=eq.false&order=apelido.asc&limit=100')); },
+  // Pede as colunas do visual só se o banco já as tem (conferido no meu próprio perfil): sem a migração, pedir uma coluna que não existe dá erro.
+  async pessoas() {
+    const colunas = ['id', 'apelido', 'avatar', ...(Visual.bancoPronto() ? ['moldura_id', 'titulo_id'] : []), ...(Visual.bancoPronto2() ? ['nome_estilo', 'nome_cor', 'tags_equipadas', 'insignias_destaque'] : [])];
+    return this.pedir(this.rest('perfis', `select=${colunas.join(',')}&publico=eq.true&oculto=eq.false&order=apelido.asc&limit=100`));
+  },
   // Banco sem a migração: a ficha pública montada do jeito antigo (só para quem tem conta).
   async perfilPorApelido(apelido) {
     const p = await this.pedir(this.rest('perfis', `select=id,apelido,avatar&apelido=eq.${encodeURIComponent(apelido)}&publico=eq.true&oculto=eq.false`));
@@ -261,10 +269,10 @@ const Nuvem = {
   enviarResumo(x) {
     return this.rpc('enviar_resumo', { p_curso: x.curso, p_xp_total: x.xpTotal, p_xp_semana: x.xpSemana, p_dias: x.dias, p_sequencia: x.sequencia, p_sequencia_max: x.sequenciaMax, p_conquistas: x.conquistas, p_nivel: x.nivel, p_titulo: x.titulo });
   },
-  // A forma mais completa que o banco tiver: com moldura e título, só com a foto, ou o rank de sempre (avatares).
+  // A forma mais completa que o banco tiver: com fonte, cor, tags e insígnias; com moldura e título; só com a foto; ou o rank de sempre (avatares).
   async rank(tipo) {
     const corpo = { p_tipo: tipo === 'constancia' ? 'constancia' : 'xp' };
-    for (const nome of ['rank_semanal_visual', 'rank_semanal_foto']) {
+    for (const nome of [...(Visual.bancoPronto2() ? ['rank_semanal_visual2'] : []), 'rank_semanal_visual', 'rank_semanal_foto']) {
       const r = await this.rpc(nome, corpo);
       if (!this.faltaMigracao(r)) return r;
     }
@@ -283,6 +291,8 @@ const Nuvem = {
     } catch { /* sem armazenamento */ }
     return this.dono;
   },
+  // Os enfeites exclusivos que o dono deu para esta conta (js/exclusivos.js). A RLS só mostra as linhas da própria pessoa.
+  concessoes() { return this.pedir(this.rest('enfeites_concedidos', 'select=enfeite&limit=100')); },
   denuncias() { return this.pedir(this.rest('denuncias', 'select=id,alvo,motivo,criado_em&order=criado_em.desc&limit=200')); },
   apagarDenuncia(id) { return this.pedir(this.rest('denuncias', `id=eq.${Number(id)}`), { metodo: 'DELETE' }); },
   perfisPorIds(ids) {

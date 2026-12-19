@@ -17,6 +17,7 @@
 registrarCurso({
   id: 'git',
   nome: 'Git e GitHub',
+  sigla: 'Git',   // nome curto, na tag do curso (js/perfil-selos.js)
   descricao: 'Versionar projetos e montar portfólio, sem terminal',
   icone: 'ramo',
   desenho: 'ramo',   // desenho das conquistas do curso (biblioteca em js/desenhos.js)

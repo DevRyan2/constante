@@ -66,6 +66,7 @@ const Conta = {
     else if (!this.perfil) { try { const g = JSON.parse(localStorage.getItem('constante:meu-perfil') || 'null'); if (g?.id === Nuvem.usuarioId()) this.perfil = g; } catch { /* nada */ } }   // sem internet: o último que veio
     if (r.ok && r.dados) Perfil.carregarExtra().then(desenhar);   // foto e escolhas (não espera)
     await Nuvem.souDono();
+    if (typeof Concessoes === 'object') await Concessoes.atualizar();   // enfeites exclusivos dados pelo dono (só enfeite)
     return r;
   },
 
@@ -79,6 +80,7 @@ const Conta = {
     if (typeof Sincronia === 'object') await Promise.race([Sincronia.enviarAgora(), new Promise(r => setTimeout(r, 8000))]);   // manda o que falta, sem prender a saída
     await Nuvem.sair();
     this.guardarPerfil(null);
+    if (typeof Concessoes === 'object') Concessoes.limpar();
     Interface.aviso('Você saiu da conta. O seu progresso continua neste aparelho.', 'certo');
     desenhar();
   },
@@ -183,7 +185,7 @@ function cartaoConta() {
       <div class="acoes">${Conta.carregando ? '' : '<button class="botao principal" data-acao="criarPerfil">Criar meu perfil</button>'}<button class="botao" data-acao="sairConta">Sair</button></div>${fora}</section>`;
   const p = Conta.perfil;
   return `<section class="cartao conta"><h2>Conta</h2>
-    <div class="conta-quem">${bolinha(Perfil.eu(), 'grande')}<div><strong>${esc(p.apelido)}</strong><small>${p.publico ? 'Perfil público' : 'Perfil privado'}${p.participa_rank && p.publico ? ' · no rank' : ''}</small></div>
+    <div class="conta-quem">${bolinha(Perfil.eu(), 'grande')}<div><strong>${desenharNome({ ...Perfil.eu(), apelido: p.apelido })}</strong><small>${p.publico ? 'Perfil público' : 'Perfil privado'}${p.participa_rank && p.publico ? ' · no rank' : ''}</small></div>
       <button class="botao pequeno" data-acao="editarPerfil">${icone('lapis')}Editar</button></div>
     ${typeof cartaoBackupNuvem === 'function' ? cartaoBackupNuvem() : ''}
     <details class="revelar" data-chave="conta-privacidade" ${UI.aberto('conta-privacidade')}><summary>${icone('cadeado')}Privacidade${icone('abrir', 'giro')}</summary><div><ul>${TEXTO_PRIVACIDADE.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div></details>

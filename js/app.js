@@ -326,10 +326,23 @@ const Acoes = {
     const [tipo, id] = qual.split('|'), x = Visual.achar(tipo, id);
     if (!x) return Interface.aviso('Este é secreto. Ele aparece quando você cumprir o desafio.');
     UI.visProva = Visual.tem(x) ? null : { tipo, id };
-    if (Visual.tem(x)) Visual.escolher(tipo, id);
+    if (Visual.tem(x) && tipo === 'tag') { if (Visual.alternarTag(id) === 'cheio') Interface.aviso(`Você já usa ${Visual.MAX_TAGS} tags. Toque numa delas para tirar e depois escolha outra.`); }
+    else if (Visual.tem(x) && tipo === 'insignia') { if (Visual.alternarInsignia(id) === 'cheio') Interface.aviso(`Você já destacou ${Visual.MAX_INSIGNIAS} insígnias. Toque numa delas para tirar e depois escolha outra.`); }
+    else if (Visual.tem(x)) Visual.escolher(tipo, id);
     desenhar();
   },
-  tirarVisual(tipo) { Visual.escolher(tipo, ''); UI.visProva = null; desenhar(); },
+  tirarVisual(tipo) { if (tipo === 'tag' || tipo === 'insignia') { Estado.dados.visual[tipo === 'tag' ? 'tags' : 'insignias'] = []; Estado.salvar(); Visual.enviarJa(); } else Visual.escolher(tipo, ''); UI.visProva = null; desenhar(); },
+  nomePadrao() { Visual.escolher('cor', ''); Visual.escolher('estilo', ''); UI.visProva = null; desenhar(); },
+  grupoEstilo(id) { UI.visEstilo = id; desenhar(); },
+  raridadeVisual(id) { UI.visRaridade = id; desenhar(); },
+  familiaVisual(id) { UI.visFamilia = id; desenhar(); },
+  // Tudo do perfil volta ao padrão (nada do que você ganhou se perde: só deixa de estar em uso).
+  async padraoVisual() {
+    if (!await Interface.confirmar('Restaurar o padrão?', 'Nome, moldura, tags, insígnias destacadas e título voltam ao padrão. Tudo o que você ganhou continua seu.', 'Restaurar')) return;
+    Object.assign(Estado.dados.visual, { moldura: '', titulo: '', nomeCor: '', nomeEstilo: '', tags: [], insignias: [] });
+    Estado.salvar(); Visual.enviarJa(); UI.visProva = null; desenhar();
+    Interface.aviso('Pronto: o seu perfil voltou ao padrão.', 'certo');
+  },
   recarregarPublico() { Perfil.publicos = {}; desenhar(); },
   denunciarPublico(apelido) { Conta.denunciar('', apelido, async motivo => { const r = await Nuvem.denunciarApelido(apelido, motivo); if (!Nuvem.faltaMigracao(r)) return r; const id = await Nuvem.idDoApelido(apelido); return Nuvem.denunciar(id, motivo); }); },
   donoEsconder(x) { const [oque, apelido] = x.split('|'); DonoNuvem.esconderPorApelido(oque, apelido); },
@@ -870,6 +883,7 @@ function iniciarSite() {
   }
   ligarCursos();
   ConfigCursos.aplicar();   // edições do dono que valem para todos (cache local; a nuvem atualiza depois)
+  Selos.cursos();   // a tag (e as insígnias) de cada curso, feitas a partir do catálogo (js/perfil-selos.js)
   Estado.carregar();
   if (Estado.bloqueado) return telaBloqueada();
   // Primeira visita: boas-vindas, e as novidades desta versão já contam como vistas (são para quem já usava).

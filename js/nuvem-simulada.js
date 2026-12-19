@@ -15,6 +15,8 @@
    'constante:nuvem-simulada-quem' = e-mail de quem "entra com Google".
    'constante:nuvem-simulada-sem-migracao' = '1' imita o banco sem nuvem/migracao-perfil.sql.
    'constante:nuvem-simulada-sem-visual' = '1' imita o banco sem nuvem/migracao-visual.sql.
+   'constante:nuvem-simulada-sem-visual2' = '1' imita o banco sem nuvem/migracao-visual-2.sql.
+   'constante:nuvem-simulada-sem-exclusivos' = '1' imita o banco sem nuvem/migracao-exclusivos.sql.
    'constante:nuvem-simulada-falhas' = '503,429' responde esses erros nas próximas gravações de dados.
    NuvemSimulada.gravacoes() conta as gravações de dados aceitas e recusadas.
    ===================================================================== */
@@ -27,8 +29,8 @@ const NuvemSimulada = {
   banco() {
     let b = null;
     try { b = JSON.parse(localStorage.getItem(this.CHAVE) || 'null'); } catch { /* recomeça */ }
-    if (b) { b.versoes ??= []; b.extras ??= []; }
-    return b || { usuarios: {}, codigos: {}, tokens: {}, renovar: {}, perfis: [], dados: [], versoes: [], extras: [], resumos: [], donos: [], denuncias: [], config: [], ultimoLink: '', proximaDenuncia: 1 };
+    if (b) { b.versoes ??= []; b.extras ??= []; b.concessoes ??= []; }
+    return b || { usuarios: {}, codigos: {}, tokens: {}, renovar: {}, perfis: [], dados: [], versoes: [], extras: [], resumos: [], donos: [], denuncias: [], config: [], concessoes: [], ultimoLink: '', proximaDenuncia: 1 };
   },
   guardar(b) { localStorage.setItem(this.CHAVE, JSON.stringify(b)); },
   limpar() { localStorage.removeItem(this.CHAVE); },
@@ -45,15 +47,26 @@ const NuvemSimulada = {
 
   /* ---------- ajudantes dos testes ---------- */
   // Cria outra pessoa já com perfil e resumo (ex.: um amigo).
-  semear({ email, apelido, avatar = 'estrela', publico = true, rank = true, resumo = null, criadoHa = 30, moldura_id = null, titulo_id = null }) {
+  // Os campos do visual entram direto no "banco", sem conferência: assim dá para imitar um servidor que manda nomes estranhos.
+  semear({ email, apelido, avatar = 'estrela', publico = true, rank = true, resumo = null, criadoHa = 30, moldura_id = null, titulo_id = null, nome_estilo = null, nome_cor = null, tags_equipadas = [], insignias_destaque = [] }) {
     const b = this.banco(), id = this.usuario(b, email);
     b.perfis = b.perfis.filter(p => p.id !== id);
-    b.perfis.push({ id, apelido, avatar, publico, participa_rank: rank, moldura_id, titulo_id, oculto: false, criado_em: new Date(Date.now() - criadoHa * 864e5).toISOString() });
+    b.perfis.push({ id, apelido, avatar, publico, participa_rank: rank, moldura_id, titulo_id, nome_estilo, nome_cor, tags_equipadas, insignias_destaque, oculto: false, criado_em: new Date(Date.now() - criadoHa * 864e5).toISOString() });
     if (resumo) { b.resumos = b.resumos.filter(r => r.id !== id); b.resumos.push({ id, semana: this.segunda(), conquistas: [], nivel: 1, titulo: '', curso_atual: 'ia', xp_total: 0, xp_semana: 0, dias_semana: 0, sequencia_atual: 0, sequencia_maxima: 0, ...resumo, atualizado_em: new Date(Date.now() - 3600e3).toISOString() }); }
     b.dados = b.dados.filter(d => d.id !== id);
     b.dados.push({ id, conteudo: 'txt:{"segredo":"dados privados de ' + apelido + '"}', versao: 8, revisao: 1, atualizado_em: new Date().toISOString() });
     this.guardar(b);
     return id;
+  },
+  // O dono concede ou revoga um exclusivo (como nuvem/conceder-exclusivo.sql no SQL Editor). Revogar já tira do perfil.
+  conceder(email, enfeite) { const b = this.banco(), id = this.usuario(b, email); if (!b.concessoes.some(c => c.usuario === id && c.enfeite === enfeite)) b.concessoes.push({ usuario: id, enfeite }); this.guardar(b); return id; },
+  revogar(email, enfeite) { const b = this.banco(), id = this.usuario(b, email); b.concessoes = b.concessoes.filter(c => !(c.usuario === id && c.enfeite === enfeite)); b.perfis.filter(p => p.id === id).forEach(p => this.tirarExclusivos(b, p)); this.guardar(b); return id; },
+  // A mesma conferência de nuvem/migracao-exclusivos.sql: um "exclusivo-..." sem concessão sai do perfil ao gravar.
+  tirarExclusivos(b, p) {
+    if (!this.exclusivos()) return;
+    const tem = x => !(typeof x === 'string' && x.startsWith('exclusivo-')) || b.concessoes.some(c => c.usuario === p.id && c.enfeite === x);
+    for (const k of ['moldura_id', 'titulo_id', 'nome_cor', 'nome_estilo', 'nome_fonte']) if (k in p && !tem(p[k])) p[k] = null;
+    for (const k of ['tags_equipadas', 'insignias_destaque']) if (Array.isArray(p[k])) p[k] = p[k].filter(tem);
   },
   tornarDono(email) { const b = this.banco(), id = this.usuario(b, email); if (!b.donos.some(d => d.id === id)) b.donos.push({ id }); this.guardar(b); return id; },
   gravacoes() { const { aceitas = 0, recusadas = 0 } = JSON.parse(localStorage.getItem('constante:nuvem-simulada-conta') || '{}'); return { aceitas, recusadas }; },
@@ -62,8 +75,23 @@ const NuvemSimulada = {
   vencerLogins() { const b = this.banco(); for (const k of Object.keys(b.tokens)) b.tokens[k].expira = 0; this.guardar(b); },
   migrada: () => localStorage.getItem('constante:nuvem-simulada-sem-migracao') !== '1',
   visual: () => NuvemSimulada.migrada() && localStorage.getItem('constante:nuvem-simulada-sem-visual') !== '1',
-  // Uma linha de "perfis" como o banco a mostra: as duas colunas só existem com nuvem/migracao-visual.sql.
-  linhaPerfil(p) { const { moldura_id = null, titulo_id = null, ...resto } = p; return this.visual() ? { ...resto, moldura_id, titulo_id } : resto; },
+  visual2: () => NuvemSimulada.visual() && localStorage.getItem('constante:nuvem-simulada-sem-visual2') !== '1',
+  exclusivos: () => NuvemSimulada.visual() && localStorage.getItem('constante:nuvem-simulada-sem-exclusivos') !== '1',
+  // "-visual2-antigo": o banco rodou a versão ANTIGA de nuvem/migracao-visual-2.sql, que tinha nome_fonte no lugar de nome_estilo.
+  // Por dentro, o valor fica sempre em nome_estilo; só o nome da coluna que o site vê muda.
+  antigo: () => localStorage.getItem('constante:nuvem-simulada-visual2-antigo') === '1',
+  colunaEstilo() { return this.antigo() ? 'nome_fonte' : 'nome_estilo'; },
+  get COLUNAS_VISUAL2() { return [this.colunaEstilo(), 'nome_cor', 'tags_equipadas', 'insignias_destaque']; },
+  // Uma linha de "perfis" como o banco a mostra: moldura e título só com nuvem/migracao-visual.sql; estilo, cor, tags e insígnias só com nuvem/migracao-visual-2.sql.
+  linhaPerfil(p) {
+    const { moldura_id = null, titulo_id = null, nome_estilo = null, nome_cor = null, tags_equipadas = [], insignias_destaque = [], ...resto } = p;
+    return { ...resto, ...(this.visual() ? { moldura_id, titulo_id } : {}), ...(this.visual2() ? { [this.colunaEstilo()]: nome_estilo, nome_cor, tags_equipadas, insignias_destaque } : {}) };
+  },
+  // Os mesmos CHECK de nuvem/migracao-visual-2.sql: um nome no formato, ou uma lista de 1 dimensão com até "max" nomes.
+  ID_VISUAL2: /^[a-z0-9_-]{1,40}$/,
+  nomeOk(x) { return x === null || (typeof x === 'string' && this.ID_VISUAL2.test(x)); },
+  listaOk(x, max) { return x === null || (Array.isArray(x) && x.length <= max && x.every(i => typeof i === 'string' && this.ID_VISUAL2.test(i))); },
+  extrasVisual2(p) { return this.visual2() ? { [this.colunaEstilo()]: p.nome_estilo || null, nome_cor: p.nome_cor || null, tags_equipadas: p.tags_equipadas || [], insignias_destaque: p.insignias_destaque || [] } : {}; },
   FOTO_OK: /^data:image\/(jpeg;base64,\/9j\/|webp;base64,UklGR)[A-Za-z0-9+/]+={0,2}$/,
   // As mesmas contas de guardar_versao (nuvem/migracao-perfil.sql): sem repetir e só as 3 últimas de cada pessoa.
   guardarVersao(b, linha) {
@@ -77,7 +105,7 @@ const NuvemSimulada = {
     if (!p) return null;
     const r = b.resumos.find(x => x.id === p.id), e = b.extras.find(x => x.id === p.id);
     return { apelido: p.apelido, avatar: e?.foto_oculta ? null : p.avatar, foto: e?.foto_oculta ? null : e?.foto || null, nivel: r?.nivel || 1, titulo: r?.titulo || null, curso_atual: r?.curso_atual || null, sequencia_atual: r?.sequencia_atual || 0, sequencia_maxima: r?.sequencia_maxima || 0, xp_total: r?.xp_total || 0,
-      ...(this.visual() ? { moldura_id: p.moldura_id || null, titulo_id: p.titulo_id || null } : {}), conquistas: e && !e.mostrar_conquistas ? null : r?.conquistas || [], projetos: e?.mostrar_projetos ? e.projetos : null };
+      ...(this.visual() ? { moldura_id: p.moldura_id || null, titulo_id: p.titulo_id || null } : {}), ...this.extrasVisual2(p), conquistas: e && !e.mostrar_conquistas ? null : r?.conquistas || [], projetos: e?.mostrar_projetos ? e.projetos : null };
   },
   ultimoLink() { return this.banco().ultimoLink; },
   segunda() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return chaveDia(d); },
@@ -136,9 +164,20 @@ const NuvemSimulada = {
       const daMigracao = ['ver_perfil', 'guardar_versao_atual', 'salvar_perfil_extra', 'rank_semanal_foto', 'denunciar_apelido', 'marcar_foto_oculta'].includes(nome);
       if (daMigracao && !this.migrada()) return resposta(404, { code: 'PGRST202', message: 'Could not find the function in the schema cache' });
       if (['rank_semanal_visual', 'restaurar_visual'].includes(nome) && !this.visual()) return resposta(404, { code: 'PGRST202', message: 'Could not find the function in the schema cache' });
+      if (nome === 'rank_semanal_visual2' && !this.visual2()) return resposta(404, { code: 'PGRST202', message: 'Could not find the function in the schema cache' });
+      if (['conceder_enfeite', 'revogar_enfeite'].includes(nome) && !this.exclusivos()) return resposta(404, { code: 'PGRST202', message: 'Could not find the function in the schema cache' });
       if (sessao && !eu) return resposta(401, { code: 'PGRST301', message: 'JWT expired' });
       if (nome === 'ver_perfil') return resposta(200, this.verPerfil(b, corpo.p_apelido));
       if (!eu) return resposta(401, { code: '42501', message: 'permission denied for function' });
+      if (['conceder_enfeite', 'revogar_enfeite'].includes(nome)) {
+        if (!ehDono(eu)) return resposta(400, { code: 'P0001', message: 'só o dono do site pode conceder enfeites' });
+        if (!/^exclusivo-[a-z0-9-]{1,40}$/.test(corpo.p_enfeite || '')) return resposta(400, { code: 'P0001', message: 'id inválido' });
+        const alvo = Object.entries(b.usuarios).find(([, u]) => u.email.toLowerCase() === String(corpo.p_email || '').trim().toLowerCase())?.[0];
+        if (!alvo) return resposta(400, { code: 'P0001', message: 'nenhuma conta com este e-mail' });
+        if (nome === 'conceder_enfeite') { if (!b.concessoes.some(c => c.usuario === alvo && c.enfeite === corpo.p_enfeite)) b.concessoes.push({ usuario: alvo, enfeite: corpo.p_enfeite }); }
+        else { b.concessoes = b.concessoes.filter(c => !(c.usuario === alvo && c.enfeite === corpo.p_enfeite)); b.perfis.filter(x => x.id === alvo).forEach(x => this.tirarExclusivos(b, x)); }
+        return resposta(200, `${nome === 'conceder_enfeite' ? 'concedido' : 'revogado'}: ${corpo.p_enfeite}`);
+      }
       if (nome === 'guardar_versao_atual') { const l = b.dados.find(x => x.id === eu); if (l) this.guardarVersao(b, l); return resposta(204); }
       if (nome === 'salvar_perfil_extra') {
         const eu_ = b.perfis.find(x => x.id === eu);
@@ -153,10 +192,10 @@ const NuvemSimulada = {
       }
       if (nome === 'restaurar_visual') {
         if (!ehDono(eu)) return resposta(400, { code: 'P0001', message: 'só o dono do site pode fazer isso' });
-        b.perfis.filter(x => x.id === corpo.p_alvo).forEach(x => Object.assign(x, { moldura_id: null, titulo_id: null }));
+        b.perfis.filter(x => x.id === corpo.p_alvo).forEach(x => Object.assign(x, { moldura_id: null, titulo_id: null }, this.visual2() ? { nome_estilo: null, nome_cor: null, tags_equipadas: [], insignias_destaque: [] } : {}));
         return resposta(204);
       }
-      if (nome === 'rank_semanal_foto' || nome === 'rank_semanal_visual') return resposta(200, this.rankSemanal(b, eu, corpo.p_tipo).map(x => { const e = b.extras.find(y => y.id === x.id), pf = b.perfis.find(y => y.id === x.id); return { ...x, ...(nome === 'rank_semanal_visual' ? { moldura_id: pf.moldura_id || null, titulo_id: pf.titulo_id || null } : {}), avatar: e?.foto_oculta ? null : x.avatar, foto: e?.foto_oculta ? null : e?.foto || null }; }));
+      if (['rank_semanal_foto', 'rank_semanal_visual', 'rank_semanal_visual2'].includes(nome)) return resposta(200, this.rankSemanal(b, eu, corpo.p_tipo).map(x => { const e = b.extras.find(y => y.id === x.id), pf = b.perfis.find(y => y.id === x.id); return { ...x, ...(nome !== 'rank_semanal_foto' ? { moldura_id: pf.moldura_id || null, titulo_id: pf.titulo_id || null } : {}), ...(nome === 'rank_semanal_visual2' ? this.extrasVisual2(pf) : {}), avatar: e?.foto_oculta ? null : x.avatar, foto: e?.foto_oculta ? null : e?.foto || null }; }));
       if (nome === 'marcar_foto_oculta') {
         if (!ehDono(eu)) return resposta(400, { code: 'P0001', message: 'só o dono do site pode fazer isso' });
         let e = b.extras.find(x => x.id === corpo.p_alvo);
@@ -212,7 +251,7 @@ const NuvemSimulada = {
       if (p.get('limit')) l = l.slice(0, Number(p.get('limit')));
       return colunas.includes('*') ? l.map(x => ({ ...x })) : l.map(x => Object.fromEntries(colunas.map(c => [c, x[c]])));
     };
-    const nomes = { perfis: 'perfis', dados_privados: 'dados', resumos_publicos: 'resumos', donos: 'donos', denuncias: 'denuncias', configuracao_curso: 'config', ...(this.migrada() ? { dados_privados_versoes: 'versoes', perfis_extra: 'extras' } : {}) };
+    const nomes = { perfis: 'perfis', dados_privados: 'dados', resumos_publicos: 'resumos', donos: 'donos', denuncias: 'denuncias', configuracao_curso: 'config', ...(this.migrada() ? { dados_privados_versoes: 'versoes', perfis_extra: 'extras' } : {}), ...(this.exclusivos() ? { enfeites_concedidos: 'concessoes' } : {}) };
     if (sessao && !eu) return resposta(401, { code: 'PGRST301', message: 'JWT expired' });
     if (!nomes[tabela]) return resposta(404, { code: 'PGRST205', message: 'Could not find the table in the schema cache' });
     const linhas = b[nomes[tabela]];
@@ -227,9 +266,12 @@ const NuvemSimulada = {
       donos: x => eu && x.id === eu,
       denuncias: () => eu && ehDono(eu),
       configuracao_curso: () => true,
+      enfeites_concedidos: x => eu && x.usuario === eu,   // cada um só as próprias
     }[tabela];
 
     if (tabela === 'perfis' && !this.visual() && colunas.some(c => ['moldura_id', 'titulo_id'].includes(c))) return resposta(400, { code: '42703', message: 'column perfis.moldura_id does not exist' });
+    if (tabela === 'perfis' && !this.visual2() && colunas.some(c => this.COLUNAS_VISUAL2.includes(c))) return resposta(400, { code: '42703', message: 'column perfis.nome_estilo does not exist' });
+    if (tabela === 'perfis' && this.visual2() && colunas.includes(this.antigo() ? 'nome_estilo' : 'nome_fonte')) return resposta(400, { code: '42703', message: `column perfis.${this.antigo() ? 'nome_estilo' : 'nome_fonte'} does not exist` });
     if (metodo === 'GET') return resposta(200, mostrar(linhas.filter(x => pode(x) && casa(x)).map(x => tabela === 'perfis' ? this.linhaPerfil(x) : x)));
 
     if (tabela === 'perfis') {
@@ -247,10 +289,16 @@ const NuvemSimulada = {
         const doVisual = ['moldura_id', 'titulo_id'];
         if (!this.visual() && Object.keys(corpo).some(k => doVisual.includes(k))) return resposta(400, { code: 'PGRST204', message: "Could not find the 'moldura_id' column of 'perfis' in the schema cache" });
         if (doVisual.some(k => corpo[k] != null && !/^[a-z0-9-]{1,40}$/.test(corpo[k]))) return resposta(400, { code: '23514', message: 'violates check constraint' });
-        if (Object.keys(corpo).some(k => !['apelido', 'avatar', 'publico', 'participa_rank', ...doVisual].includes(k))) return proibido();   // coluna sem permissão (ex.: oculto)
+        const outra = this.antigo() ? 'nome_estilo' : 'nome_fonte';   // a coluna que este banco NÃO tem
+        if ((!this.visual2() && Object.keys(corpo).some(k => ['nome_estilo', 'nome_fonte', 'nome_cor', 'tags_equipadas', 'insignias_destaque'].includes(k))) || outra in corpo) return resposta(400, { code: 'PGRST204', message: `Could not find the '${outra in corpo ? outra : 'nome_estilo'}' column of 'perfis' in the schema cache` });
+        const col = this.colunaEstilo();
+        if (col in corpo && col !== 'nome_estilo') { corpo.nome_estilo = corpo[col]; delete corpo[col]; }
+        if (('nome_estilo' in corpo && !this.nomeOk(corpo.nome_estilo)) || ('nome_cor' in corpo && !this.nomeOk(corpo.nome_cor))
+          || ('tags_equipadas' in corpo && !this.listaOk(corpo.tags_equipadas, 2)) || ('insignias_destaque' in corpo && !this.listaOk(corpo.insignias_destaque, 3))) return resposta(400, { code: '23514', message: 'violates check constraint' });
+        if (Object.keys(corpo).some(k => !['apelido', 'avatar', 'publico', 'participa_rank', ...doVisual, 'nome_estilo', 'nome_cor', 'tags_equipadas', 'insignias_destaque'].includes(k))) return proibido();   // coluna sem permissão (ex.: oculto)
         if (corpo.apelido !== undefined && (!/^[A-Za-z0-9_]{3,20}$/.test(corpo.apelido) || b.perfis.some(x => x.id !== eu && x.apelido.toLowerCase() === corpo.apelido.toLowerCase()))) return resposta(409, { code: '23505', message: 'duplicate key' });
         const meus = b.perfis.filter(x => x.id === eu && casa(x));
-        meus.forEach(x => { if (x.publico && corpo.publico === false) b.extras.filter(e => e.id === x.id).forEach(e => Object.assign(e, { foto: null, projetos: [] })); Object.assign(x, corpo); });
+        meus.forEach(x => { if (x.publico && corpo.publico === false) b.extras.filter(e => e.id === x.id).forEach(e => Object.assign(e, { foto: null, projetos: [] })); Object.assign(x, corpo); this.tirarExclusivos(b, x); });
         return resposta(200, meus.map(x => this.linhaPerfil(x)));
       }
       return proibido();

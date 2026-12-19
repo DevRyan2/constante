@@ -125,13 +125,31 @@ Abre pela página *Projetos* ou pelo `Ctrl + K`. O site não escreve nada no seu
 
 Cada conquista tem um desenho em SVG (sem imagens de fora), com a moldura do nível: bronze, prata (com anel), roxo (com gemas) e dourado (com coroa e faíscas). A biblioteca fica em `js/desenhos.js`, com 40 desenhos. Para uma conquista nova escolher o seu, escreva uma linha em `DESENHO_DA_CONQUISTA`, por exemplo `'minha-conquista': 'foguete',`. O "Primeiro Vídeo" de cada curso usa o campo `desenho` do arquivo do curso.
 
-## Fogo, molduras e títulos
+## Fogo e personalização do perfil
 
 O **fogo** muda de forma e de cor com a sequência: brasa (0), chama pequena (1), intensa (7), azul (30), roxa (100), verde-água (200) e dourada (365). Se a sequência cai, o estágio cai junto, mas o selinho *Maior fogo* do perfil fica. As regras da sequência são as mesmas de sempre.
 
-**Molduras** (24) e **títulos** (43) enfeitam o perfil. Alguns já vêm liberados; os outros se ganham estudando, e o que você ganhou nunca sai. Escolha em *Editar perfil > Moldura e título*. Nada disso dá XP.
+Tudo se escolhe em **Editar perfil > Personalizar perfil** (ou no botão de mesmo nome em *Meu perfil*). A tela tem as abas Nome, Moldura, Tags, Insígnias e Título, um filtro por raridade (e, na aba Moldura, por tipo de desenho), a **prévia ao vivo** (o alto do perfil, a linha do rank e a bolinha do topo, desenhados pelas mesmas funções das telas de verdade) e *Restaurar padrão*. Itens bloqueados aparecem com a dica de como ganhar e podem ser vistos só na prévia. O que você ganhou nunca sai. Nada disso dá XP.
 
-Para criar um item, escreva uma linha em `js/visual-catalogo.js` (o arquivo explica cada campo). **Nunca mude um `id` já publicado:** ele está salvo nos dados das pessoas. Os estágios do fogo ficam em `ESTAGIOS`, no `js/fogo.js`.
+- **Estilo das letras:** 20 estilos de letra para o apelido (gótico, cursiva, em círculos, largo…), todos livres. São letras Unicode: o apelido guardado, o do link e o que os leitores de tela leem continua o normal; só o desenho muda. O site confere, num canvas, se o aparelho tem essas letras; se não tiver, mostra o apelido normal. O catálogo fica em `dados/estilos-letra.json` e é lido por `js/perfil-nome.js`.
+- **Nome:** 32 cores. As cores sólidas são livres. Os degradês são Raros; os efeitos (brilho, neon, arco-íris) se ganham.
+- **Molduras (decorações de avatar):** 61, de Comum a Lendária, em 26 famílias de desenho (gato, coelho, raposa, auréola, asas, coroa, fogo, gelo, planeta…). Cada uma é família + paleta de 4 cores. Os desenhos são SVG originais em `decoracoes/<família>.svg`, feitos por `ferramentas/decoracoes.py`, baixados só quando usados e limpos antes de entrar na página (`js/decoracoes.js`). Ficam por fora da foto, sem cobrir o rosto. Quanto mais rara, mais detalhe e mais movimento. Pequenas (topo, listas) usam uma versão simples ou só um anel.
+- **Presentes exclusivos:** alguns enfeites (ids `exclusivo-…`, em `js/exclusivos.js`) só aparecem para quem o dono do site concedeu, pelo SQL Editor (`nuvem/migracao-exclusivos.sql` e o modelo `nuvem/conceder-exclusivo.sql`). Ser dono não dá nenhum. São só enfeite: não mudam XP, nível, sequência, conquistas, missões, rank nem as contas da coleção, e não vão no backup.
+- **Tags:** até 2 ao lado do nome. 28 gerais e uma por curso, ganha com 10% do curso.
+- **Insígnias:** cada curso tem 5, pelo progresso: Bronze (10%), Prata (25%), Ouro (50%), Platina (75%) e Diamante (100%). Dá para destacar até 3 ao lado do nome; todas aparecem em *Meu perfil* e em *Conquistas*. Um curso novo ganha a sua tag e as suas insígnias sozinho.
+- **Títulos:** 48 frases curtas embaixo do nome.
+- **Movimento:** só se mexe o que está grande (perfil aberto e prévia), no máximo 4 coisas ao mesmo tempo. Para fora da tela, com a aba escondida, no modo economia e com *Reduzir movimento*. Nas listas e no rank, tudo fica parado.
+- **Segurança:** o apelido entra sempre como texto, nunca como HTML. Da nuvem só vêm nomes do catálogo; um nome desconhecido é ignorado.
+- **Nuvem:** a moldura e o título vão com `nuvem/migracao-visual.sql`. O estilo e a cor do nome, as tags e as insígnias destacadas vão com `nuvem/migracao-visual-2.sql` (coluna `nome_estilo`; a versão antiga, com `nome_fonte`, é trocada sozinha ao rodar a nova). Sem esse SQL, tudo funciona, mas só neste aparelho. Quem decide se a pessoa ganhou um item é o navegador dela: é enfeite, na base da confiança. Os exclusivos são a exceção: o banco confere a concessão e tira o que não foi dado.
+
+Onde mexer:
+- **Molduras e títulos:** uma linha em `js/visual-catalogo.js` (o arquivo explica cada campo). Desenho novo: uma família em `ferramentas/decoracoes.py`, depois `python3 ferramentas/decoracoes.py`. A folha de contato (`notas-privadas/folha-de-contato.html`, só local) mostra todas em 32, 64 e 128 px.
+- **Cores do nome:** `js/perfil-nome.js`. **Estilos de letra:** `dados/estilos-letra.json`.
+- **Exclusivos:** `js/exclusivos.js` (o id sempre começa com `exclusivo-`).
+- **Tags, ícones, símbolos dos cursos e insígnias:** `js/perfil-selos.js`.
+- **Nunca mude um `id` já publicado:** ele está salvo nos dados das pessoas e na nuvem.
+- Ao acrescentar itens, suba `VERSAO_CATALOGO_VISUAL` (em `js/visual.js`): quem já merecia ganha os itens em silêncio, com um aviso só.
+- Os estágios do fogo ficam em `ESTAGIOS`, no `js/fogo.js`.
 
 ## Tela de pausa
 
@@ -332,8 +350,12 @@ A janela aparece **toda vez que a página é carregada no dia da novidade**, com
 | `js/nuvem.js` | A única porta para a nuvem (API REST com `fetch`, login PKCE) |
 | `js/nuvem-simulada.js` | Nuvem de mentira, só para testes (liga com `constante:nuvem-simulada` = 1) |
 | `js/conta.js`, `js/sincronia.js`, `js/comunidade.js`, `js/config-cursos.js` | Conta e privacidade, backup na nuvem, Comunidade e rank, edições do dono para todos |
-| `js/fogo.js`, `js/visual.js`, `js/visual-catalogo.js`, `css/visual.css` | O fogo da sequência, as molduras, os títulos e a tela *Personalizar* |
-| `nuvem/esquema.sql`, `nuvem/migracao-perfil.sql`, `nuvem/migracao-visual.sql`, `nuvem/PASSO-A-PASSO.md`, `nuvem/TESTE-COM-DUAS-CONTAS.md` | O banco (tabelas e regras), como ligar e como testar com um amigo |
+| `js/fogo.js`, `js/visual.js`, `js/visual-catalogo.js`, `css/visual.css` | O fogo da sequência, as molduras, os títulos e a tela *Personalizar perfil* |
+| `js/decoracoes.js`, `decoracoes/`, `ferramentas/decoracoes.py` | As decorações de avatar: o desenho por família, a limpeza do SVG e as versões simples |
+| `js/exclusivos.js` | Os presentes exclusivos e as concessões (`Concessoes`) |
+| `js/perfil-nome.js`, `dados/estilos-letra.json` | A cor e o estilo das letras do nome (`desenharNome`, `Estilos`) e o que se mexe (`Animadas`) |
+| `js/perfil-selos.js` | Tags, ícones próprios, símbolos genéricos dos cursos e insígnias por curso |
+| `nuvem/esquema.sql`, `nuvem/migracao-perfil.sql`, `nuvem/migracao-visual.sql`, `nuvem/migracao-visual-2.sql`, `nuvem/migracao-exclusivos.sql`, `nuvem/conceder-exclusivo.sql`, `nuvem/PASSO-A-PASSO.md`, `nuvem/TESTE-COM-DUAS-CONTAS.md` | O banco (tabelas e regras), como ligar e como testar com um amigo |
 | `js/dono.js`, `js/boas-vindas.js` | Modo dono (com *Exportar alterações dos cursos*) e as boas-vindas de 3 passos |
 | `js/fsrs.js` | O algoritmo FSRS-6 (repetição espaçada) |
 | `js/ingles-deck.js`, `js/ingles-dados.js`, `js/voz-ingles.js`, `js/ingles-teste.js`, `js/telas-ingles.js`, `css/ingles.css` | O curso Inglês: o deck, o seu progresso, a voz, o teste de nível e as telas |

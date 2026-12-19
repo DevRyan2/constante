@@ -50,7 +50,7 @@ const FUNCOES = [
   { id: 'tema', icone: 'sol', titulo: 'Tema claro ou escuro', texto: 'Escolha o visual que cansa menos os seus olhos.', acao: 'tema' },
   { id: 'perfil', icone: 'pessoa', titulo: 'Meu perfil', texto: 'Seu nível, XP, conquistas e projetos numa página só, com o que você já sabe fazer.', ir: '#/perfil' },
   { id: 'foto', icone: 'lapis', titulo: 'Foto ou desenho', texto: 'Escolha uma imagem do aparelho ou um desenho pronto. Sem conta, ela nunca sai daqui.', acao: 'editarPerfil' },
-  { id: 'moldura', icone: 'estrela', titulo: 'Moldura e título', texto: 'Enfeite o seu perfil. Alguns já vêm liberados, e os melhores você ganha estudando.', ir: '#/personalizar' },
+  { id: 'moldura', icone: 'estrela', titulo: 'Personalizar perfil', texto: '20 estilos de letra e 32 cores para o nome, 61 molduras desenhadas como decoração de avatar (gatos, asas, coroas, planetas…), tags, insígnias dos cursos e título, com prévia ao vivo. Alguns já vêm liberados, os melhores você ganha estudando, e alguns são presentes exclusivos do dono do site (só enfeite, não mudam XP nem rank).', ir: '#/personalizar' },
   { id: 'conta', icone: 'cadeado', titulo: 'Conta e nuvem', texto: 'O progresso vai sozinho para a nuvem, e você continua em outro aparelho. É grátis e opcional.', ir: '#/ajustes/conta', soComNuvem: true },
   { id: 'publico', icone: 'link', titulo: 'Perfil público', texto: 'Se você ligar, qualquer pessoa com o link vê a sua ficha, sem precisar de conta.', ir: '#/perfil', soComNuvem: true },
   { id: 'comunidade', icone: 'pessoas', titulo: 'Comunidade e rank', texto: 'Veja perfis de amigos e o rank da semana, só se você quiser participar.', ir: '#/comunidade', soComNuvem: true },

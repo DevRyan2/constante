@@ -29,16 +29,62 @@
 .fogo-selo b { color: var(--texto); } .fogo-selo .chama { width: 18px; }
 .rank-valor { display: inline-flex; align-items: center; gap: 9px; } .rank-valor .chama { width: 16px; }
 
-/* ---------- molduras ---------- */
-/* A moldura é desenhada numa caixa 20% maior que a foto: a foto fica inteira e a moldura, em volta. */
-.com-moldura { position: relative; display: inline-grid; place-items: center; flex: none; margin: 3px; }
-.com-moldura > .bolinha { border-color: transparent; }
-.com-moldura .moldura { position: absolute; left: -10%; top: -10%; width: 120%; height: 120%; overflow: visible; pointer-events: none; }
-.com-moldura.media { margin: 7px; } .com-moldura.grande { margin: 10px; } .com-moldura.enorme { margin: 20px 14px 14px; }
-.enorme .mol-brilha { transform-box: fill-box; transform-origin: center; animation: brilhar-moldura 2.2s ease-in-out infinite alternate; }
-@keyframes brilhar-moldura { from { opacity: .55; } to { opacity: 1; } }
-.calmo .mol-brilha { animation: none; }
-.botao-perfil .com-moldura .bolinha { width: 34px; height: 34px; }
+/* raridade com ícone (js/visual.js, seloRaridade) */
+.raridade .rar-icone { width: .95em; height: .95em; vertical-align: -.1em; margin-right: 4px; }
+
+/* ---------- decorações de avatar (js/decoracoes.js) ----------
+   A caixa (.com-deco) tem o tamanho da foto: as duas camadas de desenho ficam soltas por cima (1,875 vez a foto),
+   atrás e na frente dela, sem empurrar nada. A margem só dá um respiro para o desenho não encostar no vizinho. */
+.com-deco { position: relative; display: inline-grid; place-items: center; flex: none; isolation: isolate; vertical-align: middle; margin: 10px;
+  --deco-k: rgb(6 8 18 / .62); }
+[data-tema='claro'] .com-deco { --deco-k: rgb(22 26 44 / .58); }
+.com-deco > .bolinha { position: relative; z-index: 1; }
+.com-deco.media { margin: 14px; } .com-deco.grande { margin: 20px; } .com-deco.enorme { margin: 34px 30px 26px; }
+@media (max-width: 560px) { .com-deco.enorme { margin: 28px 24px 20px; } }
+.com-deco.deco-simples { margin: 3px 4px; } .com-deco.deco-anel { margin: 2px; }
+.deco-camada { position: absolute; left: 50%; top: 50%; width: 187.5%; height: 187.5%; translate: -50% -50%; overflow: visible; pointer-events: none; }
+.deco-atras { z-index: 0; } .deco-frente { z-index: 2; }
+/* Abaixo de 36 px: só a silhueta, parada, numa caixa menor (a parte de fora é cortada). Abaixo de 24 px: um anel fino. */
+.deco-simples .deco-camada { width: 156.25%; height: 156.25%; overflow: hidden; }
+.deco-simples :is(.d1, .d2, .d3, .p) { display: none; }
+.deco-anel > .bolinha { box-shadow: 0 0 0 2px var(--c1, var(--acento)); }
+/* Mais raridade, mais detalhe */
+.com-deco.r0 :is(.d1, .d2, .d3), .com-deco.r1 :is(.d2, .d3), .com-deco.r2 .d3 { display: none; }
+/* Cores da paleta */
+.com-deco .f1 { fill: var(--c1); } .com-deco .f2 { fill: var(--c2); } .com-deco .f3 { fill: var(--c3); } .com-deco .f4 { fill: var(--c4); }
+.com-deco .s1 { stroke: var(--c1); } .com-deco .s2 { stroke: var(--c2); } .com-deco .s3 { stroke: var(--c3); } .com-deco .s4 { stroke: var(--c4); }
+.com-deco .k { stroke: var(--deco-k); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; }
+.com-deco .kt { stroke: var(--deco-k); }
+.com-deco .luz { fill: #fff; opacity: .42; } .com-deco .sombra { fill: #000; opacity: .2; }
+/* Movimento: só transform e opacity, só com .rodando (Animadas) e só a partir da raridade marcada (a1, a2, a3).
+   Nada pisca mais de 3 vezes por segundo (o mais rápido, m-pisca, acende uma vez a cada 3,2 s).
+   Todo movimento começa no desenho inteiro (o primeiro quadro é o normal) e o atraso é positivo: parado, aparece completo. */
+.com-deco.anima .m-gira { transform-origin: 120px 120px; animation: deco-gira var(--t, 30s) linear infinite; }
+.com-deco.anima .m-flutua { animation: deco-flutua var(--t, 3.6s) ease-in-out var(--d, 0s) infinite alternate; }
+.com-deco.anima .m-balanca { animation: deco-balanca var(--t, 4s) ease-in-out var(--d, 0s) infinite; }
+.com-deco.anima .m-orelha { animation: deco-orelha var(--t, 6s) ease-in-out var(--d, 0s) infinite; }
+.com-deco.anima .m-asa-e { animation: deco-asa-e var(--t, 2.4s) ease-in-out infinite alternate; }
+.com-deco.anima .m-asa-d { animation: deco-asa-d var(--t, 2.4s) ease-in-out infinite alternate; }
+.com-deco.anima .m-pisca { transform-box: fill-box; transform-origin: center; animation: deco-pisca var(--t, 1.6s) ease-in-out var(--d, 0s) infinite alternate; }
+.com-deco.anima .m-pulsa { animation: deco-pulsa var(--t, 2.4s) ease-in-out var(--d, 0s) infinite alternate; }
+.com-deco.anima .m-chama { transform-box: fill-box; transform-origin: 50% 100%; animation: deco-chama var(--t, 1s) ease-in-out var(--d, 0s) infinite alternate; }
+.com-deco.anima .m-cai { animation: deco-cai var(--t, 7s) linear var(--d, 0s) infinite; }
+.com-deco.anima :is(.m-gira, .m-flutua, .m-balanca, .m-orelha, .m-asa-e, .m-asa-d, .m-pisca, .m-pulsa, .m-chama, .m-cai) { animation-play-state: paused; }
+.com-deco.rodando.r1 .a1, .com-deco.rodando.r2 :is(.a1, .a2), .com-deco.rodando:is(.r3, .r4) :is(.a1, .a2, .a3) { animation-play-state: running; }
+@keyframes deco-gira { to { transform: rotate(360deg); } }
+@keyframes deco-flutua { from { transform: translateY(0); } to { transform: translateY(-5px); } }
+@keyframes deco-balanca { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }
+@keyframes deco-orelha { 0%, 84%, 100% { transform: rotate(0); } 88% { transform: rotate(-9deg); } 92% { transform: rotate(3deg); } 95% { transform: rotate(-2deg); } }
+@keyframes deco-asa-e { from { transform: rotate(0); } to { transform: rotate(-7deg); } }
+@keyframes deco-asa-d { from { transform: rotate(0); } to { transform: rotate(7deg); } }
+@keyframes deco-pisca { from { opacity: 1; transform: scale(1); } to { opacity: .2; transform: scale(.6); } }
+@keyframes deco-pulsa { from { opacity: 1; } to { opacity: .45; } }
+@keyframes deco-chama { from { transform: scale(1); opacity: 1; } to { transform: scale(.95, .86); opacity: .85; } }
+@keyframes deco-cai { 0% { transform: translateY(0); opacity: 1; } 70% { transform: translateY(22px); opacity: 1; } 80% { transform: translateY(26px); opacity: 0; } 81% { transform: translateY(-12px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+.calmo .com-deco *, .com-deco.deco-simples * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .com-deco * { animation: none !important; } }
+.bolinha.bol-topo { width: 34px; height: 34px; }   /* a bolinha do topo da página (o botão do perfil) */
+.bolinha.bol-mini { width: 20px; height: 20px; } .bolinha.bol-mini b { font-size: .55rem; }
 
 /* ---------- títulos ---------- */
 .titulo-enfeite { display: inline-block; width: fit-content; max-width: 100%; padding: 2px 10px; border-radius: 99px; border: 1px solid color-mix(in oklab, var(--rar) 60%, transparent); background: color-mix(in oklab, var(--rar) 14%, transparent); color: var(--rar-texto); font: 600 .84rem/1.4 var(--corpo); overflow-wrap: anywhere; }
@@ -49,17 +95,38 @@
 
 /* ---------- Personalizar ---------- */
 .visual-abrir { justify-self: start; }
-.vis-previa { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; position: sticky; top: 72px; z-index: 4; }
-.vis-previa > .bolinha { margin: 20px 14px 14px; }
-.vis-quem { flex: 1 1 200px; min-width: 0; display: grid; gap: 5px; } .vis-quem h2 { overflow-wrap: anywhere; }
-.vis-mini span { display: grid; justify-items: center; gap: 6px; color: var(--suave); }
+/* A prévia ao vivo: o alto do Meu perfil, uma linha do rank e a bolinha do topo, desenhados pelas mesmas funções das telas.
+   Fica presa no alto só em telas grandes (em celular ocuparia a tela toda). */
+.vis-previa { display: grid; gap: 10px; }
+.previa-titulo { margin: 0; font-size: 1rem; color: var(--suave); }
+.previa-vistas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.previa-vista { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; padding: 12px; border-radius: 16px; background: var(--fundo2); }
+.previa-rotulo { color: var(--suave); font-size: .78rem; font-weight: 650; }
+.previa-ficha .ficha { margin: 0; } .previa-ficha .ficha-topo { margin: 0; }
+.previa-rank .rank { margin: 0; padding: 0; } .previa-rank .rank li { margin: 0; }
+.previa-topo { justify-items: start; }
 .vis-previa .acoes:empty { display: none; }
+.vis-tirar { margin: 4px 0 8px; }
+.filtro-raridade { margin-top: 10px; }
+/* Estilos de letra (aba Nome) */
+.filtro-estilo, .filtro-familia { margin: 4px 0 10px; }
+.de-estilos .nome-amostra { width: 100%; }
+.de-estilos .nome-amostra .nome-perfil { max-width: 100%; }
+.vis-item.sem-suporte { border-style: dashed; }
+.vis-item .estilo-aviso { color: var(--texto); font-weight: 600; }
+.vis-item .vis-exclusivo { color: var(--rar-texto); font-weight: 650; }
+.filtro-raridade .rar-icone { width: .9em; height: .9em; margin-right: 4px; vertical-align: -.08em; color: var(--rar-texto); }
+@media (min-width: 700px) {
+  .previa-vistas { grid-template-columns: minmax(0, 1fr) auto; }
+  .previa-rank { grid-column: 1 / -1; }   /* a linha do rank na largura toda, como no rank de verdade */
+  .previa-topo { grid-row: 1; grid-column: 2; align-content: start; }
+}
+@media (min-width: 1024px) and (min-height: 820px) { .vis-previa { position: sticky; top: 72px; z-index: 4; } }
 .vis-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 158px), 1fr)); gap: 12px; list-style: none; padding: 0; }
 .vis-grade li { display: grid; }
 .vis-item { display: grid; justify-items: center; align-content: start; gap: 5px; width: 100%; padding: 16px 12px; border-radius: 18px; border: 1px solid color-mix(in oklab, var(--rar) 30%, var(--linha)); background: linear-gradient(160deg, color-mix(in oklab, var(--rar) 16%, var(--cartao)), var(--cartao) 75%); color: var(--texto); text-align: center; }
 .vis-item small { color: var(--suave); font-size: .84rem; line-height: 1.35; }
-.vis-item .com-moldura { margin: 14px 12px 12px; }
-.vis-item.falta { background: var(--cartao); } .vis-item.falta .com-moldura, .vis-item.falta .vis-segredo { opacity: .55; }
+.vis-item.falta { background: var(--cartao); } .vis-item.falta .com-deco, .vis-item.falta .vis-segredo { opacity: .55; }
 .vis-item.secreto { border-style: dashed; --rar-texto: var(--suave); }
 .vis-item[aria-pressed='true'] { border-color: var(--acento-texto); box-shadow: 0 0 0 2px var(--acento-texto); }
 .vis-item.vendo { border-color: var(--acento-texto); border-style: dashed; }
@@ -76,7 +143,7 @@
   .vis-mini { display: none; }
   .vis-grade { grid-template-columns: repeat(auto-fill, minmax(min(100%, 136px), 1fr)); gap: 10px; } .vis-item { padding: 12px 8px; }
 }
-@media (max-width: 420px) { .ficha-topo { flex-direction: column; text-align: center; gap: 8px; } .vis-previa .acoes { justify-content: center; } }
+@media (max-width: 420px) { .ficha-topo { flex-direction: column; text-align: center; gap: 8px; } .ficha-topo > div { max-width: 100%; } .vis-previa .acoes { justify-content: center; } }
 
 /* ---------- fogo no dia de descanso: a mesma chama, mais apagada e parada, com a lua ---------- */
 .chama.descansando .fogo-corpo { opacity: .5; filter: saturate(.65); }
@@ -85,3 +152,65 @@
 .fogo-lua-desenho { fill: #F2D879; stroke: #9A7B1C; stroke-width: 1.2; stroke-linejoin: round; }
 [data-tema='claro'] .fogo-lua-desenho { fill: #E9BE2E; stroke: #7A5B00; }
 .fogo-nota { display: block; color: var(--suave); font-size: .78rem; }
+
+/* ---------- o nome do perfil (js/perfil-nome.js) ----------
+   Cor por classe (nc-ID); as regras de cada uma são feitas pelo js a partir do catálogo.
+   Os efeitos só se mexem com a classe .rodando (perfil aberto e prévia, na tela, até 4 ao mesmo tempo). */
+.nome-linha { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; max-width: 100%; min-width: 0; vertical-align: bottom; }
+.nome-perfil { position: relative; display: inline-block; max-width: calc(100% + .32em); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; padding: .1em .16em; margin: -.1em -.16em; line-height: 1.2; }
+.nome-perfil > .so-leitor { left: 0; top: 0; }   /* o texto só para leitores de tela fica dentro do nome (não alarga a página) */
+.nome-perfil.solida { color: var(--nc); }
+.nome-perfil.degrade, .nome-perfil.efeito-brilho, .nome-perfil.efeito-metal, .nome-perfil.efeito-arco {
+  background-image: var(--ng); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+.nome-perfil.efeito-brilho, .nome-perfil.efeito-metal { background-size: 260% 100%; background-position: 50% 0; }
+.nome-perfil.efeito-arco { background-size: 300% 100%; background-position: 0 0; }
+.nome-perfil.efeito-neon { position: relative; color: var(--nc); text-shadow: 0 0 6px color-mix(in srgb, var(--nc) 55%, transparent); }
+[data-tema='claro'] .nome-perfil.efeito-neon { text-shadow: 0 0 5px color-mix(in srgb, var(--nc) 30%, transparent); }
+/* o brilho repete o que se VÊ (data-visto, já com o estilo de letra) e não é lido pelos leitores de tela */
+.nome-perfil.efeito-neon::after { content: attr(data-visto); content: attr(data-visto) / ''; position: absolute; inset: 0; padding: inherit; overflow: hidden; text-overflow: ellipsis; color: transparent; -webkit-text-fill-color: transparent;
+  text-shadow: 0 0 4px var(--nc), 0 0 14px var(--nc), 0 0 26px color-mix(in srgb, var(--nc) 60%, transparent); opacity: 0; pointer-events: none; }
+[data-tema='claro'] .nome-perfil.efeito-neon::after { text-shadow: 0 0 6px color-mix(in srgb, var(--nc) 45%, transparent); }
+.nome-perfil.efeito-brilho.rodando { animation: nome-brilho 3.6s ease-in-out infinite; }
+.nome-perfil.efeito-metal.rodando { animation: nome-brilho 6s ease-in-out infinite; }
+.nome-perfil.efeito-arco.rodando { animation: nome-arco 9s linear infinite; }
+.nome-perfil.efeito-neon.rodando::after { animation: nome-neon 2.4s ease-in-out infinite alternate; }
+@keyframes nome-brilho { 0% { background-position: 100% 0; } 55%, 100% { background-position: 0 0; } }
+@keyframes nome-arco { to { background-position: 150% 0; } }
+@keyframes nome-neon { from { opacity: 0; } to { opacity: .85; } }
+h1 .nome-perfil, h2 .nome-perfil { padding-block: .14em; margin-block: -.14em; }
+.nome-amostra { display: grid; place-items: center; min-height: 52px; max-width: 100%; font-size: 1.2rem; font-weight: 700; padding: 6px 4px; }
+.nome-amostra.pequena { min-height: 0; font-size: 1rem; }
+.nome-amostra.enorme { font-size: 1.8rem; }
+.de-nomes .vis-item { padding-top: 12px; }
+
+/* ---------- tags (js/perfil-selos.js) ----------
+   Selo com contorno e texto na cor da tag (--tg, um tom por tema, com contraste conferido). Sem fundo colorido:
+   assim o texto fica sobre o fundo do cartão, que é onde o contraste foi medido. */
+.tag-selo { display: inline-flex; align-items: center; gap: 4px; flex: none; max-width: 100%; padding: 1px 8px 1px 6px; border-radius: 99px; border: 1.5px solid color-mix(in srgb, var(--tg) 60%, transparent);
+  color: var(--tg); font: 700 .72rem/1.5 var(--corpo); letter-spacing: .01em; white-space: nowrap; vertical-align: middle; -webkit-text-fill-color: currentColor; }
+.tag-selo > span { overflow: hidden; text-overflow: ellipsis; }
+.tag-selo .selo-icone { width: 1.05em; height: 1.05em; flex: none; }
+h1 .tag-selo, h2 .tag-selo { font-size: .8rem; }
+.tag-amostra { display: grid; place-items: center; min-height: 52px; }
+.tag-amostra .tag-selo { font-size: .9rem; padding: 3px 12px 3px 9px; }
+.tag-amostra.enorme .tag-selo { font-size: 1.25rem; }
+.de-tags .vis-item { padding-top: 12px; }
+
+/* ---------- insígnias (js/perfil-selos.js) ----------
+   O nível aparece no desenho (forma e pontinhos), no texto e no title; não só na cor. */
+.insignia-desenho { display: block; width: 100%; height: auto; overflow: visible; }
+.ins-mini-grupo { display: inline-flex; gap: 2px; flex: none; vertical-align: middle; }
+.ins-mini { display: inline-block; width: 1.15em; flex: none; line-height: 0; }
+h1 .ins-mini, h2 .ins-mini { width: .85em; }
+.ins-vitrine { list-style: none; padding: 0; margin: 8px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px 8px; }
+.ins-item { display: grid; justify-items: center; gap: 4px; text-align: center; padding: 8px 4px; border-radius: 14px; }
+.ins-item .insignia-desenho { width: 48px; }
+.ins-item small { font-size: .74rem; line-height: 1.25; color: var(--suave); overflow-wrap: anywhere; } .ins-item small b { color: var(--texto); display: block; }
+.ins-item.destaque { background: var(--cartao2); box-shadow: inset 0 0 0 1.5px var(--acento-texto); }
+.ins-item.travada .insignia-desenho { opacity: .7; }
+.ins-curso { padding: 12px 0; border-top: 1px solid var(--linha); } .ins-curso:first-of-type { border-top: 0; }
+.ins-curso h3 { margin: 0; }
+.secao-insignias .titulo-secao { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.ins-amostra { display: grid; place-items: center; width: 64px; } .ins-amostra.enorme { width: 120px; } .ins-amostra.pequena { width: 44px; }
+.de-insignias .vis-item { padding-top: 12px; }
+@media (max-width: 400px) { .pessoa .ins-mini-grupo, .rank-linha .ins-mini-grupo { display: none; } }

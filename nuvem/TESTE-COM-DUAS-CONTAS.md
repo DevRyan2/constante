@@ -1,6 +1,6 @@
 # Teste de verdade, com duas contas
 
-Faça isto **depois** de configurar a nuvem (`nuvem/PASSO-A-PASSO.md`, com o `esquema.sql`, a `migracao-perfil.sql` **e** a `migracao-visual.sql`) e publicar o site. Leva uns 40 minutos.
+Faça isto **depois** de configurar a nuvem (`nuvem/PASSO-A-PASSO.md`, com o `esquema.sql`, a `migracao-perfil.sql`, a `migracao-visual.sql` **e** a `migracao-visual-2.sql`) e publicar o site. Leva uns 40 minutos.
 
 Você precisa de:
 
@@ -27,7 +27,7 @@ Anote o que der errado. Se algo falhar, **não** use a chave `service_role` para
    ```js
    await Nuvem.pedir(Nuvem.rest('dados_privados', 'select=*&id=eq.ID-DA-CONTA-A'))
    ```
-   Deve voltar `dados: []` (vazio). **Se vier o conteúdo de A, PARE e não divulgue o site:** as regras não foram aplicadas (rode de novo, nesta ordem, o `esquema.sql`, a `migracao-perfil.sql` e a `migracao-visual.sql`).
+   Deve voltar `dados: []` (vazio). **Se vier o conteúdo de A, PARE e não divulgue o site:** as regras não foram aplicadas (rode de novo, nesta ordem, o `esquema.sql`, a `migracao-perfil.sql`, a `migracao-visual.sql` e a `migracao-visual-2.sql`).
 4. Ainda como **B**, tente gravar no resumo de A direto:
 
    ```js
@@ -95,7 +95,7 @@ Use **A** no navegador 1 (o seu de sempre) e entre com **A** também num navegad
 
 ## 7. Moldura, título e fogo
 
-1. **A**, com o perfil público e no rank: *Editar perfil > Moldura e título*. Escolha uma moldura e um título liberados e espere uns 5 segundos.
+1. **A**, com o perfil público e no rank: *Editar perfil > Personalizar perfil*. Escolha uma moldura e um título liberados e espere uns 5 segundos.
 2. No Supabase, **Table Editor > perfis**: a linha de A tem `moldura_id` e `titulo_id` preenchidos.
 3. **B:** abra `#/u/APELIDO-DE-A`: aparecem a moldura em volta da foto, o título embaixo do apelido e o fogo do estágio de A. O mesmo em *Comunidade > Rank*.
 4. Na janela anônima, sem login, a ficha de A também mostra os três.
@@ -107,8 +107,25 @@ Use **A** no navegador 1 (o seu de sempre) e entre com **A** também num navegad
    Deve voltar `ok: false`.
 6. **Nome fora do catálogo é ignorado.** No console de **B**: `await Nuvem.mudarVisual({ moldura: 'nao-existe', titulo: '' })` volta `ok: true`, mas **A** vê o perfil de B sem moldura.
 7. **B não mexe no de A.** No console de **B**, com o `id` de A: `await Nuvem.pedir(Nuvem.rest('perfis', 'id=eq.ID-DA-CONTA-A'), { metodo: 'PATCH', corpo: { moldura_id: null }, prefer: 'return=representation' })` deve voltar `dados: []`, e a moldura de A continua.
-8. **Só o dono restaura.** **B**, no console: `await Nuvem.restaurarVisual('ID-DA-CONTA-A')` deve voltar `ok: false`. **A** (dono) abre `#/u/APELIDO-DE-B` e toca em *Voltar moldura e título ao padrão*: some para todos.
-9. **A:** *Personalizar > Remover moldura* e *Remover título*. Em alguns segundos, some também para B.
+8. **Só o dono restaura.** **B**, no console: `await Nuvem.restaurarVisual('ID-DA-CONTA-A')` deve voltar `ok: false`. **A** (dono) abre `#/u/APELIDO-DE-B` e toca em *Voltar o visual ao padrão*: some para todos.
+9. **A:** *Personalizar perfil > Remover moldura* e *Remover título*. Em alguns segundos, some também para B.
+10. **Estilo, cor, tags e insígnias (migração do passo 2.3).** **A:** em *Personalizar perfil*, escolha um estilo de letra, uma cor, 2 tags e 1 insígnia destacada. Espere uns 5 segundos. No Supabase, a linha de A tem `nome_estilo`, `nome_cor`, `tags_equipadas` e `insignias_destaque` preenchidos. **B** vê tudo isso em *Comunidade > Rank*, em *Pessoas* e em `#/u/APELIDO-DE-A`.
+11. **Lista fora do formato é recusada.** No console de **B**:
+
+   ```js
+   await Nuvem.pedir(Nuvem.rest('perfis', 'id=eq.' + Nuvem.usuarioId()), { metodo: 'PATCH', corpo: { tags_equipadas: ['a', 'b', 'c'] } })
+   await Nuvem.pedir(Nuvem.rest('perfis', 'id=eq.' + Nuvem.usuarioId()), { metodo: 'PATCH', corpo: { nome_estilo: '<b>oi</b>' } })
+   ```
+   Os dois devem voltar `ok: false` (3 tags é demais; HTML não é um nome).
+12. **Restaurar padrão.** **A:** *Personalizar perfil > Restaurar padrão*. Em alguns segundos, B vê A sem estilo, cor, tags, insígnias, moldura e título. As conquistas e insígnias ganhas de A continuam no perfil.
+13. **Exclusivos (migração do passo 2.4).** No SQL Editor, conceda `exclusivo-fundador` para **B** (modelo `nuvem/conceder-exclusivo.sql`, com o e-mail de B só na janela do SQL Editor). **B** recarrega: em *Personalizar perfil > Tags* aparece *Fundador* com o selo *Presente exclusivo*. B equipa, e **A** vê a tag na ficha de B. O XP e o nível de B não mudam.
+14. **Exclusivo sem presente é tirado pelo banco.** No console de **A** (sem concessão):
+
+   ```js
+   await Nuvem.pedir(Nuvem.rest('perfis', 'id=eq.' + Nuvem.usuarioId()), { metodo: 'PATCH', corpo: { tags_equipadas: ['exclusivo-fundador'] }, prefer: 'return=representation' })
+   ```
+   Volta `ok: true`, mas com `tags_equipadas: []`: o banco tirou a tag.
+15. **Revogar.** No SQL Editor, revogue `exclusivo-fundador` de **B**. Na hora, A recarrega a ficha de B e a tag sumiu.
 
 > Conta nova: o banco limita a sequência que aceita nos primeiros dias, contra exageros. Por isso o fogo da ficha pública pode começar menor que o do seu aparelho e alcançar depois.
 

@@ -137,10 +137,10 @@ const DonoNuvem = {
     Interface.aviso(r.ok ? (sim ? 'Foto escondida. No lugar dela aparecem as iniciais.' : 'Foto visível de novo.') : Nuvem.faltaMigracao(r) ? 'Falta rodar nuvem/migracao-perfil.sql no Supabase.' : r.erro, r.ok ? 'certo' : 'alerta');
     await this.carregar();
   },
-  // Moldura e título voltam ao padrão. A pessoa pode escolher outros depois.
+  // O visual (moldura e título; com nuvem/migracao-visual-2.sql, também fonte, cor, tags e insígnias destacadas) volta ao padrão. A pessoa pode escolher outros depois.
   async restaurarVisual(id) {
     const r = await Nuvem.restaurarVisual(id);
-    Interface.aviso(r.ok ? 'Moldura e título voltaram ao padrão.' : Nuvem.faltaMigracao(r) ? 'Falta rodar nuvem/migracao-visual.sql no Supabase.' : r.erro, r.ok ? 'certo' : 'alerta');
+    Interface.aviso(r.ok ? 'O visual voltou ao padrão.' : Nuvem.faltaMigracao(r) ? 'Falta rodar nuvem/migracao-visual.sql no Supabase.' : r.erro, r.ok ? 'certo' : 'alerta');
     await this.carregar();
   },
   // Pela página pública (#/u/APELIDO).
@@ -163,8 +163,8 @@ function telaDonoNuvem() {
   if (!Nuvem.logado() || !Nuvem.dono) return `<div class="titulo-tela"><div><h1>Dono</h1></div></div><section class="cartao hist-vazio">${icone('cadeado')}<h2>Só para o dono do site</h2><p class="suave">Com a nuvem ligada, o dono é quem está na tabela "donos" do banco. Veja nuvem/PASSO-A-PASSO.md.</p></section>`;
   const d = DonoNuvem.dados;
   if (!d) { DonoNuvem.carregar(); return `<div class="titulo-tela"><div><h1>Dono</h1></div></div><p class="suave">Carregando…</p>`; }
-  const linhaPerfil = (p, extra = '') => p ? `<span class="pessoa">${bolinha({ ...p, foto: d.fotos?.[p.id]?.foto, moldura_id: d.visuais?.[p.id]?.moldura_id }, 'pequena')}<strong>${esc(p.apelido)}${Visual.tituloHtml(d.visuais?.[p.id]?.titulo_id)}</strong></span>${extra}${d.fotos?.[p.id]?.foto_oculta ? ' <span class="etiqueta">foto escondida</span>' : ''}` : '<span class="suave">(perfil apagado)</span>';
-  const botaoVisual = p => { const v = d.visuais?.[p?.id]; return v && (v.moldura_id || v.titulo_id) ? `<button class="botao pequeno" data-acao="restaurarVisual" data-id="${esc(p.id)}">Tirar moldura e título</button>` : ''; };
+  const linhaPerfil = (p, extra = '') => p ? `<span class="pessoa">${bolinha({ ...p, foto: d.fotos?.[p.id]?.foto, moldura_id: d.visuais?.[p.id]?.moldura_id }, 'pequena')}<strong>${desenharNome(p)}${Visual.tituloHtml(d.visuais?.[p.id]?.titulo_id)}</strong></span>${extra}${d.fotos?.[p.id]?.foto_oculta ? ' <span class="etiqueta">foto escondida</span>' : ''}` : '<span class="suave">(perfil apagado)</span>';
+  const botaoVisual = p => { const v = d.visuais?.[p?.id]; return v && temVisual(v) ? `<button class="botao pequeno" data-acao="restaurarVisual" data-id="${esc(p.id)}">Voltar o visual ao padrão</button>` : ''; };
   const botaoFoto = p => { const f = p && d.fotos?.[p.id]; return botaoVisual(p) + (f && (f.foto || f.foto_oculta) ? `<button class="botao pequeno" data-acao="ocultarFoto" data-id="${esc(p.id)}|${f.foto_oculta ? '0' : '1'}">${f.foto_oculta ? 'Mostrar foto' : 'Esconder só a foto'}</button>` : ''); };
   const soFoto = Object.values(d.perfis || {}).filter(p => d.fotos?.[p.id]?.foto_oculta && !p.oculto && !d.denuncias.some(x => x.alvo === p.id));
   return `<div class="titulo-tela"><div><h1>Dono</h1><p class="suave">Só você vê esta tela. As ações daqui são conferidas pelo banco.</p></div><button class="botao" data-acao="recarregarDono">${icone('trocar')}Atualizar</button></div>

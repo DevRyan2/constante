@@ -76,6 +76,7 @@ function telaConquistas(curso) {
   const grupos = [...new Set(lista.map(c => c.grupo))], [proxima] = Progresso.proximasConquistas(so, 1);
   return `<div class="titulo-tela"><div><h1>Conquistas</h1><p class="suave">${ganhas} de ${lista.length} conquistadas. Uma conquista ganha é sua para sempre.</p></div>${filtroDeCurso(curso)}</div>
     ${cartaoNivel()}
+    ${Selos.secaoConquistas(so)}
     ${proxima ? `<section class="cartao proxima-conquista rar-${proxima.raridade}"><span class="selo-desenho bloqueada">${desenhoConquista(proxima)}</span><div><p class="suave">Próxima conquista</p><h2>${esc(proxima.nome)}</h2><p class="suave">${esc(proxima.texto)}</p>${barra(Math.min(100, proxima.valor / proxima.meta * 100), 'Próxima conquista')}<small>${quantoFalta(proxima)}</small></div></section>` : ''}
     ${filtroDeNivel(lista)}
     ${grupos.map(g => {

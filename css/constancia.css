@@ -91,6 +91,8 @@
 [data-tema='claro'] .rar-1 { --rar: #8E9CB0; --rar-texto: #4E5D73; }
 [data-tema='claro'] .rar-2 { --rar-texto: #6B30C4; }
 [data-tema='claro'] .rar-3 { --rar: #E0A100; --rar-texto: #7D5300; }
+.rar-4 { --rar: #FF6BD6; --rar-texto: #FF9BE4; --rar-sobre: #2E0526; }   /* Única: só os exclusivos */
+[data-tema='claro'] .rar-4 { --rar: #C21E9A; --rar-texto: #8E1270; }
 /* secreta ainda não ganha: cinza neutro, sem revelar o nível */
 .selo-cartao.secreta { --rar: #8B919C; --rar-texto: var(--suave); --rar-sobre: #15181E; }
 

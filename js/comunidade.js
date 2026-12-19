@@ -44,7 +44,8 @@ const Comunidade = {
       curso: cursoDoResumo(), xpTotal: Math.round(Progresso.xp()), xpSemana: Math.round(this.xpDaSemana()),
       dias: Object.entries(Estado.dados.dias).filter(([dia, r]) => dia >= seg && r.fechado).length,
       sequencia: s.atual, sequenciaMax: Math.max(s.recorde, s.atual),
-      conquistas: !completo && !Perfil.eu().mostrarConquistas ? [] : Progresso.listaConquistas().filter(c => c.ganhou).map(c => c.id).filter(id => /^[a-z0-9-]{1,60}$/.test(id) && (completo || conquistaPublica(id))).slice(0, 300),
+      // As insígnias vão junto, como "insignia-<curso>-<nível>" (o banco já aceita). As do Inglês só se você destacar (conquistaPublica).
+      conquistas: !completo && !Perfil.eu().mostrarConquistas ? [] : [...Progresso.listaConquistas().filter(c => c.ganhou).map(c => c.id), ...Selos.ganhas().map(id => INSIGNIA_PREFIXO + id)].filter(id => /^[a-z0-9-]{1,60}$/.test(id) && (completo || conquistaPublica(id))).slice(0, 300),
       nivel: n.n, titulo: Projetos.titulo().nome,
     };
   },
@@ -85,6 +86,9 @@ const Comunidade = {
   abrirPerfil(apelido) { location.hash = `#/u/${encodeURIComponent(apelido)}`; },
 };
 
+// Uma linha do rank. A mesma função desenha a prévia de Personalizar perfil (js/visual.js), para ficar igual.
+const linhaDoRank = (x, valor) => `<li class="${x.sou_eu ? 'sou-eu' : ''}"><span class="rank-pos">${x.posicao}</span><button class="pessoa" data-acao="verPerfil" data-id="${esc(x.apelido)}">${bolinha(x, 'pequena')}<strong>${desenharNome(x)}${x.sou_eu ? ' (você)' : ''}${Visual.tituloHtml(x.titulo_id)}</strong></button><span class="rank-valor"><span title="${esc(Fogo.estagio(x.sequencia_atual).nome)}">${fogo({ dias: x.sequencia_atual })}</span>${valor}</span></li>`;
+
 function telaComunidade() {
   if (!Comunidade.visivel()) return `<div class="titulo-tela"><div><h1>Comunidade</h1></div></div><section class="cartao hist-vazio">${icone('cadeado')}<h2>Entre na sua conta</h2><p class="suave">A Comunidade aparece para quem tem conta. É grátis e opcional.</p><a class="botao principal" href="#/ajustes/conta">Entrar</a></section>`;
   const aba = UI.comunidade || 'rank', p = Conta.perfil;
@@ -101,7 +105,7 @@ function telaComunidade() {
   } else if (aba === 'pessoas') {
     const c = Comunidade.cache.pessoas, lista = (c?.dados || []).filter(x => x.id !== Nuvem.usuarioId());
     corpo = !c ? '<p class="suave">Carregando…</p>' : lista.length
-      ? `<ul class="pessoas">${lista.map(x => `<li><button class="pessoa" data-acao="verPerfil" data-id="${esc(x.apelido)}">${bolinha(x, 'pequena')}<strong>${esc(x.apelido)}</strong></button></li>`).join('')}</ul>`
+      ? `<ul class="pessoas">${lista.map(x => `<li><button class="pessoa" data-acao="verPerfil" data-id="${esc(x.apelido)}">${bolinha(x, 'pequena')}<strong>${desenharNome(x)}</strong></button></li>`).join('')}</ul>`
       : `<section class="cartao hist-vazio">${icone('coracao')}<h2>Ainda não tem ninguém por aqui</h2><p class="suave">Quando outras pessoas ligarem o perfil público, elas aparecem aqui. Chame um amigo para estudar junto!</p></section>`;
   } else {
     const tipo = UI.rankTipo || 'xp', c = Comunidade.cache[`rank-${tipo}`], lista = c?.dados || [], eu = lista.find(x => x.sou_eu), top = lista.filter(x => x.posicao <= 20);
@@ -109,7 +113,7 @@ function telaComunidade() {
     const aviso = !p.publico || !p.participa_rank ? `<p class="recado">${icone('ideia')}<span>Você não está no rank. Para entrar, ligue "Perfil público" e "Participar do rank" em <button class="link" data-acao="abaComunidade" data-id="perfil">Meu perfil</button>.</span></p>` : '';
     corpo = `<div class="grupo" role="group" aria-label="Tipo de rank">${[['xp', 'XP da semana'], ['constancia', 'Constância']].map(([id, n]) => `<button data-acao="rankTipo" data-id="${id}" aria-pressed="${tipo === id}">${n}</button>`).join('')}</div>
       <p class="suave">${tipo === 'xp' ? 'Quem mais ganhou XP estudando nesta semana.' : 'Quem estudou em mais dias nesta semana (e a sequência, no empate).'} Zera toda segunda-feira. Não existe rank de horas.</p>${aviso}
-      ${!c ? '<p class="suave">Carregando…</p>' : top.length ? `<ol class="rank">${top.map(x => `<li class="${x.sou_eu ? 'sou-eu' : ''}"><span class="rank-pos">${x.posicao}</span><button class="pessoa" data-acao="verPerfil" data-id="${esc(x.apelido)}">${bolinha(x, 'pequena')}<strong>${esc(x.apelido)}${x.sou_eu ? ' (você)' : ''}${Visual.tituloHtml(x.titulo_id)}</strong></button><span class="rank-valor"><span title="${esc(Fogo.estagio(x.sequencia_atual).nome)}">${fogo({ dias: x.sequencia_atual })}</span>${valor(x)}</span></li>`).join('')}</ol>
+      ${!c ? '<p class="suave">Carregando…</p>' : top.length ? `<ol class="rank">${top.map(x => linhaDoRank(x, valor(x))).join('')}</ol>
         ${eu && eu.posicao > 20 ? `<p class="rank-eu">Sua posição: <b>${eu.posicao}º</b> · ${valor(eu)}</p>` : ''}`
       : `<section class="cartao hist-vazio">${icone('trofeu')}<h2>O rank desta semana está vazio</h2><p class="suave">Ninguém entrou ainda. Ligue o seu e chame um amigo: a semana começa toda segunda.</p></section>`}
       <p class="miudo">O rank é diversão entre amigos: os números vêm de cada aparelho e o site só limita os exageros.</p>`;
