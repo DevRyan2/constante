@@ -8,13 +8,17 @@
    "O que eu já sei fazer" vem de Catalogo.habilidades (arquivo de desafios
    de cada curso): cada habilidade acende quando um desafio ou projeto
    ligado a ela é registrado.
+   "Desafios feitos": a lista dos desafios práticos concluídos, com a data
+   e o botão "Ainda não fiz" (js/pratica.js). O projeto de um desafio
+   desfeito some da Vitrine sem ser apagado, e volta se você fizer de novo.
    ===================================================================== */
 
 // Títulos pelo número de desafios feitos. Nada aqui premia horas a mais.
 const TITULOS_PROJETOS = [[0, 'Começando'], [1, 'Aprendiz'], [3, 'Mão na massa'], [6, 'Construção sólida'], [12, 'Referência']];
 
 const Projetos = {
-  lista: () => Estado.dados.projetos,
+  // O que aparece (e conta): sem os projetos de desafios marcados como "Ainda não fiz". Nada é apagado.
+  lista: () => Estado.dados.projetos.filter(p => !Pratica.escondido(p)),
   desafiosFeitos: () => Pratica.feitos().filter(f => f.tipo === 'desafio'),
   titulo() {
     const n = this.desafiosFeitos().length, atual = [...TITULOS_PROJETOS].reverse().find(([min]) => n >= min), prox = TITULOS_PROJETOS.find(([min]) => min > n);
@@ -44,9 +48,9 @@ const Projetos = {
     return [...fase, ...missoes].filter((s, i, l) => !ja.has(s.ref) && l.findIndex(x => x.ref === s.ref) === i);   // o mesmo projeto em dois cursos: uma vez
   },
   registrar({ origem, curso = '', ref = '', nome, descricao = '', link = '' }) {
-    this.lista().push({ id: `p-${Date.now()}`, origem, curso, ref, nome, data: chaveDia(), descricao, link });
+    Estado.dados.projetos.push({ id: `p-${Date.now()}`, origem, curso, ref, nome, data: chaveDia(), descricao, link });
   },
-  remover(id) { Estado.dados.projetos = this.lista().filter(p => p.id !== id); },
+  remover(id) { Estado.dados.projetos = Estado.dados.projetos.filter(p => p.id !== id); },
 };
 
 function telaProjetos() {
@@ -64,8 +68,18 @@ function telaProjetos() {
       ${lista.length ? `<ul class="vitrine-lista">${lista.map(p => `<li class="cartao"><div><small class="suave">${esc(origem[p.origem] || 'Projeto')} · ${dataCurta(p.data)} de ${p.data.slice(0, 4)}</small><h3>${esc(p.nome)}</h3>${p.descricao ? `<p>${esc(p.descricao)}</p>` : ''}${p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noopener">${icone('externo')}${esc(p.link.replace(/^https?:\/\//, ''))}</a>` : ''}${acoesDoProjeto(p)}</div>
         <button class="botao-icone" data-acao="removerProjeto" data-id="${esc(p.id)}" aria-label="Tirar da vitrine: ${esc(p.nome)}" data-dica="Tirar da vitrine">${icone('fechar')}</button></li>`).join('')}</ul>`
         : `<section class="cartao hist-vazio">${icone('bandeira')}<h2>Nada por aqui ainda</h2><p class="suave">Os desafios que você registrar e os projetos que concluir aparecem aqui.</p></section>`}</section>
+    ${secaoDesafiosFeitos()}
     ${sugestoes.length ? `<section class="cartao"><h2>Para registrar quando terminar</h2><p class="suave">Projetos de fase do mapa e missões de Git que pedem o link do seu repositório.</p>
       <ul class="sugestoes-projeto">${sugestoes.map(s => `<li><div><strong>${esc(s.nome)}</strong><small>${esc(s.sobre)}</small></div><button class="botao pequeno" data-acao="registrarProjeto" data-id="${esc(`${s.origem}|${s.curso}|${s.ref}`)}">Registrar</button></li>`).join('')}</ul></section>` : ''}`;
+}
+
+// "Desafios feitos": cada desafio prático concluído, com o curso, a data e "Ainda não fiz". Some quando está vazia.
+function secaoDesafiosFeitos() {
+  const lista = Pratica.concluidos();
+  if (!lista.length) return '';
+  return `<section class="cartao desafios-feitos" id="desafios-feitos"><div class="titulo-secao"><h2>Desafios feitos</h2><span class="suave">${lista.length}</span></div>
+    <p class="suave">Os desafios práticos que você marcou como feitos. Eles não voltam como opção. Marcou sem querer? Toque em "Ainda não fiz".</p>
+    <ul class="sugestoes-projeto">${lista.map(x => `<li><div><strong>${esc(x.titulo)}</strong><small>${esc(Reuso.nomes(x.cursos))} · feito em ${esc(diaComAno(x.f.dia))}</small></div><button class="botao pequeno" data-acao="desfazerDesafio" data-id="${esc(`${x.curso.id}|${x.id}`)}">Ainda não fiz</button></li>`).join('')}</ul></section>`;
 }
 
 // Janela de registro. Vindo de uma sugestão (ou de um chefão, em "pronto"), o nome já vem preenchido.

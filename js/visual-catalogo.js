@@ -34,7 +34,7 @@ const MEDIDAS = {
   diario: [() => Progresso.diasAnotados().length, n => `Escreva no Diário em ${n} dias`],
   exercicios: [() => Pratica.feitos().filter(f => f.tipo === 'exercicio').length, n => `Faça ${n} exercícios da prática`],
   desafios: [() => Pratica.feitos().filter(f => f.tipo === 'desafio').length, n => n === 1 ? 'Faça 1 desafio prático' : `Faça ${n} desafios práticos`],
-  projetos: [() => Estado.dados.projetos.length, n => n === 1 ? 'Registre 1 projeto' : `Registre ${n} projetos`],
+  projetos: [() => Projetos.lista().length, n => n === 1 ? 'Registre 1 projeto' : `Registre ${n} projetos`],
   destravou: [() => Estado.dados.visual.destravou || 0, n => n === 1 ? 'Use "Estou travado" e depois refaça o exercício' : `Refaça ${n} exercícios em que você travou`],
   raras: [() => Progresso.listaConquistas().filter(c => c.ganhou && !c.repetida && c.raridade >= 1).length, n => `Ganhe ${n} conquistas raras ou melhores`],
   epicas: [() => Progresso.listaConquistas().filter(c => c.ganhou && !c.repetida && c.raridade >= 2).length, n => `Ganhe ${n} conquistas épicas ou melhores`],

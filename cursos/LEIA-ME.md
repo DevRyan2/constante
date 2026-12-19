@@ -64,6 +64,10 @@ O que é igual fica salvo uma vez só, na ficha do curso de origem. O campo `em`
 - O estado de cada cartão pode ser `ativo`, `suspenso` ou `conhecido` ("já sei", com `sabe`: `b` botão, `t` teste, `c` conferido). O bloco `nivel` (versão 2 dos dados) guarda o teste de nível: nível inicial, níveis conhecidos por estimativa, histórico e o que desfazer. O teste (`js/ingles-teste.js`) usa só o deck público: `Word`, `Example_EN`, o significado curto, `classe`, `sinonimos` e a ordem de frequência. O deck nunca muda: só o estado de quem estuda.
 - A voz é a do próprio navegador (`js/voz-ingles.js`), sem serviço de fora. O que ela lê sai do deck: `Word`, `Example_EN` e, na Produção, a `Cloze_Sentence` com a `Cloze_Answer` no lugar dos buracos (`_____`, com ou sem letra de dica). Uma resposta em duas partes usa `...` ("look ... up"). Se a resposta não encaixar nos buracos, a voz lê o `Example_EN`. Nunca lê os campos em português. As vozes mais naturais (e de graça) estão no Microsoft Edge e no Google Chrome.
 
+## Menus e abas de um curso (automático)
+
+Um curso novo não precisa mexer em menu. No modo *Mostrar tudo* (o de sempre), as abas do curso são as de `abasDo(curso)`, como sempre foram. No **modo simples** (`js/descoberta.js`), o curso mostra *Hoje*, *Aulas* e *Mapa*; *Exercícios*, *Estatísticas* e *Conquistas* ficam no *Mais* e no Ctrl+K (a lista `FUNCOES`, em `js/funcoes.js`, diz quais). Nenhuma aba é trancada: o endereço (`#/<id>/exercicios`) abre sempre.
+
 ## Tag e insígnias de cada curso (automático)
 
 Todo curso com conteúdo (e o Inglês) ganha sozinho, sem mexer em nada:

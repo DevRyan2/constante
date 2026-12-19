@@ -33,6 +33,9 @@ Abra **pelo mesmo endereço de sempre**. Na primeira vez, o site guarda uma cóp
 - Backups exportados nas versões anteriores podem ser importados aqui.
 
 - A versão nova só acrescenta campos. Vídeos, anotações, sessões, sequência, recorde e conquistas continuam iguais, e o XP não diminui.
+- **Versão 15 (Ainda não fiz):** cada curso com prática ganha `desfeitos`, vazio. Nenhum desafio, XP ou projeto muda. Antes de converter, o site guarda a cópia `antes-da-v15` e confere tudo, agora também as práticas e os projetos.
+- **Versão 16 (exercício feito uma vez):** só acrescenta `xpExercicioAntigo`, a hora do último *Fiz* de exercício que já existia. Até ela, cada toque deu XP, mesmo repetido, e esse XP fica. Depois, só o primeiro de cada exercício dá XP. Nenhum registro muda; a cópia `antes-da-v16` fica guardada e o XP é conferido antes e depois.
+- **Versão 14 (modo simples):** os ajustes ganham `config.interface` (o modo e campos de uma versão anterior, guardados). Qualquer sinal de uso põe em *Mostrar tudo*, para nada mudar na tela. Antes de converter, o site guarda a cópia `antes-da-v14` e confere XP, sequência, recorde, vídeos, tópicos, práticas e histórico.
 - **Versão 6 (vídeos dentro do site):** os dados ganham só a data em que o player chegou. Antes de converter, o site guarda a cópia `antes-da-v6` e confere 27 totais. O progresso do player entra em cada vídeo quando você assiste.
 
 ## Assistir dentro do site
@@ -65,9 +68,11 @@ A cada **5 vídeos** concluídos num curso, o próximo vídeo **novo** desse cur
 
 - **Nunca trava:** revisões, aulas já vistas, anotações, histórico e Pomodoro. Sem exercício ou desafio liberado, também não trava.
 - **Válvulas:** *Hoje foi difícil* suspende a trava no dia, e cada bloco aceita 1 *Adiar até amanhã*. Nenhuma das duas quebra a ofensiva.
-- **Conta:** exercício feito vale 10 XP e desafio 40 XP. Uma prática feita também conta para a ofensiva, o dia mínimo e as metas.
+- **Conta:** exercício feito vale 10 XP e desafio 40 XP, **uma vez por exercício ou desafio**. Uma prática feita também conta para a ofensiva, o dia mínimo e as metas.
+- **Fiz este exercício:** grava pela chave do exercício (`f:id`, ou `m:modelo:cenário` sem a semente dos números), com a data. O botão vira *Feito em* com a data, sem festa, e ao lado aparece *Ainda não fiz*. Marcar de novo (também pelo *Fiz* da prática) fica guardado como refeito: conta como prática do dia e libera o próximo vídeo, mas não dá XP nem conta de novo. *Ainda não fiz* (com confirmação) tira o exercício das contas, mas **não tira o XP já ganho**; marcar de novo depois não dá XP a mais. Em *Exercícios > Praticar por assunto* fica a lista *Exercícios que você já fez*, com a data, e cada exercício feito do assunto mostra *Feito em*. Conquistas, missões, retrospectiva e o rank contam exercícios diferentes. Na nuvem, os exercícios feitos dos dois aparelhos juntam.
 - **Desafio relâmpago:** em *Exercícios*, um desafio de 15 minutos sorteado por dia, sem obrigação.
-- **Registro do desafio:** 1 ou 2 frases do que você fez e, se quiser, o link do GitHub. Ele vai sozinho para a página *Projetos*.
+- **Já fiz este desafio:** a frase e o link do GitHub são opcionais. O botão mostra *Feito em* com a data e a janela fecha. O desafio vai sozinho para a página *Projetos* e **nunca mais é oferecido** (nem nas 3 opções, nem no relâmpago, nem para travar um vídeo). Abrir de novo pela lista de *Exercícios* e registrar outra vez é refazer: fica guardado, sem XP a mais.
+- **Desafios feitos:** na página *Projetos*, a lista com o título, o curso e a data de cada desafio concluído. *Ainda não fiz* (com confirmação) devolve o desafio para os que faltam e tira do XP, das contas e da Vitrine, sem apagar nada; o aviso tem *Desfazer*. Na nuvem, os desafios feitos dos dois aparelhos juntam, e o *Ainda não fiz* também viaja.
 
 ## Estou travado
 
@@ -86,7 +91,7 @@ Junta o que ficou confuso e traz de volta até ficar fácil. Só você vê.
 
 ## Mini-check depois do vídeo
 
-Ao concluir uma aula, uma janela curta pergunta como foi: *Entendi tudo*, *Mais ou menos* ou *Não entendi*. Embaixo, três começos de frase viram anotação com um toque. É opcional, aparece uma vez por vídeo e não mexe em XP. Não aparece com o Pomodoro ligado, nem em vídeo que já tem anotação, e espera o vídeo parar. Para desligar: *Ajustes > Notificações e novidades*.
+Ao concluir uma aula, uma janela curta pergunta como foi: *Entendi tudo*, *Mais ou menos* ou *Não entendi*. Embaixo, três começos de frase viram anotação com um toque. É opcional, aparece uma vez por vídeo e não mexe em XP. Só uma resposta, *Pular* ou o X contam como resposta: fechar com Esc ou clicando fora não grava nada, e a pergunta volta em outro dia (no máximo uma vez por dia, nunca com o Pomodoro rodando, com a tela cheia ou com você digitando). Não aparece com o Pomodoro ligado, nem em vídeo que já tem anotação, e espera o vídeo parar. Para desligar: *Ajustes > Notificações e novidades*.
 
 ## Previsão de término e melhor horário
 
@@ -195,6 +200,10 @@ O site só avisa enquanto está aberto, no máximo 1 vez por dia. Para ser avisa
 
 Se mudar o horário, apague o evento antigo antes de importar o novo.
 
+## Fechar janelas clicando fora
+
+Toda janela, folha e painel fecha com um clique no fundo escuro **só quando o clique começa e termina no fundo**. Apertar dentro da janela e soltar fora (por exemplo, ao selecionar um texto para copiar), arrastar no fundo ou clicar com um texto selecionado não fecha nada. Esc, o X e os botões continuam iguais. O código é um só, `fecharAoClicarFora` em `js/util.js`. As janelas que aparecem sozinhas (boas-vindas, *Como foi essa aula?*, enfeites liberados, novidades) só guardam uma decisão quando você escolhe um botão.
+
 ## Atalhos
 
 | Tecla | O que faz |
@@ -236,10 +245,21 @@ Sem configurar nada, o site é igual a antes: tudo no navegador, funcionando sem
 
 ## Menus e perfil
 
+Como o site aparece no modo *Mostrar tudo* (o de sempre, igual à v116):
+
 - **Computador:** o menu lateral tem só *Início*, *Histórico*, *Estatísticas*, *Conquistas* e *Projetos*, mais as páginas do curso aberto.
 - **Celular:** a barra de baixo tem 5 itens: *Hoje*, *Aulas*, *Exercícios*, *Mapa* e *Mais*, que abre o resto.
 - **Bolinha do canto:** abre o menu do perfil, com *Meu perfil*, *Editar perfil*, *Diário*, *Caderno de erros*, *Retrospectiva do mês*, *Novidades*, *O que ele faz*, *Ajustes*, *Conta e nuvem*, *Cópia de segurança* e *Sair*. O pontinho avisa que há novidade.
 - **Ajustes:** em seções, uma aberta por vez. `#/ajustes/pomodoro` (ou `aparencia`, `avisos`, `copia`, `conta`, `avancado`) abre direto na seção.
+
+**Modo simples** (`js/descoberta.js`): uma chave em *Ajustes > Aparência* (*Modo simples*). Ela só muda o que aparece, na hora, e nunca os dados, o XP, a sequência ou o rank. Quem já usava o site fica em *Mostrar tudo*. Só uma instalação nova, sem nenhum dado, começa no simples, e a nuvem ou um arquivo com *Mostrar tudo* nunca voltam para o simples.
+- **Computador:** o menu lateral tem *Início*, *Aulas* (o curso em andamento), *Cartões* e *Ajustes*, a lista de cursos e *Ver todas as funções*.
+- **Celular:** a barra de baixo tem *Início*, *Aulas*, *Cartões* e *Mais*. *Mais* abre o resto, *Ir para…* e *Ver todas as funções*.
+- **Bolinha do canto:** *Meu perfil*, *Editar perfil*, *Novidades*, *O que ele faz*, *Ajustes*, *Conta e nuvem*, *Cópia de segurança* e *Sair*.
+- **Tela inicial e Hoje do curso:** em cima, um botão para começar (a próxima aula ou *Estudar cartões*) e o foguinho; embaixo, 4 cartões à vista e o resto em *Ver mais*. Sem Dica do dia e sem convites para escrever.
+- **Sem interrupção:** as novidades não abrem sozinhas (só o pontinho na bolinha), as boas-vindas não abrem, a janela de resumo da aula não abre sozinha e conquistas novas avisam sem festa.
+- **Nada é bloqueado:** o Ctrl+K busca em tudo, *Mais* e *Ver todas as funções* levam ao resto, e todo endereço (`#/caderno`, `#/ia/estatisticas`...) abre. A tela *Rotina* (`#/rotina`: plano se-então, dia de descanso e melhor horário em abas) fica no Ctrl+K do simples; no *Mostrar tudo*, como na v116, essas três coisas ficam em *Ajustes > Avançado* e em *Estatísticas*.
+- O menu do simples sai da lista `FUNCOES` (`js/funcoes.js`). No *Mostrar tudo*, os menus, as telas e os Ajustes usam o código da v116, para ficarem idênticos.
 
 **Foto:** JPEG, PNG ou WebP. O site corta em quadrado, reduz para 128x128 e guarda só no navegador (`constante:perfil`), fora do arquivo de backup. Nunca aceita SVG. Ela só vai para a nuvem se você tiver conta **e** ligar *Perfil público*.
 
@@ -247,7 +267,7 @@ Sem configurar nada, o site é igual a antes: tudo no navegador, funcionando sem
 
 ## Boas-vindas
 
-Quem abre o site pela primeira vez vê 3 passos (escolher o curso, assistir ao primeiro vídeo, usar o Pomodoro), com *Pular*. Quem já tem dados neste navegador não vê.
+As boas-vindas de 3 passos (escolher o curso, assistir ao primeiro vídeo, usar o Pomodoro, com *Pular*) continuam no código da v116, mas só abrem no *Mostrar tudo* para quem ainda não tem dados. Como toda instalação nova começa no modo simples, na prática o site abre direto, sem janela. Esc ou clicar fora fecham só por hoje: elas voltam numa abertura do site em outro dia. *Pular*, o X e *Começar* encerram de vez.
 
 ## Hospedar no GitHub Pages
 
@@ -301,9 +321,9 @@ A versão aparece em *Ajustes > Avançado > Sobre este site*, com o botão *Veri
    - `titulo` com até uns 30 letras; `texto` com UMA frase de até uns 60 letras; `destaque: 1`, `2` ou `3` marca as 3 que a janela mostra (as outras ficam na página); `ir` é a tela do botão *Experimentar* (`{curso}` vira o último curso aberto; em vez de `ir`, dá para usar `acao: 'paleta'`, `'tema'`, `'perfil'` ou `'editarPerfil'`). `soComNuvem: true` mostra só com a nuvem configurada.
 2. Rode `python ferramentas/subir-versao.py`. Ela cria o dia de hoje se faltar, carimba `versao` nas novidades novas (várias atualizações no mesmo dia ficam juntas no mesmo dia) e avisa quando não há texto para hoje.
 
-A janela aparece **toda vez que a página é carregada no dia da novidade**, com no máximo 3 novidades, *e mais N novidades* e uma linha com o que saiu nos últimos dias. *Fechar* (ou Esc, X, clicar fora) fecha só agora; *Não mostrar mais hoje* vale até a meia-noite de Brasília, mas uma atualização nova no mesmo dia aparece de novo (só ela). Trocar de tela não a traz de volta. Ela só espera outra janela, uma comemoração ou um vídeo tocando; o Pomodoro não a impede. Quem abre pela primeira vez vê só as boas-vindas. A página *Novidades* (bolinha do perfil, *Ver tudo* ou `Ctrl + K`) mostra todos os dias. Desligar: *Ajustes > Notificações e novidades*.
+A janela aparece **toda vez que a página é carregada no dia da novidade**, com no máximo 3 novidades, *e mais N novidades* e uma linha com o que saiu nos últimos dias. *Fechar* (ou Esc, X, clicar fora) fecha só agora; Esc e clicar fora nem marcam como vistas (o pontinho continua); *Não mostrar mais hoje* vale até a meia-noite de Brasília, mas uma atualização nova no mesmo dia aparece de novo (só ela). Trocar de tela não a traz de volta. Ela só espera outra janela, uma comemoração ou um vídeo tocando; o Pomodoro não a impede. Quem abre pela primeira vez vê só as boas-vindas. A página *Novidades* (bolinha do perfil, *Ver tudo* ou `Ctrl + K`) mostra todos os dias. Desligar: *Ajustes > Notificações e novidades*. No modo simples, a janela não abre sozinha: só o pontinho na bolinha avisa.
 
-**O que o Constante faz:** uma página (*O que ele faz*, no menu da bolinha, link nas Novidades e nas boas-vindas) com todas as funções do site em cartões, cada um com *Experimentar*. A lista fica em `js/funcoes.js` (`FUNCOES`, uma linha por função: `icone`, `titulo`, `texto`, `ir` ou `acao`). A mesma lista alimenta a **Dica do dia** da tela *Hoje*: uma função por dia, sem repetir em dias seguidos; fecha no X (volta amanhã) e desliga em *Ajustes > Notificações e novidades*.
+**O que o Constante faz:** uma página (*O que ele faz*, no menu da bolinha, link nas Novidades e nas boas-vindas) com todas as funções do site em cartões, cada um com *Experimentar*. A lista fica em `js/funcoes.js` (`FUNCOES`, uma linha por função: `icone`, `titulo`, `texto`, `ir` ou `acao`). A mesma lista alimenta a **Dica do dia** da tela *Hoje*: uma função por dia, sem repetir em dias seguidos; fecha no X (volta amanhã) e desliga em *Ajustes > Notificações e novidades*. Os campos `menu`, `rotulo`, `tipo`, `barra`, `aba`, `pos` e `naPagina` de cada linha servem só ao menu do modo simples.
 
 ## Os arquivos
 
@@ -345,6 +365,7 @@ A janela aparece **toda vez que a página é carregada no dia da novidade**, com
 | `js/pomodoro.js` | O relógio |
 | `js/pratica.js`, `js/projetos.js` | Prática obrigatória, desafios práticos e a página Projetos |
 | `js/novidades.js`, `js/funcoes.js` | As novidades por dia (janela e página *Novidades*) e a lista de funções (*O que o Constante faz* e a Dica do dia) |
+| `js/descoberta.js`, `js/rotina.js` | O modo simples: a chave, o menu dele a partir de `FUNCOES`, o botão principal do *Hoje* e a tela *Rotina* (só no simples) |
 | `js/perfil.js`, `css/perfil.css` | A bolinha, o menu do perfil, a folha *Mais*, a foto, *Meu perfil*, *Editar perfil* e a página pública |
 | `js/nuvem-config.js` | A URL e a chave **pública** do Supabase (vazias = sem nuvem). Nunca a `service_role` |
 | `js/nuvem.js` | A única porta para a nuvem (API REST com `fetch`, login PKCE) |
@@ -356,7 +377,7 @@ A janela aparece **toda vez que a página é carregada no dia da novidade**, com
 | `js/perfil-nome.js`, `dados/estilos-letra.json` | A cor e o estilo das letras do nome (`desenharNome`, `Estilos`) e o que se mexe (`Animadas`) |
 | `js/perfil-selos.js` | Tags, ícones próprios, símbolos genéricos dos cursos e insígnias por curso |
 | `nuvem/esquema.sql`, `nuvem/migracao-perfil.sql`, `nuvem/migracao-visual.sql`, `nuvem/migracao-visual-2.sql`, `nuvem/migracao-exclusivos.sql`, `nuvem/conceder-exclusivo.sql`, `nuvem/PASSO-A-PASSO.md`, `nuvem/TESTE-COM-DUAS-CONTAS.md` | O banco (tabelas e regras), como ligar e como testar com um amigo |
-| `js/dono.js`, `js/boas-vindas.js` | Modo dono (com *Exportar alterações dos cursos*) e as boas-vindas de 3 passos |
+| `js/dono.js`, `js/boas-vindas.js` | Modo dono (com *Exportar alterações dos cursos*) e as boas-vindas de 3 passos (só no *Mostrar tudo*) |
 | `js/fsrs.js` | O algoritmo FSRS-6 (repetição espaçada) |
 | `js/ingles-deck.js`, `js/ingles-dados.js`, `js/voz-ingles.js`, `js/ingles-teste.js`, `js/telas-ingles.js`, `css/ingles.css` | O curso Inglês: o deck, o seu progresso, a voz, o teste de nível e as telas |
 | `js/caderno.js`, `js/mini-check.js` | Caderno de erros e a pergunta rápida depois do vídeo |

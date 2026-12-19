@@ -26,18 +26,25 @@ const TAREFAS_PADRAO = () => [
 // praticaCada / desafioCada -> a cada quantos vídeos concluídos vem 1 exercício / 1 desafio obrigatório (0 desliga).
 const fichaCurso = () => ({ videos: {}, pesos: {}, pesosModulos: {}, temas: {}, canal: '', ajuste: 0, nivel: null, tarefas: TAREFAS_PADRAO(), praticaCada: 5, desafioCada: 12 });
 
+// Como o site aparece (js/descoberta.js). Vai no backup e na nuvem, junto dos ajustes.
+// modo: 'simples' (instalação nova) ou 'tudo' (o site como na v116). menu: funções que o prompt H pôs no menu
+// do modo simples (junta por UNIÃO entre aparelhos). vistas, dicas, hoje, comeco e preparar são dos cartões
+// de descoberta do prompt H, que saíram no H4: ficam guardados para nenhum dado se perder.
+const interfacePadrao = () => ({ modo: 'simples', vistas: [], menu: [], dicas: true, hoje: { dia: '', id: '' }, comeco: '', preparar: false });
+
 function estadoInicial() {
   return {
-    versao: 13,
+    versao: 14,
     criadoEm: Date.now(),
     xpDesde: Date.now(),   // a partir daqui vale a tabela nova de XP (veja XP em progresso.js)
     regrasDesde: '',       // dia em que os dados viraram versão 5. Vazio para quem começou nela
     playerDesde: '',       // dia em que os dados viraram versão 6 (player dentro do site). Vazio para quem começou nela
     config: {
-      nuvemBackup: false,
-      mostrarNovidades: true,   // a janela de Novidades ao abrir o site (js/novidades.js)
-      dicaDoDia: true,          // a Dica do dia na tela Hoje (js/funcoes.js)   // backup na nuvem (js/sincronia.js): só com conta, e começa desligado
+      nuvemBackup: false,       // backup na nuvem (js/sincronia.js): só com conta, e começa desligado
+      mostrarNovidades: true,   // a janela de Novidades ao abrir o site (js/novidades.js; só no "Mostrar tudo")
+      dicaDoDia: true,          // a Dica do dia na tela Hoje (js/funcoes.js; só no "Mostrar tudo")
       miniCheck: true,          // a pergunta rápida depois de concluir um vídeo (js/mini-check.js)
+      interface: interfacePadrao(),   // modo simples ou "Mostrar tudo" (js/descoberta.js)
       tema: 'escuro',
       efeitos: 'auto',   // 'auto' segue o sistema, 'ligados' ou 'desligados'
       metaMinutos: 45,
@@ -75,8 +82,10 @@ function estadoInicial() {
     ultimoCurso: null,  // para o botão "Continuar de onde parei"
     // Histórico de vídeos (js/historico.js): { id, curso, video, quando, origem ('player', 'marcado' ou 'antigo'), seg, pos }
     historico: [],
-    // Prática obrigatória (js/pratica.js), por curso: { feitos: [{ tipo, id, quando, dia, texto, link, turbinada }], adiado, opcoes }
+    // Prática obrigatória (js/pratica.js), por curso: { feitos: [{ tipo, id, quando, dia, texto, link, turbinada, refeito }], adiado, opcoes,
+    // desfeitos: { id do desafio, ou 'exercicio|chave': quando tocou em "Ainda não fiz" } } (o registro de antes disso deixa de contar)
     praticas: {},
+    xpExercicioAntigo: 0,   // até esta hora, cada "Fiz" de exercício deu XP, mesmo repetido (versão 16 dos dados: js/pratica.js)
     projetos: [],       // Vitrine (js/projetos.js): { id, origem, curso, ref, nome, data, descricao, link }
     praticaDesde: 0,    // os vídeos vistos antes disto não contam para a prática obrigatória
     refazer: [],        // "Estou travado" (js/travado.js): soluções vistas, para refazer depois: { chave, curso, tipo, id, dia }
@@ -278,7 +287,9 @@ const Estado = {
   // Recebe o texto do arquivo. Lança um erro claro se não for um backup válido.
   // ingles: 'trocar' (arquivo importado: o Inglês do arquivo substitui o daqui, com cópia antes) ou
   // 'mesclar' (veio da nuvem: junta por cartão, nada é apagado). Backup sem Inglês não mexe no Inglês.
-  importar(texto, { ingles: modoIngles = 'trocar' } = {}) {
+  // praticas: 'juntar' (vindo da nuvem) une os desafios feitos e os "Ainda não fiz" daqui e de lá.
+  importar(texto, { ingles: modoIngles = 'trocar', praticas: modoPraticas = 'trocar' } = {}) {
+    const juntarPraticas = modoPraticas === 'juntar';
     let novo;
     try { novo = JSON.parse(texto); } catch { throw new Error('Este arquivo não é um JSON válido.'); }
     if (!novo || typeof novo !== 'object' || !(Number.isInteger(novo.versao) && novo.versao >= 1 && novo.versao <= Migracao.ATUAL) || !novo.cursos || typeof novo.cursos !== 'object' || !Array.isArray(novo.sessoes)) {
@@ -314,6 +325,9 @@ const Estado = {
     limpo.refazer = Array.isArray(limpo.refazer) ? limpo.refazer.filter(r => r && typeof r.chave === 'string') : [];
     if (!limpo.ambiente || typeof limpo.ambiente !== 'object' || Array.isArray(limpo.ambiente)) limpo.ambiente = {};
     for (const [id, p] of Object.entries(limpo.praticas)) if (!p || !Array.isArray(p.feitos)) delete limpo.praticas[id]; else p.feitos = p.feitos.filter(f => f && typeof f.id === 'string' && Number.isFinite(f.quando));
+    for (const p of Object.values(limpo.praticas)) p.desfeitos = Pratica.limparDesfeitos(p.desfeitos);
+    if (juntarPraticas) limpo.praticas = Pratica.juntar(limpo.praticas, this.dados.praticas);   // nuvem: os desafios feitos juntam por união (js/pratica.js)
+    limpo.xpExercicioAntigo = Pratica.corteXP(limpo.xpExercicioAntigo, juntarPraticas ? this.dados.xpExercicioAntigo : 0);
     limpo.caderno = Caderno.limpar(limpo.caderno);
     limpo.missoes = Missoes.limpar(limpo.missoes);
     limpo.chefoes = Chefao.limpar(limpo.chefoes);
@@ -328,6 +342,8 @@ const Estado = {
     vis.fogoMaior = Math.min(vis.fogoMaior, 6); vis.fogoVisto = Math.min(vis.fogoVisto, 6);
     vis.liberados = Object.fromEntries(Object.entries(vis.liberados).filter(([id, quando]) => /^[a-z0-9_-]{1,44}$/.test(id) && Number.isFinite(quando)));
     for (const ficha of Object.values(limpo.cursos)) ficha.tarefas = ficha.tarefas.filter(t => t && typeof t.id === 'string' && typeof t.tipo === 'string');
+    // Modo simples ou "Mostrar tudo": "tudo" vence (nunca volta para o simples sozinho) e o menu junta por união.
+    limpo.config.interface = Modo.juntar(this.dados.config.interface, Modo.limpar(limpo.config.interface));
     this.dados = limpo;
     if (juntar) Reuso.darConquistas();
     this.bloqueado = '';

@@ -100,7 +100,47 @@ function cartaoPomodoro({ local = 'hoje' } = {}) {
 
 const cursoVazio = curso => `<h2>Aguardando seus vídeos</h2><p class="suave">${esc(curso.nome)} está pronto para receber as aulas. Mande a lista de vídeos e eles aparecem aqui. Enquanto isso, o Pomodoro, a checklist e o foguinho já funcionam.</p>`;
 
-function telaHoje(curso) {
+// Em cima, a ação principal do curso e o foguinho. Embaixo, em ordem de importância: 4 à vista, o resto em "Ver mais".
+// Só no modo simples; o que ele não mostra continua no Ctrl+K e no "Mais".
+function telaHojeSimples(curso) {
+  const tarefas = Progresso.tarefas(curso), ok = tarefas.filter(t => t.ok).length, pode = id => Modo.permitido(id);
+  const t = Progresso.totais(), meta = Estado.dados.config.metaMinutos, ex = Recomendador.doDia(curso);
+  return `${cartaoPasso(curso)}
+  <div class="sem-painel hoje-fogo">${cartaoFoguinho()}</div>
+  ${hojeOrganizado([
+    avisoDoTopo(curso),
+    cartaoRevisoes(),
+    cartaoPomodoro(),
+    `<section class="cartao">
+      <div class="titulo-secao"><h2>Checklist de hoje</h2><span class="suave">${ok} de ${tarefas.length}</span></div>
+      <ul class="tarefas">${tarefas.map(x => `<li class="${x.ok ? 'ok' : ''}">${x.auto ? `<span class="marcador automatico ${x.ok ? 'marcado' : ''}" data-dica="Marca sozinha">${icone('certo')}</span>` : marcador('tarefa', x.id, x.ok, x.texto)}<span>${esc(x.texto)}</span>${x.auto && x.meta > 1 ? `<small>${Math.min(x.feito, x.meta)}/${x.meta}</small>` : ''}</li>`).join('') || '<li class="suave">Nenhuma tarefa. Adicione em Ajustes.</li>'}</ul>
+      <button class="link" data-acao="ir" data-id="ajustes">Editar checklist</button>
+    </section>`,
+    lembreteBackup(),
+    cartaoAmbiente(curso),
+    pode('exercicios') && Recomendador.tem(curso) && `<section class="cartao">
+      <div class="titulo-secao"><h2>Exercício do dia</h2>${ex ? etiquetasExercicio(curso, ex) : ''}</div>
+      ${ex ? `<h3>${esc(ex.titulo)}</h3><div class="resumo">${formatar(ex.enunciado.split('```')[0])}</div>
+      <div class="acoes"><button class="botao principal" data-acao="lerExercicio">Ler o exercício</button><button class="botao" data-acao="outroExercicio">${icone('trocar')}Me dê outro</button></div>` : `<p class="suave">${esc(semExercicio(curso))}</p>`}
+    </section>`,
+    pode('missoes') && linhaMissoes(),
+    pode('estatisticas') && linhaPrevisao(curso),
+    pode('exercicios') && linhaChefao(curso),
+    pode('retrospectiva') && linhaRetro(),
+    pode('historico') && `<p class="atalho-historico"><a class="link" href="#/historico/${curso.id}">${icone('relogio')}Histórico de vídeos</a></p>`,
+    faixaModulos(curso),
+    pode('plano') && apoio().plano && `<section class="cartao plano">${cartaoPlano()}</section>`,
+    pode('diario') && cartaoVitorias(curso),
+    `<section class="cartao meta-dia sem-painel">
+      <div class="titulo-secao"><h2>Foco de hoje</h2><span class="suave">meta de ${meta} min</span></div>
+      <p class="numero">${contar(t.hoje, 'duracao', 'foco-hoje')}</p>${barra(Math.min(100, t.hoje / 60 / meta * 100), 'Meta diária')}
+      <dl class="trio"><div><dt>Semana</dt><dd>${duracao(t.semana)}</dd></div><div><dt>Mês</dt><dd>${duracao(t.mes)}</dd></div><div><dt>Ano</dt><dd>${duracao(t.ano)}</dd></div></dl>
+    </section>`,
+    `<section class="cartao"><div class="titulo-secao"><h2>Calendário de constância</h2>${pode('estatisticas') ? '<button class="link" data-acao="ir" data-id="estatisticas">Ver estatísticas</button>' : ''}</div>${calendario()}</section>`,
+  ], `ver-mais-${curso.id}`)}`;
+}
+// Modo "Mostrar tudo": o Hoje do curso da v116.
+function telaHojeCompleta(curso) {
   const tarefas = Progresso.tarefas(curso), ok = tarefas.filter(t => t.ok).length;
   const t = Progresso.totais(), meta = Estado.dados.config.metaMinutos, ex = Recomendador.doDia(curso);
   return `${avisoDoTopo(curso)}${cartaoPasso(curso)}${linhaPrevisao(curso)}${linhaMissoes()}${linhaChefao(curso)}${linhaRetro()}<p class="atalho-historico"><a class="link" href="#/historico/${curso.id}">${icone('relogio')}Histórico de vídeos</a></p>${cartaoDicaDoDia()}${cartaoAmbiente(curso)}${cartaoRevisoes()}${lembreteBackup()}${faixaModulos(curso)}
@@ -131,6 +171,7 @@ function telaHoje(curso) {
     <section class="cartao c12"><div class="titulo-secao"><h2>Calendário de constância</h2><button class="link" data-acao="ir" data-id="estatisticas">Ver estatísticas</button></div>${calendario()}</section>
   </div>`;
 }
+function telaHoje(curso) { return Modo.simples() ? telaHojeSimples(curso) : telaHojeCompleta(curso); }
 
 /* ---------- aulas ---------- */
 
@@ -306,11 +347,26 @@ function corpoExercicio(curso, ex, prefixo) {
     ${ex.vitrine ? `<p class="miudo vitrine">${icone('bandeira')}<span>Terminou? Guarde o link do seu repositório (https://github.com/seu-usuario/nome-do-repositorio). Ele vai poder entrar na Vitrine de projetos.</span></p>` : ''}`;
 }
 
+// "Fiz este exercício". Depois de feito, vira "Feito em <data>" (sem festa) e aparece "Ainda não fiz".
+function botaoFizExercicio(curso, ex) {
+  const antes = Reuso.fez(curso, 'exercicio', ex.chave) && Pratica.registroDe(curso, ex.chave, 'exercicio');
+  if (!antes) return `<button class="botao principal" data-acao="fizExercicio">${icone('certo')}Fiz este exercício</button>`;
+  return `<span class="feito-grupo"><span class="botao feito-em" id="exercicio-feito-em" tabindex="-1" role="status">${icone('certo')}Feito em ${esc(dataCurta(antes.dia))}</span><button class="botao" data-acao="desfazerExercicio" data-id="${esc(ex.chave)}">Ainda não fiz</button></span>`;
+}
+
+// Os exercícios que você já fez neste curso, com a data. Fechada por padrão; some quando está vazia.
+function listaExerciciosFeitos(feitos) {
+  if (!feitos.length) return '';
+  return `<details class="revelar exercicios-feitos" data-chave="exercicios-feitos" ${UI.aberto('exercicios-feitos')}><summary>${icone('certo')}Exercícios que você já fez (${feitos.length})${icone('abrir', 'giro')}</summary><div>
+    <ul class="sugestoes-projeto">${feitos.map(({ f, ex }) => `<li><div><strong>${esc(ex.titulo)}</strong><small>Feito em ${esc(diaComAno(f.dia))}</small></div><button class="botao pequeno" data-acao="desfazerExercicio" data-id="${esc(ex.chave)}">Ainda não fiz</button></li>`).join('')}</ul>
+    <p class="miudo">Marcou sem querer? Toque em "Ainda não fiz". O XP que você já ganhou fica, e marcar de novo não dá XP a mais.</p></div></details>`;
+}
+
 const botoesDeNivel = curso => NIVEIS_INICIAIS.map(([id, nome]) => `<button class="botao ${(Estado.curso(curso.id).nivel || 'basico') === id ? 'principal' : ''}" data-acao="nivelInicial" data-id="${id}">${nome}</button>`).join('');
 
 function telaExercicios(curso) {
   const ex = Recomendador.doDia(curso), des = Recomendador.daSemana(curso), n = Recomendador.contagem(curso), opiniao = Estado.dados.exercicios[curso.id]?.atual?.opiniao;
-  const lib = Recomendador.liberados(curso), nomes = curso.nomesTopicos || {}, feitas = new Set(Reuso.feitas(curso).filter(f => f.tipo === 'exercicio').map(f => f.id));
+  const lib = Recomendador.liberados(curso), nomes = curso.nomesTopicos || {}, feitos = Pratica.exerciciosFeitos(curso), quando = new Map(feitos.map(x => [Reuso.base(x.f.id), x.f.dia]));
   const todos = Recomendador.fixos(curso), topicos = [...new Set(todos.map(e => e.topicos[0]))];
   const lista = UI.topico ? todos.filter(e => e.topicos.includes(UI.topico)) : [];
   return `<div class="titulo-tela"><div><h1>Exercícios</h1><p class="suave">${esc(curso.textoExercicios || 'Escolhidos pelo que você já estudou. Aqui não há nada para marcar: faça no seu editor e compare com o gabarito.')}</p></div></div>
@@ -320,7 +376,7 @@ function telaExercicios(curso) {
     <section class="cartao pratica" id="exercicio-do-dia">
       ${ex ? `<div class="titulo-secao"><h2>${esc(ex.titulo)}</h2>${etiquetasExercicio(curso, ex)}</div>${corpoExercicio(curso, ex, 'dia')}
       <footer><div class="opiniao" role="group" aria-label="Como estava a dificuldade?"><span>Como estava?</span>${[['facil', 'Fácil'], ['certo', 'No ponto'], ['dificil', 'Difícil']].map(([id, nome]) => `<button data-acao="opinar" data-id="${id}" aria-pressed="${opiniao === id}">${nome}</button>`).join('')}</div>
-      <button class="botao" data-acao="outroExercicio" data-dica="Atalho: N">${icone('trocar')}Me dê outro exercício</button><button class="botao principal" data-acao="fizExercicio">${icone('certo')}Fiz este exercício</button></footer>` : `<p>${icone('cadeado')} ${esc(semExercicio(curso))}</p>`}
+      <button class="botao" data-acao="outroExercicio" data-dica="Atalho: N">${icone('trocar')}Me dê outro exercício</button>${botaoFizExercicio(curso, ex)}</footer>` : `<p>${icone('cadeado')} ${esc(semExercicio(curso))}</p>`}
     </section>
     ${des ? `<section class="cartao pratica desafio"><div class="titulo-secao"><div><p class="suave">Desafio da semana, até ${dataCurta(somarDias(inicioDaSemana(chaveDia()), 6))}</p><h2>${esc(des.titulo)}</h2></div>${etiquetasExercicio(curso, des)}</div>
       <details class="revelar principal" data-chave="desafio-${des.id}" ${UI.aberto(`desafio-${des.id}`)}><summary>Abrir o desafio${icone('abrir', 'giro')}</summary><div>${corpoExercicio(curso, des, 'semana')}</div></details>
@@ -330,8 +386,9 @@ function telaExercicios(curso) {
       <div class="topicos">${topicos.map(t => `<button data-acao="topico" data-id="${t}" aria-pressed="${UI.topico === t}" class="${t in lib ? '' : 'trancado'}">${t in lib ? '' : icone('cadeado')}${esc(nomes[t] || t)}</button>`).join('')}</div>
       ${lista.length ? `<ul class="banco">${lista.map(e => {
         const trava = Recomendador.bloqueio(curso, e, lib);
-        return `<li>${trava ? `<div class="trancado"><span>${icone('cadeado')}${esc(e.titulo)}</span><small>${esc(trava.texto)}</small></div>` : `<button data-acao="abrirExercicio" data-id="f:${e.id}"><span>${feitas.has(`f:${e.id}`) ? icone('certo') : ''}${esc(e.titulo)}</span><small>${NOMES_NIVEL[e.nivel]}</small></button>`}</li>`;
+        return `<li>${trava ? `<div class="trancado"><span>${icone('cadeado')}${esc(e.titulo)}</span><small>${esc(trava.texto)}</small></div>` : `<button data-acao="abrirExercicio" data-id="f:${e.id}"><span>${quando.has(`f:${e.id}`) ? icone('certo') : ''}${esc(e.titulo)}</span><small>${NOMES_NIVEL[e.nivel]}${quando.has(`f:${e.id}`) ? ` · Feito em ${esc(dataCurta(quando.get(`f:${e.id}`)))}` : ''}</small></button>`}</li>`;
       }).join('')}</ul>${lista.some(e => !Recomendador.livre(e, lib)) ? '<p class="miudo">Os que têm cadeado abrem quando você marcar como assistido o vídeo que ensina o assunto.</p>' : ''}` : '<p class="miudo">Escolha um assunto para ver a lista.</p>'}
+      ${listaExerciciosFeitos(feitos)}
     </section>
     ${cartaoDesafiosPraticos(curso)}`;
 }

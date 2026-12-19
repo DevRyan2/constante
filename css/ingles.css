@@ -142,12 +142,18 @@
   border-image: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--fundo) 88%, transparent) 26px, var(--fundo)) fill 0 / 0 / 0 100vw; }
 .ci-base > * { width: min(100%, 680px); margin-left: auto; margin-right: auto; }
 .ci-base p { margin-top: 6px; margin-bottom: 0; text-align: center; color: var(--muted); font-size: 13px; }
-.ci-virar { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; border: 0; border-radius: 14px; background: var(--blue); color: var(--surface); font-family: inherit; font-size: 17px; font-weight: 700; line-height: 1.2; cursor: pointer; box-shadow: var(--sombra-cartao); }
+.ci-virar { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 8px; min-height: 56px; border: 0; border-radius: 14px; background: var(--blue); color: var(--surface); font-family: inherit; font-size: 17px; font-weight: 700; line-height: 1.2; text-align: center; cursor: pointer; box-shadow: var(--sombra-cartao); }
+/* Um <button> não estica sozinho até a largura do pai (nem com display: flex): sem largura, ele ficava do tamanho do texto,
+   encostado à esquerda, quando estava dentro de outra caixa (cartão de revisão). Agora ocupa a largura toda da barra
+   (que é a do cartão, até 680px), com folga dos lados. */
+.ci-virar, .ci-jasei { width: 100%; min-width: 0; padding: 14px 20px; }
+.ci-base > .ci-virar { width: min(100%, 680px); }
 .ci-virar:hover { filter: brightness(1.06); }
+.ci-virar:active, .ci-jasei:active, .ci-nota:active { transform: translateY(1px); filter: brightness(.94); }
 .ci-virar:focus-visible, .ci-nota:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
-.ci-virar kbd { font-family: inherit; font-size: 12px; font-weight: 600; opacity: .75; }
+.ci-virar kbd { flex: none; margin-left: 4px; font-family: inherit; font-size: 12px; font-weight: 600; opacity: .75; }
 .ci-respostas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.ci-nota { min-height: 62px; border-radius: 14px; border: 2px solid var(--cor); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; display: grid; place-items: center; gap: 1px; padding: 6px 4px; box-shadow: var(--sombra-cartao); }
+.ci-nota { min-width: 0; min-height: 62px; border-radius: 14px; border: 2px solid var(--cor); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; display: grid; place-items: center; gap: 1px; padding: 6px 4px; box-shadow: var(--sombra-cartao); }
 .ci-nota b { font-size: 16px; font-weight: 750; color: var(--cor); }
 .ci-nota .ci-intervalo { font-size: 13px; color: var(--muted); }
 .ci-nota kbd { font-size: 11px; color: var(--muted); }
@@ -195,7 +201,7 @@
   font-family: inherit; font-size: 17px; font-weight: 700; cursor: pointer; box-shadow: var(--sombra-cartao); }
 .ci-jasei:hover { border-color: var(--answer); }
 .ci-jasei:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
-.ci-jasei kbd { font-family: inherit; font-size: 12px; font-weight: 600; opacity: .75; }
+.ci-jasei kbd { flex: none; margin-left: 4px; font-family: inherit; font-size: 12px; font-weight: 600; opacity: .75; }
 @media (max-width: 560px) { .ci-jasei kbd { display: none; } }
 
 /* Palavras que já sei */

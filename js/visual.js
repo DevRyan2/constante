@@ -65,13 +65,14 @@ const Visual = {
   avisoPendente: () => Estado.dados.visual.aviso,
   abrirAviso() {
     const v = Estado.dados.visual, n = v.aviso, ultimos = VISUAIS.filter(x => v.liberados[this.chave(x)]).sort((a, b) => v.liberados[this.chave(b)] - v.liberados[this.chave(a)] || b.nivel - a.nivel).slice(0, n);
-    v.aviso = 0;
-    Estado.salvar();
     const molduras = ultimos.filter(x => x.tipo === 'moldura').slice(0, 4), outros = ultimos.filter(x => x.tipo !== 'moldura').slice(0, 6);
     Interface.janela(`<h2>Você já liberou ${plural(n, 'item', 'itens')}</h2><p class="suave">Enfeites para o seu perfil, pelo que você já estudou.</p>
       ${molduras.length ? `<div class="vis-ganhos">${molduras.map(x => this.amostra(x, 'media')).join('')}</div>` : ''}
       ${outros.length ? `<div class="vis-ganhos">${outros.map(x => this.amostra(x, 'pequena')).join('')}</div>` : ''}
-      <div class="acoes fim"><button class="botao" data-acao="fecharJanela">Agora não</button><button class="botao principal" data-acao="personalizar">Ver e escolher</button></div>`, { classe: 'estreita janela-visual' });
+      <div class="acoes fim"><button class="botao" data-acao="fecharJanela">Agora não</button><button class="botao principal" data-acao="personalizar">Ver e escolher</button></div>`, { classe: 'estreita janela-visual', aoFechar: como => {
+      // "Agora não", o X e "Ver e escolher" encerram o aviso. Esc ou clicar fora: volta amanhã.
+      if (como === 'botao') { Estado.dados.visual.aviso = 0; Estado.salvar(); SemEscolha.limpar('avisoVisual'); } else SemEscolha.marcar('avisoVisual');
+    } });
   },
 
   /* ---------- escolher ---------- */

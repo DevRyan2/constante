@@ -14,6 +14,9 @@
    Versão 11: missões, chefões, retrospectivas e currículo. Só acrescenta.
    Versão 12: curso Python, com o conteúdo do curso de IA. Nada antigo muda.
    Versão 13: o que existe nos dois cursos passa a ter um registro só. Feito em um, feito no outro.
+   Versão 14: modo simples ou "Mostrar tudo" (config.interface). Quem já usava fica em "Mostrar tudo". Só acrescenta.
+   Versão 15: desafios práticos com "Ainda não fiz" (praticas[curso].desfeitos). Só acrescenta: nada antigo muda.
+   Versão 16: "Fiz este exercício" dá XP uma vez por exercício. O XP dos toques repetidos de antes fica (xpExercicioAntigo).
 
    Cada passo recebe uma cópia dos dados e devolve na versão seguinte.
    Depois de cada passo tudo é contado de novo: se algum número não bater,
@@ -23,7 +26,7 @@
 removeEventListener('error', errosDeCurso);   // os cursos já carregaram
 
 const Migracao = {
-  ATUAL: 13,
+  ATUAL: 16,
   sincronizados: 0,   // itens em comum juntados na última conversão
   DE: 'python', PARA: 'ia',
 
@@ -159,6 +162,59 @@ const Migracao = {
       Migracao.sincronizados = Reuso.diferentes(d);
       return Reuso.unir(d);
     },
+
+    // 13 -> 14: só acrescenta config.interface. Qualquer sinal de uso (progresso, XP, histórico, cartões,
+    // conquistas, conta na nuvem, ajustes mudados) põe em "tudo": quem já usava não perde nada da tela.
+    // "preparar": na primeira abertura, o que já aconteceu conta como apresentado (sem fila de cartões antigos).
+    13(d) {
+      const uso = Migracao.temUso(d);
+      d.config = { ...d.config, interface: { ...interfacePadrao(), modo: uso ? 'tudo' : 'simples', preparar: uso } };
+      return {};
+    },
+
+    // 14 -> 15: cada curso com prática ganha "desfeitos" ({ id do desafio: quando }), vazio. Serve para o
+    // "Ainda não fiz" da lista Desafios feitos (js/pratica.js). Nenhum desafio, XP ou projeto muda.
+    14(d) {
+      for (const p of Object.values(d.praticas || {})) if (p && typeof p === 'object' && !(p.desfeitos && typeof p.desfeitos === 'object' && !Array.isArray(p.desfeitos))) p.desfeitos = {};
+      return {};
+    },
+
+    // 15 -> 16: só acrescenta xpExercicioAntigo, a hora do último "Fiz" de exercício que já existia. Até ela, cada
+    // toque deu XP (mesmo repetido) e esse XP fica. Depois, só o primeiro de cada exercício dá XP (js/pratica.js).
+    // Vem dos próprios registros (não da hora de agora): converter a mesma cópia duas vezes dá o mesmo resultado.
+    // Nenhum registro, XP, conquista ou contagem muda.
+    15(d) {
+      const horas = Object.values(d.praticas || {}).flatMap(p => Array.isArray(p?.feitos) ? p.feitos : []).filter(f => f?.tipo === 'exercicio' && Number.isFinite(f.quando)).map(f => f.quando);
+      d.xpExercicioAntigo = horas.reduce((a, b) => Math.max(a, b), 0);
+      return {};
+    },
+  },
+
+  // Tem algum dado de uso? Na dúvida, sim (fica em "tudo", que mostra tudo como antes).
+  temUso(d) {
+    try {
+      const cheio = o => Boolean(o && typeof o === 'object' && Object.keys(o).length);
+      const cursos = Object.values(d.cursos || {});
+      if (cursos.some(c => cheio(c.temas) || cheio(c.pesos) || cheio(c.pesosModulos) || Object.values(c.videos || {}).some(v => v && (v.visto || v.nota || v.player || v.resumo || v.check)))) return true;
+      // Abrir o site já cria o dia de hoje vazio: só conta dia com algum conteúdo (fechado, descanso, aprendi, tarefa marcada...).
+      const temAlgo = x => x && typeof x === 'object' ? Object.values(x).some(temAlgo) : Boolean(x);
+      if ((d.sessoes || []).length || (d.historico || []).length || cheio(d.conquistas) || temAlgo(d.dias) || (d.cartas || []).length || (d.projetos || []).length) return true;
+      // Exercício do dia, desafio da semana e semanas são sorteados/criados só de abrir a tela: conta o que foi FEITO.
+      const feitos = o => Object.values(o || {}).some(x => (x?.historico || x?.feitos || []).length);
+      if ((d.caderno?.itens || []).length || feitos(d.praticas) || feitos(d.exercicios) || feitos(d.desafios) || Object.values(d.semanas || {}).some(x => x?.texto || x?.olhada || x?.bateu) || d.plano?.criadoEm || d.porque?.texto || d.ultimoBackup) return true;
+      if (cheio(d.visual?.liberados) || d.visual?.moldura || d.visual?.nomeCor) return true;
+      // Ajustes mudados: compara com o padrão (o que faltar é completado antes).
+      const ordem = v => Array.isArray(v) ? v.map(ordem) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, ordem(v[k])])) : v;
+      const padrao = estadoInicial().config, { interface: _, ...conf } = completar(padrao, d.config || {}), { interface: __, ...base } = padrao;
+      if (JSON.stringify(ordem(conf)) !== JSON.stringify(ordem(base))) return true;
+      // Fora dos dados principais: Inglês, conta na nuvem e perfil deste aparelho.
+      const ingles = JSON.parse(localStorage.getItem('constante:ingles') || 'null');
+      if (ingles && (cheio(ingles.cartoes) || (ingles.revisoes || []).length || ingles.linhas)) return true;
+      if (['constante:sessao', 'constante:nuvem-sync'].some(k => localStorage.getItem(k))) return true;
+      const perfil = JSON.parse(localStorage.getItem('constante:perfil') || 'null');
+      if (perfil && (perfil.apelido || perfil.foto || perfil.avatar)) return true;
+      return false;
+    } catch { return true; }
   },
 
   // Conta tudo que existe nos dados, em qualquer versão. Serve para comparar antes e depois.
@@ -199,6 +255,8 @@ const Migracao = {
       'itens do currículo': ['experiencia', 'formacao', 'idiomas', 'versoes'].reduce((t, k) => t + (d.carreira?.[k] || []).length, 0) + tamanho(d.carreira?.readmes),
       'vídeos com progresso no player': videos.filter(v => v.player).length,
       'segundos vistos no player': Math.round(soma(videos, v => soma(v.player?.vistos || [], ([a, b]) => b - a))),
+      'práticas registradas': soma(Object.values(d.praticas || {}), p => (p?.feitos || []).length),
+      'projetos na vitrine': (d.projetos || []).length,
     };
   },
 

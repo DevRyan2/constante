@@ -18,21 +18,24 @@
    - Aparece TODA vez que a página é carregada (abrir, recarregar, reabrir a
      aba), se existe novidade DE HOJE. Trocar de tela não a faz voltar.
      "Fechar" (e Esc, X, clicar fora) fecha só agora. "Não mostrar mais hoje"
-     vale até a meia-noite de Brasília.
+     vale até a meia-noite de Brasília. Só Fechar, X, os links e "Experimentar"
+     marcam como vistas (o pontinho apaga); Esc e clicar fora não marcam nada.
    - Se depois disso sair outra atualização no mesmo dia, ela volta, só com o novo.
    - O que saiu nos dias em que a pessoa não veio vira uma linha só, com link.
    - Com outra janela aberta, uma comemoração na tela ou um vídeo tocando, ela
      espera e tenta de novo sozinha, de segundo em segundo. O Pomodoro não a impede.
    - Primeira visita: só as boas-vindas. Ajustes > "Mostrar novidades ao abrir o site" desliga.
+   - Modo simples (js/descoberta.js): a janela não abre sozinha; só o pontinho
+     na bolinha do perfil avisa. As boas-vindas também não abrem nele.
    O que já foi visto fica neste navegador ('constante:novidades').
    ===================================================================== */
 
 const NOVIDADES = [
   {
     dia: '2026-12-19', itens: [
+      { versao: 124, titulo: 'Modo simples', destaque: 3, texto: 'Em Ajustes, na parte Aparência, a chave Modo simples deixa no menu só o essencial. Desligada, o site fica como sempre foi.', ir: '#/ajustes/aparencia' },
       { versao: 110, titulo: 'Letras no nome', destaque: 1, texto: '20 estilos de letra para o seu apelido, como gótico, cursiva e em círculos. Escolha na aba Nome; os outros veem no rank e no seu perfil.', ir: '#/personalizar' },
       { versao: 111, titulo: 'Molduras de verdade', destaque: 2, texto: 'As 61 molduras foram redesenhadas: gatos, auréolas, asas, coroas, fogo, planetas e mais. Filtre por bichos, céu, natureza ou festa.', ir: '#/personalizar' },
-      { versao: 113, titulo: 'Presentes exclusivos', destaque: 3, texto: 'Alguns enfeites raros só chegam de presente do dono do site. São só enfeite: não mudam XP nem rank.', ir: '#/personalizar' },
     ],
   },
   {
@@ -145,7 +148,7 @@ const Novidades = {
     return { hoje: deHoje, perdidos, soNovas: false };
   },
   // Só o que está na frente da pessoa neste instante: outra janela, uma comemoração ou um vídeo tocando.
-  ocupado: () => Boolean($('dialog[open]') || $('.festa') || BoasVindas.pendente() || (rota().aba === 'assistir' && Assistir.player?.getPlayerState?.() === 1)),
+  ocupado: () => Boolean($('dialog[open]') || $('.festa') || BoasVindas.esperando() || (rota().aba === 'assistir' && Assistir.player?.getPlayerState?.() === 1)),
   // Primeira visita: nesta abertura, só as boas-vindas. Na próxima, as novidades de hoje já aparecem.
   primeiraVisita() { this.gravar({ ultimoDia: this.hoje(), vistoVersao: this.maiorVersao() }); },
 
@@ -184,17 +187,21 @@ const Novidades = {
       <div class="novidades-links">${resto > 0 ? linha(`e mais ${plural(resto, 'novidade', 'novidades')}`) : ''}${perdidos.length ? linha(`+${plural(perdidos.length, 'novidade', 'novidades')} dos últimos dias`) : ''}${linha('Ver tudo')}</div>
       <div class="acoes"><button class="botao" data-novidade="hoje">Não mostrar mais hoje</button><button class="botao principal" data-novidade="fechar">Fechar</button></div>
     </div>`;
-    // Mostrar já conta como visto: o pontinho da bolinha apaga. Isso NÃO impede a janela de voltar na próxima abertura.
-    this.gravar({ ultimoDia: hojeDia });
-    this.marcarVistas();
-    document.querySelectorAll('.ponto-novo').forEach(p => { p.hidden = true; });
+    // Só uma escolha de verdade (Fechar, X, "Não mostrar mais hoje", um link ou "Experimentar") conta
+    // como visto: o pontinho da bolinha apaga. Esc ou clicar fora só fecham agora, sem marcar nada.
+    // Nenhum dos dois impede a janela de voltar na próxima abertura do site.
     d.onclick = e => {
-      const b = e.target.closest('[data-novidade]');
-      if (b?.dataset.novidade === 'hoje') this.gravar({ escondido: { dia: hojeDia, versao: VERSAO.site } });
-      if (e.target === d || b) d.close();   // clicar fora também fecha
+      const b = e.target.closest('[data-novidade], [data-acao]');
+      if (!b) return;
+      this.gravar({ ultimoDia: hojeDia });
+      this.marcarVistas();
+      if (b.dataset.novidade === 'hoje') this.gravar({ escondido: { dia: hojeDia, versao: VERSAO.site } });
+      if (b.dataset.novidade) d.close();
     };
-    d.oncancel = null;   // Esc = Fechar
-    d.onclose = () => { if (rota().aba !== 'assistir') desenhar(); };
+    d.oncancel = null;   // Esc fecha, sem marcar
+    fecharAoClicarFora(d, '.pausa-cartao', () => { d.oncancel?.(); d.close(); });   // a mesma janela das boas-vindas
+    const devolverFoco = lembrarFoco();
+    d.onclose = () => { if (rota().aba !== 'assistir') desenhar(); devolverFoco(); };
     if (!d.open) d.showModal();
     $('.acoes [data-novidade="fechar"]', d)?.focus();
   },

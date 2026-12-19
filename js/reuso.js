@@ -139,9 +139,10 @@ const Reuso = {
 
   // Os "Fiz" que valem neste curso: os dele e os do outro curso, quando o exercício também existe aqui.
   base: id => id.startsWith('m:') ? id.split(':').slice(0, 3).join(':') : id,
-  feitasNoOutro(curso) { return this.irmaos(curso).flatMap(c => Pratica.ver(c.id).feitos.filter(f => this.tem(curso, f.tipo, f.id))); },
+  // Só os registros que valem: um desafio com "Ainda não fiz" depois dele não conta (Pratica.vivos).
+  feitasNoOutro(curso) { return this.irmaos(curso).flatMap(c => Pratica.vivos(c.id).filter(f => this.tem(curso, f.tipo, f.id))); },
   feitas(curso) {
-    const meus = Pratica.ver(curso.id).feitos, ja = new Set(meus.map(f => `${f.tipo}|${this.base(f.id)}`));
+    const meus = Pratica.vivos(curso.id), ja = new Set(meus.map(f => `${f.tipo}|${this.base(f.id)}`));
     return [...meus, ...this.feitasNoOutro(curso).filter(f => { const k = `${f.tipo}|${this.base(f.id)}`; return !ja.has(k) && ja.add(k); })];
   },
   fez(curso, tipo, id) { return this.feitas(curso).some(f => f.tipo === tipo && this.base(f.id) === this.base(id)); },

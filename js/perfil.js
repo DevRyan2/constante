@@ -46,7 +46,6 @@ const Folha = {
     d.innerHTML = `<div class="folha-corpo"><span class="folha-puxador" aria-hidden="true"></span>${html}</div>`;
     history.pushState({ ...history.state, folha: true }, '');   // o "voltar" do celular fecha a folha, e não a página
     d.onclick = e => {
-      if (e.target === d) return this.fechar();
       const link = e.target.closest('a[href^="#"]');
       if (link) { e.preventDefault(); this.ir(link.getAttribute('href')); } else if (e.target.closest('button[data-acao]') && !e.target.closest('[data-sync-status]')) this.fechar();
     };
@@ -59,6 +58,7 @@ const Folha = {
     };
     d.onclose = () => { d.innerHTML = ''; ancora?.setAttribute('aria-expanded', 'false'); if (history.state?.folha) history.back(); };
     ancora?.setAttribute('aria-expanded', 'true');
+    fecharAoClicarFora(d, d, () => this.fechar());
     d.showModal();
     $('.folha-item, .folha-topo', d)?.focus({ preventScroll: true });
   },
@@ -101,12 +101,13 @@ const Perfil = {
         ${itemFolha('Meu perfil', 'pessoa', { ir: '#/perfil', atual: aba === 'perfil' })}
         ${itemFolha('Editar perfil', 'lapis', { acao: 'editarPerfil' })}
         <hr>
+        ${Modo.simples() ? itensDoMenu('perfil').map(([id, nome, ic, ir]) => itemFolha(nome, ic, { ir, atual: aba === (id === 'curriculo' ? 'carreira' : id === 'moldura' ? 'personalizar' : id), ponto: id === 'novidades' && Novidades.temNova() })).join('') : `
         ${itemFolha('Diário', 'nota', { ir: '#/diario', atual: aba === 'diario' })}
         ${itemFolha('Caderno de erros', 'caderno', { ir: '#/caderno', atual: aba === 'caderno' })}
         ${itemFolha('Retrospectiva do mês', 'agenda', { ir: '#/retrospectiva', atual: aba === 'retrospectiva' })}
         ${Comunidade.visivel() ? itemFolha('Comunidade e rank', 'pessoas', { ir: '#/comunidade', atual: aba === 'comunidade' }) : ''}
         ${itemFolha('Novidades', 'faisca', { ir: '#/novidades', ponto: Novidades.temNova(), atual: aba === 'novidades' })}
-        ${itemFolha('O que ele faz', 'ideia', { ir: '#/funcoes', atual: aba === 'funcoes' })}
+        ${itemFolha('O que ele faz', 'ideia', { ir: '#/funcoes', atual: aba === 'funcoes' })}`}
         <hr>
         ${curso ? itemFolha(`Ajustes de ${curso.nome}`, 'ajustes', { ir: `#/${curso.id}/ajustes`, atual: aba === 'ajustes' }) : ''}
         ${itemFolha('Ajustes', 'ajustes', { ir: '#/ajustes', atual: !curso && aba === 'ajustes' })}

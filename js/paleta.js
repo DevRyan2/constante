@@ -19,7 +19,11 @@ const Paleta = {
       { nome: 'Exportar cópia de segurança', icone: 'baixar', fazer: () => Acoes.exportar() },
       { nome: 'Ver atalhos de teclado', icone: 'teclado', extra: '?', fazer: () => Acoes.atalhos() },
     ].filter(Boolean).map(x => ({ grupo: 'Ações', ...x }));
-    const paginas = [...PAGINAS, ...paginasDoPerfil()].map(([id, nome, ic]) => ({ grupo: 'Plataforma', nome, icone: ic, fazer: ir(endereco(null, id)) }));
+    // Modo simples: busca em TUDO, mesmo no que o menu não mostra (as páginas dos menus e todas as funções).
+    // Modo "Mostrar tudo": as páginas da v116.
+    const noMenu = Modo.simples() ? [...itensDoMenu('lateral', { todos: true }), ...itensDoMenu('perfil', { todos: true }).filter(([id]) => id !== 'perfil'), ['perfil', 'Meu perfil', 'pessoa', '#/perfil'], ...(Nuvem.dono || Dono.ligado() ? [['dono', 'Dono', 'ferramenta', '#/dono']] : [])] : [];
+    const paginas = !Modo.simples() ? [...PAGINAS, ...paginasDoPerfil()].map(([id, nome, ic]) => ({ grupo: 'Plataforma', nome, icone: ic, fazer: ir(endereco(null, id)) })) : [...noMenu.map(([, nome, ic, para]) => ({ grupo: 'Plataforma', nome, icone: ic, fazer: ir(para) })),
+      ...FUNCOES.filter(f => !f.menu && funcaoExiste(f) && f.naPagina !== false && !noMenu.some(([id]) => id === f.id)).map(f => ({ grupo: 'Funções', nome: f.titulo, icone: f.icone, fazer: () => experimentar(f) }))];
     if (Missoes.atual()) acoes.push({ grupo: 'Ações', nome: 'Ver as missões da semana', icone: 'bandeira', fazer: () => Acoes.abrirMissoes() });
     const perfil = [{ nome: 'Editar perfil (foto e apelido)', icone: 'lapis', fazer: () => Perfil.editar() }, { nome: 'Personalizar (moldura e título)', icone: 'estrela', fazer: () => Acoes.personalizar() }, ...(Perfil.eu().publico ? [{ nome: 'Copiar link do meu perfil', icone: 'link', fazer: () => Perfil.copiarLink() }] : [])].map(x => ({ grupo: 'Plataforma', ...x }));
     const ajustes = secoesDeAjustes().map(([id, nome, ic, extra]) => ({ grupo: 'Ajustes', nome: `Ajustes: ${nome}`, icone: ic, busca: extra, fazer: ir(`#/ajustes/${id}`) }));
@@ -46,6 +50,7 @@ const Paleta = {
     const d = $('#paleta');
     if (d.open) return d.close();
     d.innerHTML = `<div class="paleta-busca">${icone('lupa')}<input type="text" id="paleta-texto" role="combobox" aria-expanded="true" aria-controls="paleta-lista" aria-label="Ir para" autocomplete="off" spellcheck="false" placeholder="Ir para um curso, página ou aula"><kbd>Esc</kbd></div><div id="paleta-lista" role="listbox" aria-label="Resultados"></div>`;
+    fecharAoClicarFora(d, d, () => d.close());
     d.showModal();
     const campo = $('#paleta-texto');
     campo.oninput = () => this.filtrar(campo.value);
@@ -55,7 +60,6 @@ const Paleta = {
       else if (e.key === 'Enter') { e.preventDefault(); this.usar(this.escolhido); }
     };
     d.onclick = e => {
-      if (e.target === d) return d.close();
       const item = e.target.closest('[role=option]');
       if (item) this.usar(Number(item.dataset.n));
     };

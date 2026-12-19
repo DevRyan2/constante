@@ -149,20 +149,28 @@ function brasas(dias, e) {
 const chamaDaMarca = () => fogo({ dias: 7, classe: 'da-marca' });
 
 /* ---------- comemorações que sabem esperar ---------- */
-// Nunca aparecem em cima de um vídeo, de um foco ou de uma pausa, nem de outra janela: tentam de novo sozinhas.
+// Nunca aparecem em cima de um vídeo, de um foco ou de uma pausa, nem de outra janela, nem com a tela
+// cheia ou com você digitando: tentam de novo sozinhas.
 // Um Pomodoro parado no meio (pausado por você) não segura: ele pode ficar assim por dias.
+// Também traz de volta, no máximo uma vez por dia, as janelas fechadas sem escolha (SemEscolha).
 const Adiados = {
   relogio: null, ESPERA: 2000,
   livre() {
     return !(rota().aba === 'assistir' || Pomodoro.p.status === 'rodando' || Pausa.emPausa?.() && Pomodoro.p.status !== 'parado' || $('dialog[open]') || $('.festa') || Interface.fila.length
-      || BoasVindas.pendente() || document.hidden || document.activeElement?.matches('input[type=text], textarea'));
+      || BoasVindas.esperando() || document.hidden || document.fullscreenElement || document.activeElement?.matches('input[type=text], input[type=search], input[type=url], textarea, [contenteditable]'));
   },
   chamar() { if (!this.relogio) this.relogio = setTimeout(() => this.tentar(), this.ESPERA); },
+  // O que está esperando a vez: o aviso de enfeites (se não foi fechado sem escolha hoje), o fogo novo
+  // ou um "Como foi essa aula?" fechado sem resposta em outro dia.
+  pendentes() {
+    return { resumo: Boolean(Visual.avisoPendente()) && !SemEscolha.hoje('avisoVisual'), estagio: Fogo.pendente(), check: MiniCheck.deOutroDia() };
+  },
   tentar() {
     this.relogio = null;
-    const resumo = Visual.avisoPendente(), estagio = Fogo.pendente();
-    if (!resumo && !estagio || Estado.bloqueado) return;
-    if (this.livre()) { if (resumo) Visual.abrirAviso(); else Fogo.comemorar(); }
-    if (Visual.avisoPendente() || Fogo.pendente()) this.chamar();
+    const { resumo, estagio, check } = this.pendentes();
+    if (!resumo && !estagio && !check || Estado.bloqueado) return;
+    if (this.livre()) { if (resumo) Visual.abrirAviso(); else if (estagio) Fogo.comemorar(); else MiniCheck.retomar(check); }
+    const p = this.pendentes();
+    if (p.resumo || p.estagio || p.check && !$('#janela').open) this.chamar();
   },
 };

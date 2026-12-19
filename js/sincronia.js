@@ -77,6 +77,7 @@ const Comparar = {
     }
     for (const id of Object.keys(d.conquistas)) num(`conquista:${id}`, 1);
     for (const [c, p] of Object.entries(d.praticas)) for (const f of p?.feitos || []) num(`pratica:${c}:${f.tipo}:${f.id}:${f.quando}`, 1);
+    for (const [c, p] of Object.entries(d.praticas)) for (const [id, quando] of Object.entries(p?.desfeitos || {})) num(`desfeito:${c}:${id}`, quando);   // "Ainda não fiz" também é novidade
     for (const p of d.projetos) { num(`projeto:${p.id}`, 1); txt(`projeto:${p.id}`, p.nome); }
     for (const c of d.cartas) { num(`carta:${c.id}`, 1); txt(`carta:${c.id}`, c.texto); }
     for (const [s, x] of Object.entries(d.semanas)) txt(`semana:${s}`, x?.texto);
@@ -272,6 +273,8 @@ const Sincronia = {
     const nuvem = r.dados;
     let texto, la;
     try { texto = await Compactar.abrir(nuvem.conteudo); la = this.abrirDados(texto); } catch (e) { this.falhou({ status: 422, detalhe: `não abri a cópia da nuvem: ${e.message}` }); return 'erro'; }
+    Modo.juntarDaNuvem(la);   // o modo: "tudo" vence, e o menu do simples junta por união (js/descoberta.js)
+    Pratica.juntarDaNuvem(la);   // desafios feitos e "Ainda não fiz": união dos dois lados (js/pratica.js)
     if (la.ingles) { try { DadosIngles.mesclar(await DadosIngles.abrirQualquer(la.ingles)); } catch (e) { console.error('Inglês da nuvem:', e); } }   // o Inglês sempre junta
     const aqui = this.comIngles(), hash = await this.hashDe(aqui), hashLa = await this.hashDe(la), remoto = { texto, nuvem, hash: hashLa };
     if (hashLa === hash) { this.gravar({ uid: eu, revisao: nuvem.revisao, hash }); this.pausado = false; return 'enviar'; }   // iguais: o envio vê que não há nada a mandar
@@ -307,7 +310,8 @@ const Sincronia = {
   ocupado: () => rota().aba === 'assistir' || Estado.dados.pomo?.status === 'rodando' || Boolean($('dialog[open]')) || Boolean(document.activeElement?.matches('input:not([type=checkbox]), textarea')),
 
   // A nuvem está à frente: guarda uma cópia do que está aqui e troca.
-  trazer(remoto, { toques = this.toques, pediu = false, aviso = 'Progresso atualizado com o da nuvem. O que estava aqui ficou em Ajustes > Cópias.' } = {}) {
+  // juntar: os desafios feitos daqui entram junto (união). Só "Voltar para uma versão anterior" troca tudo.
+  trazer(remoto, { toques = this.toques, pediu = false, juntar = true, aviso = 'Progresso atualizado com o da nuvem. O que estava aqui ficou em Ajustes > Cópias.' } = {}) {
     if (!pediu && (this.ocupado() || toques !== this.toques)) {   // espera uma boa hora e confere de novo
       clearTimeout(this.depois);
       this.depois = setTimeout(() => this.enviar({ conferir: true }), this.tempos.ocupado);
@@ -318,7 +322,7 @@ const Sincronia = {
     const { pomo } = Estado.dados;
     let trocou = false;
     this.pausado = true;   // não envia nada durante a troca
-    trocarDados(() => { Estado.importar(remoto.texto, { ingles: 'mesclar' }); Estado.dados.pomo = pomo; Estado.dados.config.nuvemBackup = true; Estado.dados.boasVindas = 'feito'; Estado.primeiraVez = false; Estado.salvar(); trocou = true; }, novo ? 'Pronto: o seu progresso veio da nuvem.' : aviso);
+    trocarDados(() => { Estado.importar(remoto.texto, { ingles: 'mesclar', praticas: juntar ? 'juntar' : 'trocar' }); Estado.dados.pomo = pomo; Estado.dados.config.nuvemBackup = true; Estado.dados.boasVindas = 'feito'; Estado.primeiraVez = false; Estado.salvar(); trocou = true; }, novo ? 'Pronto: o seu progresso veio da nuvem.' : aviso);
     this.pausado = false;
     if (!trocou) return 'erro';
     this.gravar({ uid: Nuvem.usuarioId(), revisao: remoto.nuvem.revisao, hash: remoto.hash, baixadoEm: Date.now(), erro: null, emVoo: '' });
@@ -416,7 +420,7 @@ const Sincronia = {
       if (!atual.ok) return Interface.aviso(this.motivoDe(atual), 'alerta');
       await Nuvem.guardarVersaoAtual();
       if (!this.guardarDaqui()) return Interface.aviso('Sem espaço para guardar a cópia do progresso atual. Exporte um arquivo em Ajustes e apague cópias antigas antes.', 'alerta', { tempo: 10000 });
-      if (this.trazer({ texto, nuvem: { revisao: atual.dados?.revisao || 0 }, hash: '' }, { pediu: true, aviso: 'Pronto: você voltou para a versão anterior.' }) !== 'enviar') return;
+      if (this.trazer({ texto, nuvem: { revisao: atual.dados?.revisao || 0 }, hash: '' }, { pediu: true, juntar: false, aviso: 'Pronto: você voltou para a versão anterior.' }) !== 'enviar') return;
       Estado.dados.escolhaEm = Date.now(); Estado.salvar();
       await this.gravarNaNuvem();
     });

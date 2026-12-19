@@ -13,21 +13,71 @@
 
    Os desafios ficam em cursos/<curso>/desafios-praticos.js (Catalogo.praticos)
    e são liberados POR ASSUNTO (campo requer), como os exercícios.
+
+   "Já fiz este desafio": a frase e o link são opcionais. O desafio fica
+   concluído (com a data) e nunca mais é oferecido: nem nas 3 opções, nem no
+   relâmpago, nem para travar o próximo vídeo. Abrir de novo pela lista e
+   registrar outra vez é "refazer": fica guardado, mas não dá XP nem conta de novo.
+   Em Projetos, a lista "Desafios feitos" tem "Ainda não fiz": o desafio volta
+   para os que faltam e sai do XP, das contas e da Vitrine. Nada é apagado:
+   desfeitos[id] guarda QUANDO você tocou, e o registro de antes disso deixa
+   de valer. Na nuvem, os registros e os desfeitos juntam por união.
+
+   Exercício ("Fiz este exercício" e o "Fiz" da prática): grava pela chave do
+   exercício ('f:id', ou 'm:modelo:cenário' sem a semente dos números), com a
+   data. O +10 XP vem uma vez só por exercício: marcar de novo fica guardado
+   como refeito (conta como prática do dia, sem XP e sem contar de novo).
+   "Ainda não fiz" (desfeitos['exercicio|chave']) tira o exercício das contas,
+   mas não tira o XP já ganho. Antes da versão 16 dos dados, cada toque dava
+   XP: esse XP fica (xpExercicioAntigo guarda até quando valeu a regra antiga).
    ===================================================================== */
 
 const PADRAO_PRATICA = { exercicio: 5, desafio: 12 };
 const XP_PRATICA = { exercicio: 10, desafio: 40 };   // o desafio vale mais que o exercício
 
 const Pratica = {
-  ver: id => Estado.dados.praticas[id] || { feitos: [], adiado: null, opcoes: null },
-  dados: id => Estado.dados.praticas[id] ??= { feitos: [], adiado: null, opcoes: null },
+  ver: id => Estado.dados.praticas[id] || { feitos: [], adiado: null, opcoes: null, desfeitos: {} },
+  dados(id) { const p = Estado.dados.praticas[id] ??= { feitos: [], adiado: null, opcoes: null, desfeitos: {} }; p.desfeitos ??= {}; return p; },
   cada(curso, tipo) {
     const f = Estado.curso(curso.id), n = tipo === 'desafio' ? f.desafioCada : f.praticaCada;
     return Number.isFinite(n) && n >= 0 ? n : PADRAO_PRATICA[tipo];
   },
-  todos: () => Object.entries(Estado.dados.praticas).flatMap(([curso, p]) => (p.feitos || []).map(f => ({ ...f, curso }))),
-  // Para XP, conquistas e totais: o mesmo exercício feito em dois cursos conta uma vez só (js/reuso.js).
-  feitos: () => Reuso.praticas(Pratica.todos()),
+  // A chave do "Ainda não fiz" em desfeitos: o id do desafio, ou 'exercicio|' + o exercício sem a semente dos números.
+  chaveDesfeito: f => f.tipo === 'exercicio' ? `exercicio|${Reuso.base(f.id)}` : f.id,
+  // Um registro vale enquanto não veio um "Ainda não fiz" depois dele.
+  vale: (p, f) => !((f.tipo === 'desafio' || f.tipo === 'exercicio') && (p?.desfeitos?.[Pratica.chaveDesfeito(f)] || 0) >= f.quando),
+  vivos(id) { const p = this.ver(id); return (p.feitos || []).filter(f => this.vale(p, f)); },
+  // Todos os registros, de todos os cursos: os dias em que você praticou (fechar o dia, sequência).
+  // Um "Ainda não fiz" não apaga o dia já praticado. A volta de um desfeito não conta como prática nova.
+  todos: () => Object.entries(Estado.dados.praticas).flatMap(([curso, p]) => (p.feitos || []).filter(f => !f.volta).map(f => ({ ...f, curso }))),
+  // Para conquistas, missões e totais: só o que vale, sem as vezes em que você refez o mesmo desafio,
+  // e cada exercício uma vez só (o mesmo feito em dois cursos também: js/reuso.js).
+  feitos: () => Pratica.distintos(Reuso.praticas(Object.keys(Estado.dados.praticas).flatMap(curso => Pratica.vivos(curso).filter(f => f.tipo === 'exercicio' || !f.refeito).map(f => ({ ...f, curso }))))),
+  // O mesmo exercício marcado mais de uma vez conta uma vez: a primeira. Desafios passam como estão.
+  distintos(lista) {
+    const chave = f => `${Catalogo.cursos[f.curso]?.fonte || f.curso}|${Reuso.base(f.id)}`, primeiro = new Map();
+    for (const f of lista) if (f.tipo === 'exercicio') { const ja = primeiro.get(chave(f)); if (!ja || f.quando < ja.quando) primeiro.set(chave(f), f); }
+    return lista.filter(f => f.tipo !== 'exercicio' || primeiro.get(chave(f)) === f);
+  },
+  // O que dá XP. Desafio: o que conta (feitos). Exercício: a primeira vez de cada um, e "Ainda não fiz" não tira
+  // o XP já ganho. Até Estado.dados.xpExercicioAntigo (o último "Fiz" de exercício antes da versão 16 dos dados),
+  // cada toque em "Fiz" dava XP, mesmo repetido: esse XP fica como estava.
+  // Dados ainda não convertidos (versão 15 ou anterior, como na conferência da migração) seguem a regra antiga inteira.
+  comXP() {
+    const ate = (Estado.dados.versao || 0) < 16 ? Infinity : Estado.dados.xpExercicioAntigo || 0;
+    const exercicios = Reuso.praticas(Object.entries(Estado.dados.praticas).flatMap(([curso, p]) => (p.feitos || []).filter(f => f.tipo === 'exercicio' && !f.refeito && !f.volta).map(f => ({ ...f, curso }))));
+    const primeiros = new Set(this.distintos(exercicios));
+    return [...this.feitos().filter(f => f.tipo !== 'exercicio'), ...exercicios.filter(f => primeiros.has(f) || f.quando <= ate)];
+  },
+  // Já existe algum "Fiz" deste exercício (mesmo com "Ainda não fiz" depois), aqui ou no curso que tem o mesmo?
+  jaRegistrado(curso, id) {
+    const b = Reuso.base(id);
+    return [curso, ...Reuso.irmaos(curso)].some(c => (this.ver(c.id).feitos || []).some(f => f.tipo === 'exercicio' && Reuso.base(f.id) === b && (c === curso || Reuso.tem(curso, 'exercicio', f.id))));
+  },
+  // O desafio está concluído (aqui ou no curso que tem o mesmo)?
+  concluido: (curso, id) => Reuso.fez(curso, 'desafio', id),
+  // Os liberados que você ainda não fez: os únicos que são oferecidos.
+  pendentes(curso) { return this.desafiosLiberados(curso).filter(x => !this.concluido(curso, x.id)); },
   // Onde o bloco atual começou: a última prática que conta (um desafio vale também como exercício).
   inicioDoBloco(curso, tipo) {
     const fs = this.ver(curso.id).feitos.filter(f => tipo === 'exercicio' || f.tipo === 'desafio');
@@ -44,7 +94,7 @@ const Pratica = {
   // { tipo, cada, bloco, feitos (vídeos neste bloco), faltam, devido, temLiberado }
   situacao(curso, tipo) {
     const cada = this.cada(curso, tipo), bloco = this.inicioDoBloco(curso, tipo), feitos = this.videosDesde(curso, bloco);
-    const temLiberado = tipo === 'desafio' ? this.desafiosLiberados(curso).length > 0 : Recomendador.temLiberado(curso);
+    const temLiberado = tipo === 'desafio' ? this.pendentes(curso).length > 0 : Recomendador.temLiberado(curso);
     return { tipo, cada, bloco, feitos, faltam: Math.max(0, cada - feitos), devido: cada > 0 && feitos >= cada, temLiberado };
   },
   // A trava que vale agora, ou null. O desafio vem antes do exercício.
@@ -70,12 +120,14 @@ const Pratica = {
   // 3 opções, as mesmas durante o dia (não mudam a cada clique).
   opcoes(curso, s) {
     const d = this.dados(curso.id), dia = chaveDia();
-    if (d.opcoes?.tipo === s.tipo && d.opcoes.dia === dia && d.opcoes.bloco === s.bloco) return d.opcoes.ids;
+    if (d.opcoes?.tipo === s.tipo && d.opcoes.dia === dia && d.opcoes.bloco === s.bloco) {
+      if (s.tipo !== 'desafio') return d.opcoes.ids;
+      const ainda = d.opcoes.ids.filter(id => !this.concluido(curso, id));   // um desafio concluído nunca volta como opção
+      if (ainda.length) return ainda;
+    }
     let ids = [];
-    if (s.tipo === 'desafio') {
-      const feitos = new Set(Reuso.feitas(curso).map(f => f.id)), lista = this.desafiosLiberados(curso);
-      ids = [...lista.filter(x => !feitos.has(x.id)), ...lista.filter(x => feitos.has(x.id))].slice(0, 3).map(x => x.id);
-    } else {
+    if (s.tipo === 'desafio') ids = this.pendentes(curso).slice(0, 3).map(x => x.id);
+    else {
       // O recomendador de sempre, pedindo 3 diferentes (os assuntos das últimas aulas têm prioridade).
       const historico = [...(Estado.dados.exercicios[curso.id]?.historico || [])];
       for (let i = 0; i < 8 && ids.length < 3; i++) {
@@ -91,24 +143,120 @@ const Pratica = {
   },
   desafio: (curso, id) => (Catalogo.praticos[curso.id] || []).find(x => x.id === id),
 
-  // Registra a prática. O desafio também entra na Vitrine de projetos.
+  // Registra a prática. O desafio também entra na Vitrine de projetos (uma vez só por desafio).
+  // Desafio já concluído = refazer: fica guardado, sem XP e sem contar de novo.
+  // Exercício que já teve um "Fiz" (mesmo desmarcado depois) = refeito: conta como prática do dia, sem XP a mais.
   registrar(curso, tipo, id, { texto = '', link = '', turbinada = false } = {}) {
     const d = this.dados(curso.id), agora = Date.now(), f = { tipo, id, quando: agora, dia: chaveDia() };
     if (texto) f.texto = texto;
     if (link) f.link = link;
     if (turbinada) f.turbinada = true;
+    if (tipo === 'desafio' ? this.concluido(curso, id) : this.jaRegistrado(curso, id)) f.refeito = true;
     d.feitos.push(f);
     d.opcoes = null;
     d.adiado = null;
     if (tipo === 'desafio') {
-      const x = this.desafio(curso, id), jaEsta = Estado.dados.projetos.some(p => p.origem === 'desafio' && p.ref === id && p.curso !== curso.id && Reuso.chaveCaderno(`${p.curso}|d`) === Reuso.chaveCaderno(`${curso.id}|d`));
-      if (!jaEsta) Estado.dados.projetos.push({ id: `d-${agora}`, origem: 'desafio', curso: curso.id, ref: id, nome: x?.titulo || id, data: chaveDia(), descricao: texto, link });
+      const x = this.desafio(curso, id), ja = this.projetoDo(curso, id);
+      if (!ja) Estado.dados.projetos.push({ id: `d-${agora}`, origem: 'desafio', curso: curso.id, ref: id, nome: x?.titulo || id, data: chaveDia(), descricao: texto, link });
+      else { if (texto && !ja.descricao) ja.descricao = texto; if (link && !ja.link) ja.link = link; }   // completa, sem trocar o que você escreveu
     }
     mudou();
+    return f;
+  },
+  // O projeto da Vitrine que veio deste desafio (neste curso ou no que tem o mesmo).
+  projetoDo(curso, id) {
+    const familia = Reuso.chaveCaderno(`${curso.id}|d`);
+    return Estado.dados.projetos.find(p => p.origem === 'desafio' && p.ref === id && Reuso.chaveCaderno(`${p.curso}|d`) === familia);
+  },
+  // O registro que vale de um desafio (ou exercício) concluído (o mais antigo que conta), ou null.
+  registroDe(curso, id, tipo = 'desafio') {
+    const vale = this.vivos(curso.id).filter(f => f.tipo === tipo && Reuso.base(f.id) === Reuso.base(id));
+    const daqui = vale.length ? vale : Reuso.feitasNoOutro(curso).filter(f => f.tipo === tipo && Reuso.base(f.id) === Reuso.base(id));
+    return [...daqui].sort((a, b) => Boolean(a.refeito) - Boolean(b.refeito) || String(a.dia || '').localeCompare(String(b.dia || '')) || a.quando - b.quando)[0] || null;
+  },
+  // A lista "Desafios feitos" (Projetos): um por desafio, com a data da primeira vez que conta.
+  concluidos() {
+    const lista = new Map();
+    for (const cursoId of Object.keys(Estado.dados.praticas)) {
+      const curso = Catalogo.cursos[cursoId];
+      if (!curso) continue;
+      for (const f of this.vivos(cursoId)) {
+        if (f.tipo !== 'desafio') continue;
+        const k = `${curso.fonte || curso.id}|${Reuso.base(f.id)}`, ja = lista.get(k);
+        if (!ja) { lista.set(k, { curso, id: f.id, titulo: this.desafio(curso, f.id)?.titulo || f.id, f, cursos: [curso] }); continue; }
+        if (!ja.cursos.includes(curso)) ja.cursos.push(curso);
+        if (Boolean(f.refeito) < Boolean(ja.f.refeito) || (Boolean(f.refeito) === Boolean(ja.f.refeito) && f.dia < ja.f.dia)) Object.assign(ja, { curso, id: f.id, f });
+      }
+    }
+    return [...lista.values()].sort((a, b) => String(b.f.dia || '').localeCompare(String(a.f.dia || '')) || b.f.quando - a.f.quando);
+  },
+  // Os exercícios feitos (tela Exercícios): um por exercício, com a data da primeira vez que conta.
+  exerciciosFeitos(curso) {
+    const lista = new Map();
+    for (const f of Reuso.feitas(curso)) {
+      if (f.tipo !== 'exercicio') continue;
+      const k = Reuso.base(f.id), ja = lista.get(k);
+      if (!ja || f.quando < ja.quando) lista.set(k, f);
+    }
+    return [...lista.values()].map(f => ({ f, ex: Recomendador.obter(curso, f.id) })).filter(x => x.ex)
+      .sort((a, b) => String(b.f.dia || '').localeCompare(String(a.f.dia || '')) || b.f.quando - a.f.quando);
+  },
+  // "Ainda não fiz": marca a hora em todos os cursos onde o desafio (ou exercício) estava feito. Devolve o que
+  // precisa para voltar atrás (Pratica.voltar). Nada é apagado. No exercício, o XP já ganho fica (comXP).
+  desfazer(curso, id, tipo = 'desafio') {
+    const antes = this.registroDe(curso, id, tipo), agora = Date.now();
+    if (!antes) return null;
+    for (const c of [curso, ...Reuso.irmaos(curso)]) for (const f of this.vivos(c.id)) if (f.tipo === tipo && Reuso.base(f.id) === Reuso.base(id)) this.dados(c.id).desfeitos[this.chaveDesfeito(f)] = agora;
+    mudou();
+    return antes;
+  },
+  // Voltar atrás de um "Ainda não fiz": um registro novo, com o dia, a frase e o link de antes.
+  // Não é um dia novo de prática (volta: true) e o XP volta uma vez só (no exercício, ele nunca saiu: refeito).
+  voltar(curso, id, antes, tipo = 'desafio') {
+    if (!antes || Reuso.fez(curso, tipo, id)) return;
+    const f = { tipo, id: tipo === 'exercicio' ? antes.id : id, quando: Date.now(), dia: antes.dia, volta: true };
+    if (tipo === 'exercicio') f.refeito = true;
+    for (const k of ['texto', 'link', 'turbinada']) if (antes[k]) f[k] = antes[k];
+    this.dados(curso.id).feitos.push(f);
+    mudou();
+  },
+  // A Vitrine esconde (sem apagar) o projeto de um desafio que você marcou como "Ainda não fiz".
+  escondido(p) {
+    if (p.origem !== 'desafio' || !p.ref) return false;
+    const curso = Catalogo.cursos[p.curso];
+    if (!curso || !Object.values(Estado.dados.praticas).some(x => x?.desfeitos?.[p.ref])) return false;
+    return !this.concluido(curso, p.ref);
+  },
+
+  /* ---------- nuvem e backup ---------- */
+  // Os dois lados juntos: vale o corte mais tarde (o XP que cada aparelho já deu por "Fiz" repetido fica).
+  corteXP: (a, b) => Math.max(...[a, b].map(n => Number.isFinite(n) && n > 0 ? n : 0)),
+  limparDesfeitos: x => Object.fromEntries(Object.entries(x && typeof x === 'object' && !Array.isArray(x) ? x : {}).filter(([id, q]) => typeof id === 'string' && Number.isFinite(q) && q > 0)),
+  // Junta dois lados: os registros por união (tipo, id e hora) e, de cada "Ainda não fiz", o mais novo.
+  // O resto (adiado, opções do dia) fica como está em "aqui".
+  juntar(aqui = {}, la = {}) {
+    const fora = { ...(aqui || {}) };
+    for (const [curso, pl] of Object.entries(la || {})) {
+      if (!pl || !Array.isArray(pl.feitos)) continue;
+      const pa = fora[curso];
+      if (!pa || !Array.isArray(pa.feitos)) { fora[curso] = { feitos: [...pl.feitos], adiado: pl.adiado ?? null, opcoes: pl.opcoes ?? null, desfeitos: this.limparDesfeitos(pl.desfeitos) }; continue; }
+      const chave = f => `${f.tipo}|${f.id}|${f.quando}`, ja = new Set(pa.feitos.map(chave));
+      const feitos = [...pa.feitos, ...pl.feitos.filter(f => f && typeof f.id === 'string' && Number.isFinite(f.quando) && !ja.has(chave(f)))].sort((a, b) => a.quando - b.quando);
+      const desfeitos = this.limparDesfeitos(pa.desfeitos);
+      for (const [id, q] of Object.entries(this.limparDesfeitos(pl.desfeitos))) desfeitos[id] = Math.max(desfeitos[id] || 0, q);
+      fora[curso] = { ...pa, feitos, desfeitos };
+    }
+    return fora;
+  },
+  // A nuvem leu a cópia de lá (js/sincronia.js): junta aqui, sem gravar (vai na próxima gravação).
+  juntarDaNuvem(la) {
+    if (!la?.praticas || typeof la.praticas !== 'object' || !Estado.dados?.praticas) return;
+    Estado.dados.praticas = this.juntar(Estado.dados.praticas, la.praticas);
+    Estado.dados.xpExercicioAntigo = this.corteXP(Estado.dados.xpExercicioAntigo, la.xpExercicioAntigo);
   },
 
   /* ---------- contas para XP, ofensiva e conquistas ---------- */
-  xp() { return this.feitos().reduce((t, f) => t + (XP_PRATICA[f.tipo] || 0), 0); },
+  xp() { return this.comXP().reduce((t, f) => t + (XP_PRATICA[f.tipo] || 0), 0); },
   // Praticar de novo em outro curso também é estudar: no dia, conta.
   doDia(dia) { return this.todos().filter(f => f.dia === dia).length; },
   dias() { return this.todos().map(f => f.dia); },
@@ -122,7 +270,7 @@ const Pratica = {
   },
   // Desafio relâmpago: um de 15 min liberado, que muda a cada dia.
   relampago(curso) {
-    const lista = this.desafiosLiberados(curso).filter(x => x.tempo === '15 min');
+    const lista = this.pendentes(curso).filter(x => x.tempo === '15 min');
     return lista.length ? lista[semente(curso.id + chaveDia()) % lista.length] : null;
   },
 };
@@ -151,13 +299,19 @@ function corpoDesafio(curso, x) {
     ${Reuso.linhaDaPratica(curso, 'desafio', x.id)}${Travado.bloco(curso, x, 'd')}`;
 }
 
-// Formulário de registro do desafio: 1 ou 2 frases, link opcional.
-function formularioDesafio(x) {
-  return `<form class="registro-desafio plano-form" data-desafio="${esc(x.id)}">
-    <label class="campo"><span>O que você fez (1 ou 2 frases)</span><textarea name="texto" rows="2" maxlength="300" required placeholder="Fiz um programa que…"></textarea></label>
+// "12 dez de 2026"
+const diaComAno = dia => `${dataCurta(dia)} de ${String(dia).slice(0, 4)}`;
+
+// Formulário do desafio: "Já fiz este desafio". A frase e o link são opcionais.
+// Já concluído: mostra a data, e registrar de novo é refazer (sem XP a mais).
+function formularioDesafio(curso, x) {
+  const antes = Pratica.concluido(curso, x.id) && Pratica.registroDe(curso, x.id);
+  return `<form class="registro-desafio plano-form" data-desafio="${esc(x.id)}" novalidate>
+    ${antes ? `<p class="miudo desafio-feito-linha">${icone('certo', 'ic-linha')}Feito em ${esc(diaComAno(antes.dia))}. Registrar de novo guarda o que você fez, sem XP a mais.</p>` : ''}
+    <label class="campo"><span>O que você fez (opcional, 1 ou 2 frases)</span><textarea name="texto" rows="2" maxlength="300" placeholder="Fiz um programa que…"></textarea></label>
     <label class="campo"><span>Link do GitHub (opcional)</span><input type="url" name="link" placeholder="https://github.com/…"></label>
     ${x.turbinada ? '<label class="liga"><span>Fiz também a versão turbinada</span><input type="checkbox" role="switch" name="turbinada"></label>' : ''}
-    <div class="acoes fim"><button class="botao principal">${icone('certo')}Registrar desafio</button></div>
+    <div class="acoes fim"><button class="botao principal">${icone('certo')}${antes ? 'Registrar de novo' : 'Já fiz este desafio'}</button></div>
   </form>`;
 }
 
@@ -186,7 +340,7 @@ function mostrarEscolhido(curso, s, id) {
   let html;
   if (desafio) {
     const x = Pratica.desafio(curso, id);
-    html = `<h2>${esc(x.titulo)}</h2>${corpoDesafio(curso, x)}${formularioDesafio(x)}`;
+    html = `<h2>${esc(x.titulo)}</h2>${corpoDesafio(curso, x)}${formularioDesafio(curso, x)}`;
   } else {
     const ex = Recomendador.obter(curso, id);
     html = `<h2>${esc(ex.titulo)}</h2>${etiquetasExercicio(curso, ex)}<div class="pratica">${corpoExercicio(curso, ex, 'pratica')}</div>
@@ -201,19 +355,27 @@ function ligarJanelaPratica(d, curso, s) {
     const b = e.target.closest('[data-pratica], [data-pratica-escolher], [data-pratica-fiz]');
     if (!b) return;
     if (b.dataset.praticaEscolher) return mostrarEscolhido(curso, s, b.dataset.praticaEscolher);
-    if (b.dataset.praticaFiz) { Interface.fechar(); Pratica.registrar(curso, 'exercicio', b.dataset.praticaFiz); return Interface.aviso('Prática feita. Pode seguir para o próximo vídeo.', 'certo'); }
+    if (b.dataset.praticaFiz) { Interface.fechar(); const f = Pratica.registrar(curso, 'exercicio', b.dataset.praticaFiz); return Interface.aviso(f.refeito ? 'Prática feita. Você já tinha feito este exercício, então não há XP a mais. Pode seguir para o próximo vídeo.' : 'Prática feita. Pode seguir para o próximo vídeo.', 'certo'); }
     if (b.dataset.pratica === 'voltar') return abrirPratica(curso, { relampago: s.relampago });
     if (b.dataset.pratica === 'adiar') { Pratica.adiar(curso, s); Estado.salvar(); Interface.fechar(); return Interface.aviso('Combinado: a prática fica para amanhã.', 'certo'); }
     if (b.dataset.pratica === 'dificil') { Caderno.diaDificil(curso); Interface.fechar(); mudou(); return Interface.aviso('Tudo bem. Hoje a prática não trava nada.', 'certo'); }
   };
   const form = $('.registro-desafio', d);
+  // "Já fiz": grava na hora, o botão vira "Feito em <data>" e a janela fecha logo depois. Sem festa.
   if (form) form.onsubmit = e => {
     e.preventDefault();
-    const dados = new FormData(form), link = String(dados.get('link') || '').trim();
-    if (link && !/^https?:\/\//.test(link)) return Interface.aviso('O link precisa começar com https://', 'alerta');
-    Interface.fechar();
-    Pratica.registrar(curso, 'desafio', form.dataset.desafio, { texto: String(dados.get('texto') || '').trim(), link, turbinada: Boolean(dados.get('turbinada')) });
-    Interface.aviso('Desafio registrado. Ele já está na sua Vitrine de projetos.', 'certo', { tempo: 6000 });
+    if (form.dataset.feito) return;   // dois toques seguidos: vale um
+    const dados = new FormData(form), link = String(dados.get('link') || '').trim(), id = form.dataset.desafio;
+    if (link && !/^https?:\/\//.test(link)) { $('input[name=link]', form)?.focus(); return Interface.aviso('O link precisa começar com https://', 'alerta'); }
+    const refazendo = Pratica.concluido(curso, id);
+    form.dataset.feito = '1';
+    const f = Pratica.registrar(curso, 'desafio', id, { texto: String(dados.get('texto') || '').trim(), link, turbinada: Boolean(dados.get('turbinada')) });
+    const botao = $('button.principal', form);
+    if (botao) { botao.disabled = true; botao.innerHTML = `${icone('certo')}Feito em ${esc(dataCurta(f.dia))}`; botao.setAttribute('aria-live', 'polite'); }   // a data curta cabe numa linha até no celular pequeno
+    setTimeout(() => {
+      if ($('#janela').open && $('#janela').contains(form)) Interface.fechar();
+      Interface.aviso(refazendo ? 'Registrado de novo, sem XP a mais.' : 'Desafio feito. Ele já está na sua Vitrine de projetos.', 'certo', { tempo: 6000 });
+    }, 900);
   };
 }
 
@@ -259,7 +421,7 @@ function cartaoDesafiosPraticos(curso) {
 function abrirDesafioPratico(curso, id) {
   const x = Pratica.desafio(curso, id);
   if (!x || Recomendador.bloqueio(curso, x)) return;
-  const d = Interface.janela(`<h2>${esc(x.titulo)}</h2>${corpoDesafio(curso, x)}${formularioDesafio(x)}`, { classe: 'larga', aoFechar: desenhar });
+  const d = Interface.janela(`<h2>${esc(x.titulo)}</h2>${corpoDesafio(curso, x)}${formularioDesafio(curso, x)}`, { classe: 'larga', aoFechar: desenhar });
   ligarJanelaPratica(d, curso, { tipo: 'desafio' });
 }
 

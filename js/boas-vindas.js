@@ -4,6 +4,9 @@
    Escolher o curso, assistir ao primeiro vídeo e usar o Pomodoro.
    Tem "Pular". Quem já tem dados neste navegador não vê.
    Estado.dados.boasVindas: null (quem já usava), 'pendente' ou 'feito'.
+   Só "Pular", o X, "Começar" e o link marcam como feito. Esc ou clicar fora
+   só fecham por hoje: ela volta numa abertura do site em outro dia
+   (SemEscolha, em js/util.js).
    ===================================================================== */
 
 const PASSOS_BOAS_VINDAS = [
@@ -14,7 +17,9 @@ const PASSOS_BOAS_VINDAS = [
 
 const BoasVindas = {
   pendente: () => Estado.dados.boasVindas === 'pendente',
-  terminar() { Estado.dados.boasVindas = 'feito'; Estado.salvar(); $('#novidades')?.close(); },
+  // Pendente e não fechada sem escolha hoje: é a vez dela de aparecer.
+  esperando: () => BoasVindas.pendente() && !SemEscolha.hoje('boasVindas'),
+  terminar() { Estado.dados.boasVindas = 'feito'; Estado.salvar(); SemEscolha.limpar('boasVindas'); $('#novidades')?.close(); },
   abrir(i = 0) {
     const d = $('#novidades'), p = PASSOS_BOAS_VINDAS[i], ultimo = i === PASSOS_BOAS_VINDAS.length - 1;
     if (!d || !p) return;
@@ -34,8 +39,9 @@ const BoasVindas = {
       if (b.dataset.bv === 'proximo') return this.abrir(i + 1);
       this.terminar();
     };
-    d.oncancel = () => this.terminar();   // Esc também conta como "Pular"
-    if (!d.open) d.showModal();
+    d.oncancel = () => SemEscolha.marcar('boasVindas');   // Esc (e clicar fora) fecham só por hoje, sem marcar como feito
+    fecharAoClicarFora(d, '.pausa-cartao', () => { d.oncancel?.(); d.close(); });
+    if (!d.open) { const devolverFoco = lembrarFoco(); d.onclose = () => devolverFoco(); d.showModal(); }
     $('[data-bv="proximo"], [data-bv="fim"]', d)?.focus();
   },
 };

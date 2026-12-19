@@ -8,23 +8,40 @@ const temConteudo = c => c.modulos.some(m => m.conta.length);
 const listaDeCursos = () => Object.values(Catalogo.cursos).filter(temConteudo);
 const cursosEmBreve = () => Object.values(Catalogo.cursos).filter(c => !temConteudo(c));
 
-// Páginas da plataforma e páginas de cada curso: [endereço, nome, ícone]
-// Menu lateral: só o essencial. O resto fica no menu do perfil (a bolinha, js/perfil.js), na folha "Mais" e no Ctrl+K.
+// Páginas da plataforma e de cada curso. Dois modos (js/descoberta.js):
+// Modo "Mostrar tudo": o menu da v116, sem nada a mais e sem nada a menos.
 const PAGINAS = [['inicio', 'Início', 'hoje'], ['historico', 'Histórico', 'relogio'], ['estatisticas', 'Estatísticas', 'grafico'], ['conquistas', 'Conquistas', 'trofeu'], ['projetos', 'Projetos', 'bandeira']];
-// As que saíram do menu. A Comunidade só aparece com a nuvem configurada e login feito (js/comunidade.js).
-const paginasDoPerfil = () => [['perfil', 'Meu perfil', 'pessoa'], ['diario', 'Diário', 'nota'], ['caderno', 'Caderno de erros', 'caderno'], ['retrospectiva', 'Retrospectiva do mês', 'agenda'], ['carreira', 'Currículo e portfólio', 'nota'], ...(Comunidade.visivel() ? [['comunidade', 'Comunidade', 'pessoas']] : []), ['novidades', 'Novidades', 'faisca'], ['funcoes', 'O que ele faz', 'ideia'], ['ajustes', 'Ajustes', 'ajustes'], ...(Nuvem.dono || Dono.ligado() ? [['dono', 'Dono', 'ferramenta']] : [])];
+const paginasDoPerfilCompleto = () => [['perfil', 'Meu perfil', 'pessoa'], ['diario', 'Diário', 'nota'], ['caderno', 'Caderno de erros', 'caderno'], ['retrospectiva', 'Retrospectiva do mês', 'agenda'], ['carreira', 'Currículo e portfólio', 'nota'], ...(Comunidade.visivel() ? [['comunidade', 'Comunidade', 'pessoas']] : []), ['novidades', 'Novidades', 'faisca'], ['funcoes', 'O que ele faz', 'ideia'], ['ajustes', 'Ajustes', 'ajustes'], ...(Nuvem.dono || Dono.ligado() ? [['dono', 'Dono', 'ferramenta']] : [])];
+// Modo simples: [endereço, nome, ícone, link], da lista única de funções (js/funcoes.js e js/descoberta.js).
+const paginasDoPerfilSimples = () => [['perfil', 'Meu perfil', 'pessoa', '#/perfil'], ...itensDoMenu('perfil'), ...(Nuvem.dono || Dono.ligado() ? [['dono', 'Dono', 'ferramenta', '#/dono']] : [])];
+const paginasDoPerfil = () => Modo.simples() ? paginasDoPerfilSimples() : paginasDoPerfilCompleto();
 // Barra de baixo do celular: no máximo 5 itens, 4 páginas e o "Mais".
 const BARRA_DO_CURSO = ['hoje', 'aulas', 'exercicios', 'roadmap'], BARRA_DO_INGLES = ['hoje', 'estudar', 'estatisticas', 'configurar'], BARRA_GERAL = ['inicio', 'historico', 'estatisticas', 'conquistas'];
 function barraDeBaixo(curso) {
-  const todas = curso ? abasDo(curso) : PAGINAS, quais = curso ? (ehCursoCartoes(curso) ? BARRA_DO_INGLES : BARRA_DO_CURSO) : BARRA_GERAL;
+  if (!Modo.simples()) {
+    const todas = curso ? abasDo(curso) : PAGINAS, quais = curso ? (ehCursoCartoes(curso) ? BARRA_DO_INGLES : BARRA_DO_CURSO) : BARRA_GERAL;
+    return quais.map(id => todas.find(([x]) => x === id)).filter(Boolean);
+  }
+  if (!curso) { const todas = paginasDoMenu(); return barraGeral().map(id => todas.find(([x]) => x === id)).filter(Boolean); }
+  const todas = abasVisiveis(curso), quais = ehCursoCartoes(curso) ? BARRA_DO_INGLES : BARRA_DO_CURSO;
   return quais.map(id => todas.find(([x]) => x === id)).filter(Boolean);
 }
-// Folha "Mais": as outras páginas. (Novidades e "O que ele faz" ficam só na bolinha do perfil.)
-function abrirMais(el) {
+// Folha "Mais" do modo simples: TUDO que o menu e a barra não mostram, "Ir para…" e "Ver todas as funções".
+function abrirMaisSimples(el) {
+  const { curso, aba } = rota(), item = (nome, ic, ir, atual = false) => itemFolha(nome, ic, { ir, atual });
+  const doCurso = ehCursoCartoes(curso) ? `<h2>${esc(curso.nome)}</h2>${item('Estatísticas', 'grafico', '#/ingles/estatisticas', aba === 'estatisticas')}${item('Ajustes do curso', 'ajustes', '#/ingles/configurar', aba === 'configurar')}${item('Créditos do deck', 'nota', '#/ingles/creditos', aba === 'creditos')}<h2>Geral</h2>${item('Todos os cursos', 'hoje', '#/')}` : curso ? `<h2>${esc(curso.nome)}</h2>${abasVisiveis(curso).some(([id]) => id === 'exercicios') || !abasDo(curso).some(([id]) => id === 'exercicios') ? '' : item('Exercícios', 'codigo', `#/${curso.id}/exercicios`, aba === 'exercicios')}${item('Estatísticas', 'grafico', `#/${curso.id}/estatisticas`, aba === 'estatisticas')}${item('Conquistas', 'trofeu', `#/${curso.id}/conquistas`, aba === 'conquistas')}${item('Histórico', 'relogio', `#/historico/${curso.id}`)}${Ambiente.itens(curso).length ? item('Preparar ambiente', 'ferramenta', `#/${curso.id}/ambiente`, aba === 'ambiente') : ''}${item('Ajustes do curso', 'ajustes', `#/${curso.id}/ajustes`, aba === 'ajustes')}<h2>Geral</h2>${item('Todos os cursos', 'hoje', '#/')}` : '';
+  // As páginas gerais que não estão na barra (mesmo as que o menu do simples não mostra) e as da bolinha (menos Novidades e "O que ele faz").
+  const naBarra = curso ? [] : barraGeral(), todas = onde => itensDoMenu(onde, { todos: true }), ajustes = todas('lateral').filter(([id]) => id === 'ajustes');
+  const paginas = [...todas('lateral').filter(([id]) => !naBarra.includes(id) && id !== 'ajustes' && (!curso || id !== 'inicio')), ...todas('perfil').filter(([id]) => !['novidades', 'funcoes'].includes(id)), ...ajustes];
+  Folha.abrir(`<nav aria-label="Mais páginas">${doCurso}${paginas.map(([id, nome, ic, ir]) => item(nome, ic, ir, !curso && aba === id)).join('')}${itemFolha('Ir para…', 'lupa', { acao: 'paleta' })}${item('Ver todas as funções', 'mais3', '#/funcoes', aba === 'funcoes')}</nav>`, { nome: 'folha-mais', rotulo: 'Mais páginas', ancora: el });
+}
+// Modo "Mostrar tudo": a folha da v116.
+function abrirMaisCompleto(el) {
   const { curso, aba } = rota(), item = (nome, ic, ir, atual = false) => itemFolha(nome, ic, { ir, atual });
   const doCurso = ehCursoCartoes(curso) ? `<h2>${esc(curso.nome)}</h2>${item('Estatísticas', 'grafico', '#/ingles/estatisticas', aba === 'estatisticas')}${item('Ajustes do curso', 'ajustes', '#/ingles/configurar', aba === 'configurar')}${item('Créditos do deck', 'nota', '#/ingles/creditos', aba === 'creditos')}<h2>Geral</h2>${item('Todos os cursos', 'hoje', '#/')}` : curso ? `<h2>${esc(curso.nome)}</h2>${item('Estatísticas', 'grafico', `#/${curso.id}/estatisticas`, aba === 'estatisticas')}${item('Conquistas', 'trofeu', `#/${curso.id}/conquistas`, aba === 'conquistas')}${item('Histórico', 'relogio', `#/historico/${curso.id}`)}${Ambiente.itens(curso).length ? item('Preparar ambiente', 'ferramenta', `#/${curso.id}/ambiente`, aba === 'ambiente') : ''}${item('Ajustes do curso', 'ajustes', `#/${curso.id}/ajustes`, aba === 'ajustes')}<h2>Geral</h2>${item('Todos os cursos', 'hoje', '#/')}` : '';
   Folha.abrir(`<nav aria-label="Mais páginas">${doCurso}${item('Projetos', 'bandeira', '#/projetos', aba === 'projetos')}${item('Diário', 'nota', '#/diario', aba === 'diario')}${Comunidade.visivel() ? item('Comunidade e rank', 'pessoas', '#/comunidade', aba === 'comunidade') : ''}${item('Ajustes', 'ajustes', '#/ajustes', !curso && aba === 'ajustes')}${itemFolha('Ir para…', 'lupa', { acao: 'paleta' })}</nav>`, { nome: 'folha-mais', rotulo: 'Mais páginas', ancora: el });
 }
+function abrirMais(el) { return Modo.simples() ? abrirMaisSimples(el) : abrirMaisCompleto(el); }
 // A primeira é a tela principal: o mapa, se o curso tiver roadmap, ou "Hoje".
 const abasDo = curso => ehCursoCartoes(curso) ? ABAS_INGLES : [
   ...(curso.roadmap ? [['roadmap', 'Mapa', 'mapa']] : []),
@@ -74,9 +91,10 @@ function menuLateral(curso, link, pct) {
   return `<aside class="lateral">
       <a class="marca" href="#/">${chamaDaMarca()}<span>Constante</span></a>
       ${cabeca}
-      <nav aria-label="${curso ? 'Seções do curso' : 'Páginas'}">${(curso ? abasDo(curso) : PAGINAS).map(link).join('')}</nav>
+      <nav aria-label="${curso ? 'Seções do curso' : 'Páginas'}">${(curso ? (Modo.simples() ? abasVisiveis(curso) : abasDo(curso)) : Modo.simples() ? paginasDoMenu() : PAGINAS).map(link).join('')}</nav>
       ${atalhosDeCurso}
       <div class="lateral-base">
+        ${Modo.simples() ? linkVerTodas() : ''}
         <button data-acao="atalhos">${icone('teclado')}<span>Atalhos</span></button>
         <button data-acao="tema">${icone(escuro ? 'sol' : 'lua')}<span>Tema ${escuro ? 'claro' : 'escuro'}</span></button>
       </div>
@@ -105,7 +123,7 @@ function moldura(curso, aba, conteudo) {
   if (['estudar', 'teste', 'conferir'].includes(aba) && ehCursoCartoes(curso)) return `<div class="casca casca-estudo"><main class="tela tela-estudo-ingles">${conteudo}</main></div>`;
   const p = Pomodoro.p, pct = curso ? (ehCursoCartoes(curso) ? DadosIngles.percentual() : Progresso.percentual(curso)) : 0, abas = barraDeBaixo(curso);
   const ativa = aba === 'pesos' ? 'aulas' : aba;
-  const link = ([id, nome, ic]) => `<a href="${endereco(curso, id)}" ${ativa === id ? 'aria-current="page"' : ''}>${icone(ic)}<span>${nome}</span></a>`;
+  const link = ([id, nome, ic, ir]) => `<a href="${esc(!curso && ir ? ir : endereco(curso, id))}" ${ativa === id ? 'aria-current="page"' : ''}>${icone(ic)}<span>${esc(nome)}</span></a>`;
   // Na pausa com a tela de pausa ligada, quem aparece no canto é o indicador "Pausa 03:12" (js/pausa.js).
   const mini = ['hoje', 'inicio'].includes(aba) || p.status === 'parado' || (Pausa.ligada() && Pausa.emPausa()) ? '' : `<div class="mini-pomo fase-${p.fase}"><a href="${curso ? `#/${curso.id}/hoje` : '#/'}"><span>${NOMES_FASE[p.fase]}</span><time class="pomo-tempo">${relogio(Pomodoro.restante())}</time></a><button class="botao-icone" data-acao="pomoAlternar" data-id="mini" aria-label="${p.status === 'rodando' ? 'Pausar' : 'Continuar'}">${icone(p.status === 'rodando' ? 'pausar' : 'iniciar')}</button></div>`;
   return `<div class="casca aba-${aba}">
@@ -150,7 +168,36 @@ const cartaoEmBreve = c => `<div class="curso-cartao breve" style="--c1:${c.core
     <span class="curso-fundo" aria-hidden="true">${iconeCurso(c)}</span><span class="brilho" aria-hidden="true"></span><span class="curso-icone">${iconeCurso(c)}</span><h3>${esc(c.nome)}</h3><p>${esc(c.descricao)}</p>
     <div class="curso-base"><div class="linha"><span>Em breve</span><b>0%</b></div>${barra(0, `Progresso em ${c.nome}`)}</div></div>`;
 
-function telaInicio() {
+// Em cima, UMA ação principal (aula ou cartões) e o foguinho. Embaixo, o resto em ordem de importância:
+// 4 à vista e os outros em "Ver mais". Só no modo simples; o que ele não mostra abre pelo Ctrl+K e pelo "Mais".
+function telaInicioSimples() {
+  const seq = Progresso.sequencia(), t = Progresso.totais(), conquistas = Progresso.listaConquistas(), ganhas = conquistas.filter(c => c.ganhou).length;
+  const perto = Progresso.proximasConquistas(), descanso = Progresso.descansoHoje(), pode = id => Modo.permitido(id);
+  const hora = (nome, valor, chave) => `<div><dt>${nome}</dt><dd>${contar(valor, 'duracao', chave)}</dd></div>`;
+  return `<section class="inicio-hero">
+      <div class="inicio-texto"><p class="data">${dataLonga(chaveDia())}</p>
+        <h1>${saudacao()}. <br>${seq.fechouHoje ? 'O dia de hoje está garantido.' : descanso ? 'Hoje é dia de descansar.' : seq.atual ? `Vamos para o dia ${seq.atual + 1}?` : 'Vamos acender a chama?'}</h1>
+        <p class="suave">${seq.fechouHoje ? (t.hoje ? `Você já estudou ${duracao(t.hoje)} com foco hoje.` : 'Dia fechado. Que tal um Pomodoro para ir além?') : descanso ? 'Sua sequência continua amanhã.' : esc(Progresso.mensagem(ultimoCurso())) || 'Um passo de cada vez. O próximo está pronto para você.'}</p>${fraseDoPorque()}</div>
+      ${acaoPrincipal()}
+    </section>
+    <div class="sem-painel hoje-fogo">${cartaoFoguinho()}</div>
+    ${hojeOrganizado([
+      avisoDoTopo(ultimoCurso()),
+      cartaoRevisoes(),
+      lembreteBackup(),
+      `<section class="inicio-cursos"><div class="titulo-secao"><h2>Seus cursos</h2></div>
+        <div class="cursos">${listaDeCursos().map(cartaoCurso).join('')}${cartaoCursoIngles()}${cursosEmBreve().map(c => cartaoEmBreve({ ...c, cores: [c.cores.escuro.acento, c.cores.escuro.cartao] })).join('')}${EM_BREVE.map(cartaoEmBreve).join('')}</div></section>`,
+      cartaoPomodoro({ local: 'inicio' }),
+      pode('estatisticas') && `<section class="cartao"><div class="titulo-secao"><h2>Horas de foco</h2><a class="link" href="#/estatisticas">Ver estatísticas</a></div>
+        <dl class="quarteto duplo">${hora('Hoje', t.hoje, 'h-hoje')}${hora('Semana', t.semana, 'h-semana')}${hora('Mês', t.mes, 'h-mes')}${hora('Ano', t.ano, 'h-ano')}</dl></section>`,
+      pode('conquistas') && `<section class="cartao"><div class="titulo-secao"><h2>Próximas conquistas</h2><a class="link" href="#/conquistas">${ganhas} de ${conquistas.length} ganhas</a></div>
+        <ul class="perto">${perto.map(c => `<li class="rar-${c.raridade}"><span class="selo-desenho bloqueada">${desenhoConquista(c)}</span><div><div class="linha"><span>${esc(c.nome)}</span><small>${decimal(c.valor)} de ${c.meta}</small></div>${barra(Math.min(100, c.valor / c.meta * 100), c.nome)}</div></li>`).join('') || '<li class="suave">Você ganhou todas.</li>'}</ul></section>`,
+      `<div class="sem-painel">${cartaoNivel()}</div>`,
+      `<section class="cartao"><div class="titulo-secao"><h2>Calendário de constância</h2><span class="suave">Estudo em qualquer curso conta</span></div>${calendario()}</section>`,
+    ], 'ver-mais-inicio')}`;
+}
+// Modo "Mostrar tudo": a tela inicial da v116.
+function telaInicioCompleta() {
   const seq = Progresso.sequencia(), t = Progresso.totais(), conquistas = Progresso.listaConquistas(), ganhas = conquistas.filter(c => c.ganhou).length;
   const perto = Progresso.proximasConquistas(), descanso = Progresso.descansoHoje();
   const hora = (nome, valor, chave) => `<div><dt>${nome}</dt><dd>${contar(valor, 'duracao', chave)}</dd></div>`;
@@ -173,3 +220,4 @@ function telaInicio() {
       <section class="cartao c12"><div class="titulo-secao"><h2>Calendário de constância</h2><span class="suave">Estudo em qualquer curso conta</span></div>${calendario()}</section>
     </div>`;
 }
+function telaInicio() { return Modo.simples() ? telaInicioSimples() : telaInicioCompleta(); }

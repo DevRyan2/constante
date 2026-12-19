@@ -443,7 +443,7 @@ const Progresso = {
   },
   conquistasDeProjetos(c, unica) {
     const feitos = Pratica.feitos(), desafios = feitos.filter(f => f.tipo === 'desafio'), exercicios = feitos.filter(f => f.tipo === 'exercicio');
-    const projetos = Estado.dados.projetos, dados = f => (Catalogo.praticos[f.curso] || []).find(x => x.id === f.id);
+    const projetos = Projetos.lista(), dados = f => (Catalogo.praticos[f.curso] || []).find(x => x.id === f.id);
     return [
       c('maos-na-massa', 'Projetos', 'Mãos na Massa', 'ferramenta', desafios.length, 1, 'desafio prático feito'),
       c('construtor', 'Projetos', 'Construtor', 'ferramenta', desafios.length, 5, 'desafios práticos feitos', 1),

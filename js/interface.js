@@ -170,19 +170,27 @@ const Interface = {
     if (tempo) setTimeout(sair, tempo);
   },
 
-  // Janela central. Fecha com Esc, no X ou clicando fora.
+  // Janela central. Fecha com Esc, no X, nos botões ou clicando fora (veja fecharAoClicarFora).
+  // aoFechar recebe COMO ela fechou: 'botao' (X ou um botão), 'fora' (clique no fundo),
+  // 'esc' ou 'outra' (outra janela tomou o lugar). Janelas que aparecem sozinhas usam isso
+  // para só guardar uma decisão quando a pessoa escolheu de verdade.
   janela(html, { classe = '', aoFechar } = {}) {
     const d = $('#janela');
-    this.fechar();   // se havia outra aberta, termina ela antes
+    this.fechar('outra');   // se havia outra aberta, termina ela antes
+    this.comoFechou = 'botao';
     d.className = classe;
     d.innerHTML = `<button class="botao-icone janela-fechar" data-acao="fecharJanela" aria-label="Fechar">${icone('fechar')}</button>${html}`;
-    d.onclose = () => { if (d.open) return; d.innerHTML = ''; d.onclose = null; aoFechar?.(); };
+    d.oncancel = () => { this.comoFechou = 'esc'; };
+    const devolverFoco = lembrarFoco();
+    d.onclose = () => { if (d.open) return; d.innerHTML = ''; d.onclose = null; d.oncancel = null; aoFechar?.(this.comoFechou); devolverFoco(); };
+    fecharAoClicarFora(d, d, () => this.fechar('fora'));
     d.showModal();
     return d;
   },
   // Fecha e já conclui o que a janela fazia, sem esperar o aviso do navegador.
-  fechar() {
+  fechar(como = 'botao') {
     const d = $('#janela');
+    if (d.onclose) this.comoFechou = como;
     if (d.open) d.close();
     d.onclose?.();
   },
@@ -204,6 +212,8 @@ const Interface = {
       const raridade = Math.max(...conquistas.map(e => e.raridade || 0));
       eventos = [...eventos.filter(e => e.tipo !== 'conquista'), { tipo: 'conquista', grande: true, icone: 'trofeu', conquista: { id: 'varias', ganhou: true, raridade, desenho: 'trofeu' }, figura: conquistas.every(e => e.visual) ? conquistas.find(e => e.raridade === raridade).figura : '', titulo: conquistas.every(e => e.visual) ? `${conquistas.length} itens novos no perfil` : `${conquistas.length} conquistas`, texto: `${nomes}.`, raridade }];
     }
+    // Modo simples: conquistas, molduras e nível avisam baixinho (só a linha de aviso, sem festa nem confete).
+    if (typeof Modo === 'object' && Modo.simples()) eventos = eventos.map(e => ['conquista', 'nivel'].includes(e.tipo) ? { ...e, grande: false, mini: false } : e);
     if (eventos.some(e => e.mini)) this.confete({ quantidade: 40, forca: 0.7 });
     eventos.forEach(e => { if (e.grande) this.fila.push(e); else this.aviso(`${e.titulo}${/[!?.]$/.test(e.titulo) ? '' : '.'} ${e.texto}`, 'fogo'); });
     if (!$('.festa')) this.proximaFesta();

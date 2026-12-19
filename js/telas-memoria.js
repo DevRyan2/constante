@@ -14,6 +14,8 @@ function pedirResumo(curso, v, pedido = false) {
   const { celebrados } = Estado.dados;
   if (!pedido && MiniCheck.oferecer(curso, v)) return;
   if (!apoio().resumo || Estado.verVideo(v).resumo || celebrados.semResumo === chaveDia()) return;
+  // Modo simples: escrever é extra. A janela não abre sozinha; o resumo fica no "Escrever um resumo" (mini-check e janela da aula).
+  if (!pedido && Modo.simples()) return;
   Interface.depoisDaFesta(() => {
     if (!Progresso.visto(curso, v)) return;   // você desfez nesse meio-tempo
     let guardar = true;

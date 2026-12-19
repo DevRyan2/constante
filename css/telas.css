@@ -797,6 +797,14 @@ a.hist-titulo:hover { text-decoration: underline; }
 .sugestoes-projeto { display: grid; gap: 8px; margin-top: 10px; }
 .sugestoes-projeto li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--linha); }
 .sugestoes-projeto small { display: block; color: var(--suave); }
+/* Exercício feito: "Feito em <data>" no lugar do "Fiz este exercício" (sem festa) e a lista dos feitos */
+.feito-grupo { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.botao.feito-em { cursor: default; border-style: dashed; }
+.botao.feito-em:hover { background: transparent; }
+.botao.feito-em:active { transform: none; }
+.botao.feito-em .icone { color: var(--certo); }
+.exercicios-feitos { margin-top: 16px; }
+.exercicios-feitos .botao { white-space: nowrap; flex-shrink: 0; }
 
 /* Estou travado: ajuda em 3 degraus */
 .travado { margin-top: 14px; }
@@ -948,3 +956,28 @@ a.hist-titulo:hover { text-decoration: underline; }
 .sync-tentar { padding: 2px 0; font-size: .92rem; }
 .sync-detalhes { flex-basis: 100%; font-size: .84rem; color: var(--suave); }
 .sync-detalhes code { display: block; margin-top: 4px; padding: 8px 10px; overflow-wrap: anywhere; white-space: normal; }
+
+/* ---------- Modo simples: tela Hoje com uma ação principal, menu e Rotina (js/descoberta.js, js/rotina.js) ---------- */
+/* Os cartões de baixo: um embaixo do outro, os 4 primeiros à vista e o resto em "Ver mais". */
+.hoje-lista { display: flex; flex-direction: column; gap: 18px; margin-top: 18px; min-width: 0; }
+.hoje-lista > * { margin-top: 0; margin-bottom: 0; }
+.hoje-lista .hoje-lista { margin-top: 14px; }
+.hoje-fogo { margin-top: 18px; }
+/* Só um botão cheio na frente: os da lista de baixo ficam com cara de botão comum. */
+.hoje-lista .botao.principal { background: transparent; border-color: var(--acento); color: var(--acento-texto); }
+.hoje-lista .botao.principal:hover:not(:disabled) { background: color-mix(in oklab, var(--acento) 14%, transparent); }
+.ver-mais > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 18px; border-radius: var(--raio); border: 1px dashed var(--linha-forte); color: var(--texto); font-weight: 650; cursor: pointer; list-style: none; }
+.ver-mais > summary::-webkit-details-marker { display: none; }
+.ver-mais > summary small { color: var(--suave); font-weight: 500; }
+.ver-mais > summary .giro { margin-left: auto; }
+.ver-mais > summary:hover { background: var(--cartao); }
+/* "Ver todas as funções" no fim do menu lateral. */
+.lateral-base .ver-todas { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+/* Rotina: as três abas. */
+.abas-rotina { margin-bottom: 18px; }
+.abas-rotina a { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 14px; border-radius: 10px; color: var(--suave); font-weight: 600; font-size: .92rem; text-decoration: none; }
+.abas-rotina a .icone { width: 18px; height: 18px; }
+.abas-rotina a:hover { color: var(--texto); }
+.abas-rotina a[aria-current='page'] { background: var(--cartao); color: var(--texto); box-shadow: 0 1px 3px rgb(0 0 0 / .22); }
+.rotina-corpo { display: flex; flex-direction: column; gap: 18px; }
+.rotina-corpo > * { margin: 0; }

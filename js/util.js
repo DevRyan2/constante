@@ -136,3 +136,70 @@ Number.prototype.fixo = function (casas) {
   }
   return (this < 0 && Number(texto) !== 0 ? '-' : '') + texto;
 };
+
+/* ---------- fechar uma janela clicando fora dela ---------- */
+
+// O único jeito de fechar janelas, folhas e painéis com um clique fora. Só fecha quando o
+// toque ou o clique COMEÇOU e TERMINOU no fundo, fora do painel. Não fecha quando:
+// - o botão foi apertado dentro da janela e solto fora (ex.: ao selecionar um texto);
+// - existe um texto selecionado;
+// - o ponteiro andou mais que alguns pixels (é um arrastar, não um clique);
+// - o "clique" veio do teclado (Enter ou espaço em um botão).
+// Esc, o X e os botões da janela continuam como estão: cada janela cuida deles.
+// "painel" é o elemento visível (ou um seletor dentro do fundo); quando o fundo é o próprio
+// <dialog>, o painel pode ser ele mesmo: a conta é feita pela posição na tela.
+function fecharAoClicarFora(fundo, painel, fechar) {
+  if (!fundo || fundo.foraLigado) return;
+  fundo.foraLigado = true;
+  const MAX_ANDAR = 8;
+  const painelAtual = () => (typeof painel === 'string' ? fundo.querySelector(painel) : painel) || fundo;
+  const estaFora = e => {
+    const p = painelAtual();
+    if (p !== fundo && p.contains(e.target)) return false;
+    const r = p.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  const temSelecao = () => { const s = getSelection?.(); return Boolean(s && !s.isCollapsed && String(s).trim()); };
+  let inicio = null;
+  fundo.addEventListener('pointerdown', e => {
+    inicio = e.isPrimary && e.button === 0 && estaFora(e) ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null;
+  });
+  fundo.addEventListener('pointercancel', () => { inicio = null; });
+  fundo.addEventListener('click', e => {
+    const comeco = inicio;
+    inicio = null;
+    if (!comeco || e.detail === 0 || !estaFora(e)) return;
+    if (Math.hypot(e.clientX - comeco.x, e.clientY - comeco.y) > MAX_ANDAR) return;
+    if (temSelecao()) return;
+    fechar(e);
+  });
+}
+
+// Janelas que aparecem sozinhas (boas-vindas, "Como foi essa aula?", enfeites liberados) e que a
+// pessoa fechou SEM escolher nada (Esc ou clique fora). Fica só neste navegador, fora dos seus
+// dados: não vai para o backup nem para a nuvem. Serve para a janela voltar depois, no máximo
+// uma vez por dia, em vez de sumir para sempre. { nome: { dia: 'AAAA-MM-DD', ...extra } }
+const SemEscolha = {
+  CHAVE: 'constante:sem-escolha',
+  ler() { try { return JSON.parse(localStorage.getItem(this.CHAVE) || '{}') || {}; } catch { return {}; } },
+  gravar(tudo) { try { localStorage.setItem(this.CHAVE, JSON.stringify(tudo)); } catch { /* sem espaço: só volta antes */ } },
+  marcar(nome, extra = {}) { this.gravar({ ...this.ler(), [nome]: { ...extra, dia: chaveDia() } }); },
+  pegar(nome) { return this.ler()[nome] || null; },
+  hoje(nome) { return this.pegar(nome)?.dia === chaveDia(); },
+  limpar(nome) { const tudo = this.ler(); if (nome in tudo) { delete tudo[nome]; this.gravar(tudo); } },
+};
+
+// Guarda onde estava o foco antes de abrir uma janela e devolve depois de fechar. Se a tela foi
+// redesenhada nesse meio-tempo, procura o mesmo botão ou link na tela nova (mesmo id, ação ou endereço).
+function lembrarFoco() {
+  const el = document.activeElement;
+  if (!el || el === document.body) return () => {};
+  const atr = n => el.getAttribute(n), css = v => (window.CSS?.escape ? CSS.escape(v) : v);
+  const seletor = el.id ? `#${css(el.id)}` : atr('data-acao') ? `[data-acao="${css(atr('data-acao'))}"]${atr('data-id') ? `[data-id="${css(atr('data-id'))}"]` : ''}` : atr('href') ? `a[href="${css(atr('href'))}"]` : '';
+  // Um instante depois: o navegador também tenta devolver o foco ao fechar, e não pode desfazer este.
+  return () => setTimeout(() => {
+    if (document.activeElement && document.activeElement !== document.body) return;   // alguém já pôs o foco em outro lugar
+    const alvo = el.isConnected ? el : seletor && [...document.querySelectorAll(seletor)].find(x => x.offsetParent && !x.closest('dialog'));
+    alvo?.focus?.({ preventScroll: true });
+  }, 0);
+}

@@ -6,7 +6,7 @@
 
 // Telas de um curso e telas da plataforma. Estatísticas, conquistas e ajustes servem para os dois.
 const TELAS = { hoje: telaHoje, aulas: telaAulas, roadmap: telaRoadmap, exercicios: telaExercicios, estatisticas: telaEstatisticas, conquistas: telaConquistas, ajustes: telaAjustes, pesos: telaPesos, assistir: telaAssistir, ambiente: telaAmbiente };
-const TELAS_GERAIS = { inicio: telaInicio, diario: telaDiario, estatisticas: telaEstatisticas, conquistas: telaConquistas, projetos: telaProjetos, historico: telaHistorico, ajustes: telaAjustes, dono: telaDono, comunidade: telaComunidade, novidades: telaNovidades, funcoes: telaFuncoes, retrospectiva: telaRetrospectiva, carreira: telaCarreira, perfil: telaPerfil, caderno: telaCaderno, personalizar: telaPersonalizar, u: telaPerfilPublico };
+const TELAS_GERAIS = { inicio: telaInicio, diario: telaDiario, estatisticas: telaEstatisticas, conquistas: telaConquistas, projetos: telaProjetos, historico: telaHistorico, ajustes: telaAjustes, dono: telaDono, comunidade: telaComunidade, novidades: telaNovidades, funcoes: telaFuncoes, rotina: telaRotina, retrospectiva: telaRetrospectiva, carreira: telaCarreira, perfil: telaPerfil, caderno: telaCaderno, personalizar: telaPersonalizar, u: telaPerfilPublico };
 
 // #/ é a tela inicial, #/estatisticas é da plataforma e #/ia/aulas é de um curso.
 // #/git/assistir/a05 é a página do vídeo a05 (id é o terceiro pedaço).
@@ -20,7 +20,9 @@ function rota() {
   // Curso "em breve" (sem vídeos ainda) não abre: volta para a tela inicial.
   const curso = listaDeCursos().find(c => c.id === primeiro) || null;
   // #/u/APELIDO é o perfil público de alguém, e #/ajustes/conta abre os Ajustes já nessa seção.
-  if (!curso) return { curso, aba: TELAS_GERAIS[primeiro] ? primeiro : 'inicio', id: ['u', 'ajustes', 'carreira'].includes(primeiro) ? textoDoEndereco(aba) : '' };
+  // A Rotina (js/rotina.js) é só do modo simples: no "Mostrar tudo", como na v116, o endereço abre a tela inicial.
+  if (primeiro === 'rotina' && !Modo.simples()) primeiro = 'inicio';
+  if (!curso) return { curso, aba: TELAS_GERAIS[primeiro] ? primeiro : 'inicio', id: ['u', 'ajustes', 'carreira', 'rotina'].includes(primeiro) ? textoDoEndereco(aba) : '' };
   const existe = TELAS[aba] && ((['ajustes', 'assistir', 'ambiente'].includes(aba) || (aba === 'pesos' && Dono.ligado())) || abasDo(curso).some(([nome]) => nome === aba));
   return { curso, aba: existe ? aba : abasDo(curso)[0][0], id: ['assistir', 'ajustes'].includes(aba) ? textoDoEndereco(id) : '' };   // sem aba, abre a tela principal do curso
 }
@@ -42,6 +44,8 @@ function desenhar() {
   // Endereço antigo do Histórico, dentro do curso (#/ia/historico): vai para a página própria, já filtrada.
   const [, p1, p2] = location.hash.split('/');
   if (p2 === 'historico' && Catalogo.cursos[p1]) return location.replace(`#/historico/${p1}`);
+  // Modo simples: plano se-então, dia de descanso e melhor horário também abrem na Rotina (#/rotina/plano...).
+  if (Modo.simples() && ABAS_ROTINA.some(([id]) => id === p1)) return location.replace(`#/rotina/${p1}`);
   const { curso, aba, id } = rota(), app = $('#app'), nova = `${curso?.id}/${aba}/${id}`, trocou = nova !== rotaAnterior;
   // Na página do vídeo, redesenhar não pode recriar o player: só as partes de volta dele mudam.
   const video = aba === 'assistir' && curso.porId[id];
@@ -299,11 +303,27 @@ const Acoes = {
   abrirPratica(id) { abrirPratica(Catalogo.cursos[id] || cursoAtual()); },
   abrirRelampago(id) { abrirPratica(Catalogo.cursos[id] || cursoAtual(), { relampago: true }); },
   abrirDesafioPratico(id) { abrirDesafioPratico(cursoAtual(), id); },
+  // "Fiz este exercício": grava uma vez por exercício. O botão vira "Feito em <data>". Sem festa.
   fizExercicio() {
     const curso = cursoAtual(), ex = Recomendador.doDia(curso);
     if (!ex) return;
-    Pratica.registrar(curso, 'exercicio', ex.chave);
-    Interface.aviso('Exercício registrado como feito. Conta como prática.', 'certo');
+    if (Reuso.fez(curso, 'exercicio', ex.chave)) return desenhar();   // dois toques seguidos: vale um
+    const f = Pratica.registrar(curso, 'exercicio', ex.chave);
+    $('#exercicio-feito-em')?.focus();   // o botão tocado sumiu: o foco fica no "Feito em"
+    Interface.aviso(f.refeito ? 'Marcado de novo como feito. O XP deste exercício você já tinha ganhado.' : 'Exercício feito. Conta como prática.', 'certo');
+  },
+  // "Ainda não fiz" (tela Exercícios): pede confirmação. O XP já ganho fica; o aviso tem "Desfazer".
+  async desfazerExercicio(chave) {
+    const curso = cursoAtual(), ex = Recomendador.obter(curso, chave);
+    if (!Reuso.fez(curso, 'exercicio', chave)) return desenhar();
+    if (!await Interface.confirmar('Marcar como não feito?', `"${ex?.titulo || 'Este exercício'}" volta para os que faltam e sai das contas. O XP que você já ganhou fica, e marcar de novo não dá XP a mais.`, 'Ainda não fiz')) return;
+    const antes = Pratica.desfazer(curso, chave, 'exercicio'), doDia = Reuso.base(Recomendador.doDia(curso)?.chave || '') === Reuso.base(chave);
+    // O botão tocado sumiu: o foco vai para o "Fiz este exercício" (o do dia) ou para a lista dos feitos.
+    setTimeout(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      ((doDia ? null : $('.exercicios-feitos > summary')) || $('[data-acao="fizExercicio"]') || $('.exercicios-feitos > summary'))?.focus({ preventScroll: true });
+    }, 0);
+    Interface.aviso('Pronto: o exercício voltou para os que faltam.', 'certo', { tempo: 8000, acoes: [{ texto: 'Desfazer', fazer: () => { Pratica.voltar(curso, chave, antes, 'exercicio'); Interface.aviso('Voltou para os exercícios feitos.', 'certo'); } }] });
   },
   registrarProjeto(id) { janelaProjeto(id || ''); },
   verNovidades() { Novidades.verTodas(); },
@@ -377,6 +397,14 @@ const Acoes = {
   travadoVoltar(chave) { Travado.fechar(chave, 2); },
   refeito(chave) { Travado.refeito(chave); mudou(); Interface.aviso('Boa! Saiu da lista para refazer.', 'certo'); },
   marcarAmbiente(id) { Ambiente.marcar(id); Estado.salvar(); desenhar(); },
+  // "Ainda não fiz" (Projetos > Desafios feitos): pede confirmação e dá para voltar atrás no aviso.
+  async desfazerDesafio(chave) {
+    const [cursoId, ...resto] = String(chave).split('|'), id = resto.join('|'), curso = Catalogo.cursos[cursoId], x = curso && Pratica.desafio(curso, id);
+    if (!curso || !Pratica.concluido(curso, id)) return;
+    if (!await Interface.confirmar('Marcar como não feito?', `"${x?.titulo || id}" volta para os desafios que faltam e sai do XP, das contas e da Vitrine. Nada é apagado: dá para marcar de novo quando quiser.`, 'Ainda não fiz')) return;
+    const antes = Pratica.desfazer(curso, id);
+    Interface.aviso('Pronto: o desafio voltou para os que faltam.', 'certo', { tempo: 8000, acoes: [{ texto: 'Desfazer', fazer: () => { Pratica.voltar(curso, id, antes); Interface.aviso('Voltou para os desafios feitos.', 'certo'); } }] });
+  },
   async removerProjeto(id) {
     if (!await Interface.confirmar('Tirar da vitrine?', 'Só sai desta lista. Os desafios feitos e o XP continuam iguais.', 'Tirar')) return;
     Projetos.remover(id); Estado.salvar(); desenhar();
@@ -605,6 +633,8 @@ const Mudancas = {
   ...MudancasDaCarreira,   // js/telas-carreira.js
   ...MudancasDoIngles,   // js/telas-ingles.js
   descanso(valor) { mudarDescanso(valor); mudou(); },
+  // A chave "Modo simples" de Ajustes > Aparência (js/descoberta.js). Só muda o que aparece, nunca os dados.
+  modoSimples(_, __, el) { Modo.trocar(el.checked ? 'simples' : 'tudo'); },
   lembrar(_, __, el) { Estado.dados.plano.lembrar = el.checked; Estado.salvar(); if (el.checked) liberarLembrete(); },
   // Trocar de curso ou de módulo já sugere o próximo passo dele. Vídeo vazio quer dizer estudo livre.
   pomoCurso(id) { const { modulo, video } = assuntoDe(Progresso.proximo(Catalogo.cursos[id])); Pomodoro.escolherAssunto(id, modulo, video); },
@@ -711,7 +741,6 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-acao]');
-  if (e.target === $('#janela')) return Interface.fechar();   // clique fora da janela
   if (e.target.closest('.marca')) Dono.tocouNaMarca();   // 7 toques no nome do site: modo dono
   if (!el || el.disabled) return;
   Acoes[el.dataset.acao]?.(el.dataset.id, el);
@@ -749,7 +778,7 @@ document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || $('dialog[open]')) return;
   if (e.target.closest('input, textarea, select')) return;
   if (teclaIngles(e)) return;   // sessão de cartões de Inglês: Espaço, 1 a 4, Z e V
-  const tecla = e.key.toLowerCase(), curso = rota().curso, abas = curso ? abasDo(curso) : PAGINAS;
+  const tecla = e.key.toLowerCase(), curso = rota().curso, abas = Modo.simples() ? (curso ? abasVisiveis(curso) : paginasDoMenu()) : curso ? abasDo(curso) : PAGINAS;   // os números seguem o menu que está na tela
   if (tecla === 'p') Acoes.pomoAlternar();
   // Na página do vídeo: N anota o minuto. M e os números ficam desligados, para não sair da aula sem querer.
   else if (rota().aba === 'assistir' && (tecla === 'n' || tecla === 'm' || /^[1-9]$/.test(tecla))) { if (tecla === 'n') { e.preventDefault(); Assistir.anotar(); } }
@@ -759,15 +788,16 @@ document.addEventListener('keydown', e => {
   else if (tecla === 't') Acoes.tema();
   else if (tecla === 'h') location.hash = '#/';
   else if (tecla === '?') Acoes.atalhos();
-  else if (/^[1-9]$/.test(tecla) && abas[tecla - 1]) location.hash = endereco(curso, abas[tecla - 1][0]);
+  else if (/^[1-9]$/.test(tecla) && abas[tecla - 1]) location.hash = (!curso && abas[tecla - 1][3]) || endereco(curso, abas[tecla - 1][0]);
 });
 
 // Boas-vindas de quem nunca usou o site. Quem chegou pelo link de um perfil (#/u/...) vê o perfil primeiro.
 function boasVindasDepois() {
-  if (BoasVindas.pendente() && rota().aba !== 'u') setTimeout(() => { if (BoasVindas.pendente() && rota().aba !== 'u' && !$('dialog[open]')) BoasVindas.abrir(); }, 900);
+  if (BoasVindas.esperando() && rota().aba !== 'u') setTimeout(() => { if (BoasVindas.esperando() && rota().aba !== 'u' && !$('dialog[open]')) BoasVindas.abrir(); }, 900);
 }
 // Aba que o navegador guardou inteira na memória (voltar, reabrir): também conta como abrir o site.
-addEventListener('pageshow', e => { if (e.persisted) { Novidades.mostradaNestaAbertura = false; setTimeout(() => Novidades.talvezMostrar(), 800); } });
+// Modo "Mostrar tudo": as novidades abrem como na v116. Modo simples: só o pontinho na bolinha do perfil.
+addEventListener('pageshow', e => { if (e.persisted && !Modo.simples()) { Novidades.mostradaNestaAbertura = false; setTimeout(() => Novidades.talvezMostrar(), 800); } });
 addEventListener('hashchange', () => { Pomodoro.salvarTrecho(); Estado.salvar(); abrirExercicioConta(); Efeitos.trocarPagina(desenhar); boasVindasDepois(); MiniCheck.mudouTela(); });   // ao mudar de tela, o foco até aqui já aparece nas estatísticas
 // Outra aba mudou o progresso: recarrega daqui para as duas ficarem iguais.
 addEventListener('storage', e => { if (e.key === CHAVE && e.newValue) { Estado.carregar(); if (!$('#janela').open) desenhar(); } });
@@ -886,8 +916,9 @@ function iniciarSite() {
   Selos.cursos();   // a tag (e as insígnias) de cada curso, feitas a partir do catálogo (js/perfil-selos.js)
   Estado.carregar();
   if (Estado.bloqueado) return telaBloqueada();
-  // Primeira visita: boas-vindas, e as novidades desta versão já contam como vistas (são para quem já usava).
-  if (Estado.primeiraVez && Estado.dados.boasVindas == null) { Object.assign(Estado.dados, { boasVindas: 'pendente', versaoVista: VERSAO.site }); Novidades.primeiraVisita(); }
+  // Primeira visita: as novidades desta versão já contam como vistas (são para quem já usava).
+  // Boas-vindas: só no modo "Mostrar tudo", como na v116. Uma instalação nova nasce no simples, que abre direto, sem janela.
+  if (Estado.primeiraVez && Estado.dados.boasVindas == null) { Object.assign(Estado.dados, { boasVindas: Modo.simples() ? 'feito' : 'pendente', versaoVista: VERSAO.site }); Novidades.primeiraVisita(); }
   Estado.copiaDoDia();
   Efeitos.ligar();
 
@@ -930,8 +961,9 @@ function iniciarSite() {
   conferirLembrete();
   // Nuvem (opcional): só faz algo se js/nuvem-config.js estiver preenchido. Nunca trava o site.
   if (Nuvem.configurada()) { Sincronia.ligarEventos(); Comunidade.ligarEventos(); setInterval(() => { if (rota().aba === 'comunidade') Comunidade.atualizar(); }, CACHE_COMUNIDADE); Nuvem.iniciar().then(r => depoisDaNuvem(r)).catch(() => {}); ConfigCursos.atualizar().catch(() => {}); }
-  if (BoasVindas.pendente()) boasVindasDepois();
-  else setTimeout(() => Novidades.talvezMostrar(), 1200);   // em toda abertura, se há novidade de hoje
+  if (BoasVindas.esperando()) boasVindasDepois();
+  else if (!Modo.simples()) setTimeout(() => Novidades.talvezMostrar(), 1200);   // "Mostrar tudo": em toda abertura, se há novidade de hoje (no simples, só o pontinho)
+  Adiados.chamar();   // janelas que esperam a vez (ex.: uma pergunta fechada sem resposta em outro dia)
 
   // De minuto em minuto: confere o lembrete e percebe a virada do dia.
   let diaAberto = chaveDia();

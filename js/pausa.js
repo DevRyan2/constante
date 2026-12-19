@@ -41,12 +41,13 @@ const Pausa = {
       // O botão voltar do celular fecha a tela em vez de sair do site.
       if (!history.state?.pausa && !this.voltando) history.pushState({ ...history.state, pausa: true }, '');
     }
+    this.sincronizar();   // (redesenha o cartão: o foco vai depois)
     $('.pausa-pular', d)?.focus();
-    this.sincronizar();
   },
 
   desenhar() {
     const p = Pomodoro.p, longa = p.fase === 'longa', pausada = p.status === 'pausado';
+    const foco = document.activeElement?.closest?.('#pausa button'), qual = foco && $$('#pausa button').indexOf(foco);   // redesenhar não tira o foco do botão
     $('#pausa').innerHTML = `<div class="pausa-cartao" role="document">
       <span class="pausa-puxador" aria-hidden="true"></span>
       <button class="botao-icone pausa-fechar" data-pausa="fechar" aria-label="Fechar (a pausa continua)">${icone('fechar')}</button>
@@ -62,6 +63,7 @@ const Pausa = {
       </div>
       <p class="miudo">Fechar não cancela a pausa: o tempo continua no canto da tela.</p>
     </div>`;
+    if (foco) $$('#pausa button')[qual]?.focus({ preventScroll: true });
   },
 
   // Fecha a tela. A pausa continua contando.
@@ -168,13 +170,13 @@ const Pausa = {
     d.addEventListener('close', () => this.aoFechar());
     d.addEventListener('cancel', e => { e.preventDefault(); this.fechar(); });   // Esc
     d.addEventListener('click', e => {
-      if (e.target === d) return this.fechar();   // clicou na área escura, fora do cartão
       const b = e.target.closest('[data-pausa]');
       if (!b) return;
       if (b.dataset.pausa === 'fechar') this.fechar();
       else if (b.dataset.pausa === 'pular') this.pular();
       else if (b.dataset.pausa === 'continuar') { Pomodoro.iniciar(); this.desenhar(); }
     });
+    fecharAoClicarFora(d, '.pausa-cartao', () => this.fechar());   // clicou na área escura, fora do cartão
     mini.addEventListener('click', () => this.abrir());
     addEventListener('popstate', () => { this.voltando = false; if (this.aberta()) this.fechar(); });
 
@@ -195,7 +197,8 @@ const Pausa = {
       const dy = e.clientY - inicio.y, cartao = inicio.cartao;
       inicio = null;
       cartao.style.transform = '';
-      if (dy > 80) this.fechar();
+      const s = getSelection?.();
+      if (dy > 80 && !(s && !s.isCollapsed && String(s).trim())) this.fechar();   // selecionando texto não fecha
     };
     d.addEventListener('pointerup', soltar);
     d.addEventListener('pointercancel', soltar);

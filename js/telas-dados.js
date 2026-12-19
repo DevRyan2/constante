@@ -170,11 +170,12 @@ function telaAjustes(curso) {
     aparencia: () => `<section class="cartao"><h2>Aparência</h2>
         <div class="campos"><label class="campo"><span>Tema</span><select data-config="tema"><option value="escuro" ${c.tema === 'escuro' ? 'selected' : ''}>Escuro</option><option value="claro" ${c.tema === 'claro' ? 'selected' : ''}>Claro</option></select></label>
         <label class="campo"><span>Efeitos visuais</span><select data-config="efeitos">${[['auto', 'Seguir o sistema'], ['ligados', 'Ligados'], ['desligados', 'Desligados']].map(([v, n]) => `<option value="${v}" ${c.efeitos === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
-        <p class="miudo">${Efeitos.sistemaCalmo.matches ? 'Seu sistema está pedindo menos movimento. Escolha "Ligados" para ver os efeitos mesmo assim.' : 'Fundo animado, fagulhas e inclinação dos cartões aparecem só em tela grande com mouse.'}</p></section>`,
+        <p class="miudo">${Efeitos.sistemaCalmo.matches ? 'Seu sistema está pedindo menos movimento. Escolha "Ligados" para ver os efeitos mesmo assim.' : 'Fundo animado, fagulhas e inclinação dos cartões aparecem só em tela grande com mouse.'}</p>
+        <label class="liga"><span>Modo simples</span><input type="checkbox" role="switch" ${Modo.simples() ? 'checked' : ''} data-mudou="modoSimples"></label></section>`,
     avisos: () => `<section class="cartao"><h2>Notificações e novidades</h2>
         ${chaveLiga('Notificações do sistema', 'pomodoro.notificar', p.notificar && Aviso.permitido(), `No fim do foco e da pausa. ${notificacoes}`)}
-        ${chaveLiga('Mostrar novidades ao abrir o site', 'mostrarNovidades', c.mostrarNovidades !== false, 'No dia de uma atualização, uma janela curta conta o que mudou. Dá para fechar ou esconder até o fim do dia.')}
-        ${chaveLiga('Dica do dia na tela Hoje', 'dicaDoDia', c.dicaDoDia !== false, 'Uma função do site por dia, com um botão para experimentar.')}
+        ${Modo.simples() ? '' : `${chaveLiga('Mostrar novidades ao abrir o site', 'mostrarNovidades', c.mostrarNovidades !== false, 'No dia de uma atualização, uma janela curta conta o que mudou. Dá para fechar ou esconder até o fim do dia.')}
+        ${chaveLiga('Dica do dia na tela Hoje', 'dicaDoDia', c.dicaDoDia !== false, 'Uma função do site por dia, com um botão para experimentar.')}`}
         ${chaveLiga('Mini-check depois do vídeo', 'miniCheck', c.miniCheck !== false, 'Três toques para dizer se entendeu, com um começo de frase para anotar. Uma vez por vídeo, e nunca durante o Pomodoro.')}
         ${numero('Lembrar da cópia de segurança a cada', 'lembrarBackupDias', c.lembrarBackupDias, 0, 90, 'dias')}<p class="miudo">O lembrete da cópia é uma linha discreta na tela inicial e em Hoje. Use 0 para desligar. O lembrete do horário de estudo fica em Avançado > Plano.</p>
         <div class="acoes"><button class="botao" data-acao="verNovidades">${icone('faisca')}Ver novidades</button><a class="botao" href="#/funcoes">${icone('ideia')}O que o Constante faz</a></div></section>`,

@@ -76,7 +76,7 @@ const chamadaInicial = () => `<section class="cartao passo no-inicio chamada">
     <div class="acoes"><button class="botao principal" data-acao="verCursos">${icone('seta')}Ver os cursos</button></div>
   </section>`;
 
-function cartaoPasso(curso, { inicio = false } = {}) {
+function cartaoPasso(curso, { inicio = false, extra = '' } = {}) {
   const passo = passoDeAgora(curso), fechou = Progresso.sequencia().fechouHoje, { prox } = passo, foco = focoDeAgora();
   const detalhes = !prox ? '' : prox.video
     ? `<button class="botao" data-acao="video" data-id="${prox.video.id}">${icone('certo')}Já assisti</button><button class="botao" data-acao="abrirVideo" data-id="${prox.video.id}">${icone('nota')}Anotações</button>`
@@ -88,7 +88,7 @@ function cartaoPasso(curso, { inicio = false } = {}) {
     ${foco ? `<p class="passo-foco" role="status">${foco.linha}</p>` : ''}
     <div class="acoes">${botaoCinco()}${botaoDificil()}${inicio ? '' : detalhes}</div>
     <p class="miudo estado">${fechou ? `${icone('certo')}<span>O dia de hoje está garantido. O que vier agora é extra.</span>` : Progresso.descansoHoje() ? `${icone('lua')}<span>Hoje é seu descanso. Estudar é opcional.</span>` : `${icone('fogo')}<span>Para fechar o dia: ${regraEmTexto()}.</span>`}</p>
-    ${seguinte ? `<p class="miudo">Prefere seguir nos vídeos? O próximo é ${nomeDaAula(curso, seguinte, esc(seguinte.titulo), 'link')}</p>` : ''}
+    ${seguinte ? `<p class="miudo">Prefere seguir nos vídeos? O próximo é ${nomeDaAula(curso, seguinte, esc(seguinte.titulo), 'link')}</p>` : ''}${extra}
   </section>`;
 }
 // Versão pequena, para o painel das outras telas.
@@ -129,12 +129,13 @@ function avisoDoTopo(curso) {
   if (Progresso.descansoHoje()) return faixaGentil('lua', 'Hoje é seu dia de descanso', 'Descansar faz parte do plano. Sua sequência continua amanhã de onde está.', hoje.descanso ? '<button class="botao" data-acao="desfazerDescanso">Desfazer</button>' : '');
   const carta = Progresso.cartaChegou(), semana = Progresso.semanaParaOlhar();
   if (carta) return faixaGentil('enviar', 'Chegou uma carta sua', `Você escreveu em ${dataCurta(carta.criada)} para ler agora.`, `<button class="botao principal" data-acao="lerCarta" data-id="${esc(carta.id)}">Abrir a carta</button>`);
-  if (semana) return faixaGentil('agenda', 'Vamos olhar a semana?', 'Um minuto para ver o que você fez e escolher a próxima meta.', '<button class="botao" data-acao="pularSemana">Pular</button><button class="botao principal" data-acao="olharSemana">Olhar</button>');
-  if (a.plano && !plano.criadoEm && !adiado('plano')) return faixaGentil('agenda', 'Monte seu plano em um minuto', 'Decidir antes a hora e o lugar ajuda muito a começar. Funciona assim: "Se eu terminar o jantar, então eu estudo 25 minutos no quarto".', `<button class="botao" data-acao="adiar" data-id="plano">Depois</button><button class="botao principal" data-acao="editarPlano">Montar meu plano</button>`);
+  if (semana && Modo.permitido('diario')) return faixaGentil('agenda', 'Vamos olhar a semana?', 'Um minuto para ver o que você fez e escolher a próxima meta.', '<button class="botao" data-acao="pularSemana">Pular</button><button class="botao principal" data-acao="olharSemana">Olhar</button>');
+  // Modo simples: os convites para escrever (plano, porquê, semana) não aparecem (só no "Mostrar tudo", como na v116).
+  if (a.plano && !plano.criadoEm && !adiado('plano') && Modo.permitido('plano')) return faixaGentil('agenda', 'Monte seu plano em um minuto', 'Decidir antes a hora e o lugar ajuda muito a começar. Funciona assim: "Se eu terminar o jantar, então eu estudo 25 minutos no quarto".', `<button class="botao" data-acao="adiar" data-id="plano">Depois</button><button class="botao principal" data-acao="editarPlano">Montar meu plano</button>`);
   // O lembrete de backup não entra nesta fila: é uma linha discreta à parte (lembreteBackup, em telas-plataforma.js).
   const escala = avisoEscala(curso);
   if (escala) return escala;
-  if (a.porque && !porque.texto.trim() && !adiado('porque')) return faixaGentil('coracao', 'Por que você está estudando?', 'Uma frase já serve. Ela aparece na tela inicial e nos dias difíceis.', `<button class="botao" data-acao="adiar" data-id="porque">Depois</button><a class="botao principal" href="#/diario">Escrever</a>`);
+  if (a.porque && !porque.texto.trim() && !adiado('porque') && Modo.permitido('plano')) return faixaGentil('coracao', 'Por que você está estudando?', 'Uma frase já serve. Ela aparece na tela inicial e nos dias difíceis.', `<button class="botao" data-acao="adiar" data-id="porque">Depois</button><a class="botao principal" href="#/diario">Escrever</a>`);
   return '';
 }
 
