@@ -304,7 +304,7 @@ A janela aparece **toda vez que a página é carregada no dia da novidade**, com
 | `cursos/ia/matematica-dados.js` | Matemática, NumPy e Pandas |
 | `cursos/ia/projetos.js` | Mini-projetos que fecham as fases |
 | `cursos/python.js` | Python: lê as aulas e os exercícios de Python do curso de IA, sem copiar |
-| `cursos/ingles/deck/` | O deck público do Inglês: `indice.json` e um arquivo por nível (gerados, não edite à mão) |
+| `cursos/ingles/deck/` | O deck público do Inglês: `indice.json` e um arquivo por nível do vocabulário, mais `colecoes.json`, `slang.json` e `phrasal.json` (gerados, não edite à mão) |
 | `cursos/LEIA-ME.md` | Os três jeitos de fazer um curso e como funciona o reaproveitamento |
 | `cursos/git.js` | Git e GitHub: os 13 vídeos em lista de texto, o que cada um ensina, missões e "Falta aprender" |
 | `cursos/git-exercicios.js` | Exercícios e desafios de Git, sem terminal (o terminal é opcional) |
@@ -313,6 +313,7 @@ A janela aparece **toda vez que a página é carregada no dia da novidade**, com
 | `cursos/ia/ambiente.js`, `cursos/git-ambiente.js`, `cursos/javascript-ambiente.js` | O checklist do *Preparar ambiente* de cada curso |
 | `cursos/ia/desafios-praticos.js`, `cursos/git-desafios-praticos.js`, `cursos/javascript-desafios-praticos.js` | Desafios práticos (mini-projetos) e as habilidades de *O que eu já sei fazer* |
 | `ferramentas/gerar-deck.py` | Gera o deck público do Inglês a partir da fonte particular |
+| `ferramentas/gerar-colecoes.py` | Gera as coleções Slang e Phrasal verbs (e o `colecoes.json`) a partir das fontes particulares |
 | `ferramentas/importar-playlist.py` | Transforma o link de uma playlist do YouTube nas linhas da lista |
 | `js/catalogo.js` | Recebe os cursos, confere e calcula os pesos |
 | `js/reuso.js` | Curso feito com o conteúdo de outro: monta, guarda e conta cada coisa uma vez só |
@@ -390,6 +391,16 @@ Como funciona por dentro: `cursos/LEIA-ME.md`.
 
 Um curso de outro tipo: em vez de vídeos, **cartões de vocabulário com repetição espaçada**, no estilo do Anki, tudo no navegador. São 5.200 cartões (4.362 palavras, do A1 ao B2), um por sentido da palavra. O endereço é `#/ingles`.
 
+- **Três coleções:** *Vocabulário* (os 5.200 cartões acima), *Slang* (720 gírias e expressões de hoje, por Tier S, A, B e C, com 336 de produção) e *Phrasal verbs* (360, do A1 ao B2, só reconhecimento).
+  - **O que estudar** (`#/ingles/colecoes`, também em *Ajustes do curso* e no Ctrl+K): marque as coleções e os níveis ou Tiers. Há os atalhos "Tudo", "Só vocabulário", "Só slang" e "Só phrasal", e até 5 atalhos com nome seu.
+  - O filtro só escolhe a fila de hoje e nunca muda um cartão. As revisões de coleções desmarcadas esperam e voltam quando você marca de novo; o Hoje mostra quantas estão esperando.
+  - **Novos:** um limite por dia para tudo junto, com as coleções marcadas se revezando (vocabulário, slang, phrasal). Em *Ajustes do curso* dá para pôr um limite próprio por coleção.
+  - **Ordem dos novos:** o vocabulário como antes. O phrasal começa no seu nível (sem nível, do A1) e segue o Rank dentro do nível. O slang segue o Rank.
+  - **Irmãs:** duas palavras novas com o mesmo termo (dois sentidos de "pick up", ou a mesma expressão no vocabulário e no slang) não aparecem no mesmo dia; a segunda fica para outro dia. Pode ser desligado; as revisões nunca esperam por isso.
+  - O teste de nível e os "conhecidos por estimativa" valem só para o vocabulário. O "Já sei" vale para qualquer coleção.
+  - **Conteúdo vulgar ou ofensivo** (86 expressões do slang): aparece normalmente, com um selo discreto. Em *Ajustes do curso*, "Esconder conteúdo vulgar e ofensivo" tira esses cartões da fila e das contagens, sem apagar nada.
+  - **Cartões:** a mesma família visual do vocabulário. Slang: a expressão, o sentido em português e em inglês, o exemplo, Registro, Região e Status, a origem e o uso. No "Say it" você escreve a gíria: vale qualquer variante separada por "/". Phrasal: o verbo numa frase, o sentido, a definição e Separável, Transitivo e Registro.
+
 - **Dois modos.** *Reconhecimento*, em todos os cartões: você vê a palavra e lembra o significado. *Produção*, em 1.260 cartões: você escreve a palavra que falta na frase, e o site confere, sem ligar para maiúsculas ou espaços a mais. A produção de um cartão só aparece no dia seguinte ao primeiro estudo dele. Cada modo tem o próprio estado.
 - **FSRS-6** (`js/fsrs.js`) decide quando cada cartão volta, com os parâmetros padrão e meta de 90% de acerto, que pode ir de 80% a 97%. Os 4 botões (*Errei, Difícil, Bom, Fácil*) mostram quando o cartão volta.
 - **Por dia:** 10 novos (0 a 50) e até 100 revisões (ou sem limite), em *Ajustes do curso*. A meta do dia (10 cartões) conta como dia de estudo na sequência e nas missões. Cada cartão vale 1 XP, até 30 XP por dia.
@@ -414,9 +425,11 @@ Um curso de outro tipo: em vez de vídeos, **cartões de vocabulário com repeti
 - **Teclado:** `Espaço` vira o cartão, `1` a `4` respondem, `J` marca "já sei", `Z` desfaz e `V` ouve.
 - **O deck é público e igual para todos** (`cursos/ingles/deck/`, um arquivo por nível, carregado só quando precisa e guardado para usar sem internet). **O progresso é seu:** fica no navegador (`constante:ingles`), no arquivo de *Exportar tudo* e, se você ligar, no backup da nuvem. Nunca vai para o perfil público, o rank ou a ficha.
 - **Dois aparelhos:** com o backup na nuvem ligado, o Inglês dos dois é juntado cartão por cartão (vale a revisão mais recente) e nada é apagado. As 3 últimas cópias ficam em *Ajustes do curso > Cópias do Inglês*.
-- **Créditos e licença:** na tela *Créditos do deck*. O conteúdo do deck é compartilhado sob a licença CC BY-SA 4.0.
+- **Créditos e licença:** na tela *Créditos do deck*. O vocabulário é compartilhado sob a licença CC BY-SA 4.0. Slang e Phrasal verbs são conteúdo próprio do Constante.
 
 **Atualizar o deck:** edite a fonte (`notas-privadas/deck-fonte/deck-ingles-fonte.json`, fora do GitHub) e rode `python ferramentas/gerar-deck.py`. A ferramenta confere a fonte e publica só os 22 campos permitidos. Quando algo muda, ela sobe a versão do deck. Cartão alterado mantém o ID e o histórico. Cartão que saiu fica oculto (o histórico continua guardado) e volta se voltar ao deck. Depois rode `python ferramentas/subir-versao.py`. Para só conferir a fonte: `--conferir`.
+
+**Atualizar Slang e Phrasal verbs:** edite as fontes (`deck-slang-fonte.json` e `deck-phrasal-fonte.json`, na mesma pasta particular) e rode `python ferramentas/gerar-colecoes.py`. Ela confere as fontes (IDs, Ranks, Tiers, níveis), gera `slang.json`, `phrasal.json` e `colecoes.json`, sobe a versão só da coleção que mudou e recusa publicar se algum arquivo citar a pasta particular. Cada coleção é baixada só quando está marcada e fica guardada para usar sem internet. Depois rode `python ferramentas/subir-versao.py`.
 
 ## Adicionar um curso
 

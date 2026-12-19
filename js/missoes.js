@@ -75,7 +75,7 @@ const TIPOS_MISSAO = {
     conta: (a, b) => DadosIngles.dias().filter(d => d >= a && d <= b).length, pode: () => DadosIngles.dados().revisoes.length > 0 },
   palavras: { icone: 'idioma', padrao: 5, familia: 'ingles', texto: n => `Aprender ${n} palavras novas de Inglês`, dica: 'Cartões novos que você viu pela primeira vez.',
     conta: (a, b) => Object.values(DadosIngles.dados().cartoes).filter(x => x.inicio && noPeriodo(x.inicio, a, b)).length,
-    pode: n => DadosIngles.dados().revisoes.length > 0 && DadosIngles.dados().config.novosDia > 0 && Object.keys(DadosIngles.dados().cartoes).length + n <= (DeckIngles.indice?.total || 5200) },
+    pode: n => DadosIngles.dados().revisoes.length > 0 && DadosIngles.dados().config.novosDia > 0 && Object.keys(DadosIngles.dados().cartoes).length + n <= (COLECOES_INGLES.reduce((s, c) => s + DeckIngles.totalColecao(c), 0) || 5200) },   // as 3 coleções contam
   plano: { icone: 'agenda', padrao: 1, texto: n => n === 1 ? 'Começar no horário do plano 1 vez' : `Começar no horário do plano ${n} vezes`, dica: 'O horário do seu plano se-então.',
     conta: (a, b) => somaDosDias(a, b, d => Estado.dados.dias[d]?.plano ? 1 : 0), pode: () => apoio().plano && Boolean(Estado.dados.plano.criadoEm && Estado.dados.plano.hora) },
 };

@@ -56,6 +56,7 @@
   --bg: #0b1120; --surface: #111827; --surface-soft: #182234; --text: #e5edf7; --muted: #9aa9bd; --border: #2b3a50;
   --blue: #93c5fd; --blue-soft: #15233a; --answer: #5eead4; --answer-soft: #102b2a;
   --amber: #fbbf24; --amber-soft: #2b2412; --amber-border: #66531a; --purple: #c4b5fd; --purple-soft: #241d3a; --purple-border: #514274;
+  --pink: #f9a8d4; --pink-soft: #35182b; --orange: #fdba74; --orange-soft: #352212;
   --sombra-cartao: 0 8px 30px rgba(0, 0, 0, .22);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -64,6 +65,7 @@
   --bg: #f4f7fb; --surface: #ffffff; --surface-soft: #f8fafc; --text: #172033; --muted: #667085; --border: #e3e8ef;
   --blue: #2563eb; --blue-soft: #eff6ff; --answer: #0f766e; --answer-soft: #ecfdf5;
   --amber: #a16207; --amber-soft: #fffbeb; --amber-border: #fde68a; --purple: #7c3aed; --purple-soft: #f5f3ff; --purple-border: #ddd6fe;
+  --pink: #be185d; --pink-soft: #fdf2f8; --orange: #b45309; --orange-soft: #fff7ed;
   --sombra-cartao: 0 8px 30px rgba(15, 23, 42, .07);
 }
 .cartao-ingles, .cartao-ingles * { box-sizing: border-box; }
@@ -256,3 +258,78 @@
 .teste-niveis .barra { background: var(--surface-soft); border: 1px solid var(--border); }
 .teste-niveis .barra span { background: var(--blue); }
 .ingles-nivel-ajustes h3 { margin: 16px 0 6px; font-size: 1rem; }
+
+/* Coleções: "O que estudar", atalhos, o filtro no Hoje e nas estatísticas. Cor de cada coleção nos dois temas. */
+.col-vocab { --cor-col: var(--acento-texto); }
+.col-slang { --cor-col: #F472B6; } [data-tema='claro'] .col-slang { --cor-col: #BE185D; }
+.col-phrasal { --cor-col: #FDBA74; } [data-tema='claro'] .col-phrasal { --cor-col: #B45309; }
+.chips-ingles { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-ingles { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--linha-forte); background: var(--cartao); color: var(--texto); font: inherit; font-weight: 600; cursor: pointer; }
+.chip-ingles:hover { border-color: var(--acento); }
+.chip-ingles.ativo { background: color-mix(in oklab, var(--acento) 18%, var(--cartao)); border-color: var(--acento); }
+.chip-ingles:focus-visible, .chip-marca:focus-within { outline: 3px solid var(--texto); outline-offset: 2px; }
+.chip-ingles small { color: var(--suave); font-weight: 500; }
+.chip-par { display: inline-flex; align-items: center; }
+.chip-par .chip-ingles { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.chip-apagar { display: grid; place-items: center; width: 44px; min-height: 44px; border: 1px solid var(--linha-forte); border-left: 0; border-radius: 0 999px 999px 0; background: var(--cartao); color: var(--suave); cursor: pointer; }
+.chip-apagar svg { width: 16px; height: 16px; }
+.chip-apagar:hover { color: var(--texto); }
+.chip-marca input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chip-marca { position: relative; }
+.ingles-atalhos { display: grid; gap: 12px; margin-bottom: 16px; }
+.ingles-atalhos h2 { margin: 0; }
+.atalho-novo { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.atalho-novo .campo { flex: 1 1 220px; }
+.atalho-novo .botao { min-height: 44px; }
+.colecoes-ingles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; margin-bottom: 16px; }
+.colecao-caixa { display: grid; gap: 12px; align-content: start; border: 2px solid var(--linha); border-top: 5px solid color-mix(in oklab, var(--cor-col) 45%, var(--linha)); }
+.colecao-caixa.marcada { border-color: var(--cor-col); }
+.colecao-marca { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; min-height: 44px; }
+.colecao-marca input { width: 26px; height: 26px; flex: none; margin: 2px 0 0; accent-color: var(--cor-col); }
+.colecao-marca b { display: block; font-size: 1.2rem; color: var(--cor-col); }
+.colecao-marca small { display: block; color: var(--suave); margin-top: 2px; }
+.colecao-numeros { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; }
+.colecao-numeros b { font-size: 1.2rem; }
+.colecao-grupos { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 0; }
+.colecao-grupos legend { font-size: .86rem; color: var(--suave); margin-bottom: 6px; padding: 0; }
+.ingles-filtro-hoje .titulo-secao { flex-wrap: wrap; gap: 10px; }
+.ingles-filtro-hoje h2 { margin: 0; overflow-wrap: anywhere; }
+.ingles-por-colecao { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.ingles-por-colecao li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.selo-colecao { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: .78rem; font-weight: 800; color: var(--cor-col); border: 1px solid var(--cor-col); }
+.ingles-esperando { margin: 10px 0 0; }
+.filtro-estat { margin: -4px 0 16px; }
+.ingles-colecoes-ajustes h3 { margin: 14px 0 4px; font-size: 1rem; }
+.ingles-colecoes-ajustes .campo.em-linha { grid-template-columns: 1fr 80px auto; }
+.ingles-colecoes-ajustes .liga { margin-top: 16px; }
+.ingles-colecoes-ajustes .campo.em-linha input { min-height: 44px; }
+
+/* Etapa 4 (Prompt C): selo discreto de slang vulgar ou ofensivo, no canto do cartão, junto do nível. */
+.cartao-ingles .card-selos { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.cartao-ingles .selo-vulgar { display: inline-flex; align-items: center; border-radius: 999px; padding: 4px 9px; font-size: 11px; line-height: 1; font-weight: 700; letter-spacing: .04em;
+  color: var(--amber); border: 1px solid var(--amber-border); background: transparent; }
+
+/* Etapa 5 (Prompt C): cartões de Slang e Phrasal verbs, na mesma família do vocabulário. */
+.cartao-ingles .mode-slang { color: var(--pink); background: var(--pink-soft); }
+.cartao-ingles .mode-phrasal { color: var(--orange); background: var(--orange-soft); }
+.cartao-ingles .tier { min-width: 26px; justify-content: center; }
+.cartao-ingles .tier-S { color: var(--answer); background: var(--answer-soft); border-color: transparent; }
+.cartao-ingles .tier-A { color: var(--blue); background: var(--blue-soft); border-color: transparent; }
+.cartao-ingles .tier-B { color: var(--purple); background: var(--purple-soft); border-color: transparent; }
+.cartao-ingles .tier-C { color: var(--amber); background: var(--amber-soft); border-color: transparent; }
+.cartao-ingles .ci-contexto { color: var(--muted); font-size: 13px; letter-spacing: .02em; margin-top: 10px; overflow-wrap: anywhere; }
+.cartao-ingles .ci-pt-frente { color: var(--text); font-size: clamp(24px, 6vw, 32px); line-height: 1.25; font-weight: 750; overflow-wrap: anywhere; }
+.cartao-ingles .ci-termo-verso { color: var(--blue); font-size: clamp(22px, 5vw, 28px); line-height: 1.2; font-weight: 800; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.cartao-ingles .answer-pt { color: var(--answer); font-size: clamp(28px, 6.5vw, 40px); line-height: 1.15; font-weight: 850; letter-spacing: -.02em; margin-top: 10px; overflow-wrap: anywhere; }
+.cartao-ingles .ci-sentido-en { color: var(--muted); font-size: 16px; line-height: 1.45; margin-top: 10px; }
+.cartao-ingles .ci-pilulas { justify-content: flex-start; margin: 0 0 4px; }
+.cartao-ingles .ci-pilulas small { font-size: 12px; opacity: .85; }
+.cartao-ingles .ci-pilulas b { color: var(--text); font-weight: 650; }
+.cartao-ingles .tri-grid { display: grid; gap: 10px; margin-top: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cartao-ingles .tri-grid .mini-block { padding: 11px 10px; font-size: 14px; }
+.cartao-ingles .ci-verso-slang .cloze-recap .typed-result, .cartao-ingles .ci-verso-phrasal .cloze-recap .typed-result { margin-top: 0; }
+@media (max-width: 480px) {
+  .cartao-ingles .tri-grid { grid-template-columns: 1fr; gap: 8px; }
+  .cartao-ingles .tri-grid .mini-block { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .cartao-ingles .tri-grid .section-label { margin: 0; }
+}

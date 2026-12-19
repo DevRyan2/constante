@@ -5,11 +5,13 @@
    (localStorage 'constante:ingles'), e no seu backup. O deck é público;
    o progresso não vai para o perfil, o rank nem a ficha pública.
 
-   Formato na memória (formato 1; dados na versão 2, com "já sei" e o teste de nível):
-     versao   -> 2 (a 1 não tinha "já sei" nem o bloco nivel; ao gravar a 2 pela primeira vez, uma cópia da 1 fica guardada)
+   Formato na memória (formato 1; dados na versão 3: "já sei", teste de nível e as coleções slang e phrasal):
+     versao   -> 3 (a 1 não tinha "já sei" nem o bloco nivel; a 2 não tinha o bloco colecoes. Ao gravar a versão nova
+                 pela primeira vez, uma cópia intocada da antiga fica guardada: "antes-da-versao-3")
      config   -> retencao, novosDia, revisoesDia (0 = sem limite), intervaloMax, voz (antigo, sem uso), ordem, metaDia,
                  lembrar, lerFrente, lerVerso, lerProducao, semVoz (leitura automática)
-     cartoes  -> por ID do deck: { n: nível, o: posição, r: estado do reconhecimento, p: estado da produção, inicio: ms do 1º estudo,
+     cartoes  -> por ID do deck (ENG-000123 vocabulário, SL0001 slang, PV0001 phrasal: a coleção sai do prefixo):
+                 { n: nível (vocabulário e phrasal) ou Tier (slang), o: posição (Rank nas coleções novas), r: estado do reconhecimento, p: estado da produção, inicio: ms do 1º estudo,
                  s: 'ativo' | 'suspenso' | 'conhecido' ("já sei": presumida conhecida, sem FSRS), nota, adiado: dia, dificil: ms,
                  sabe: de onde veio o "já sei" ('b' botão, 't' teste de nível, 'c' conferido), sEm: ms em que o "já sei" mudou }
                  (o estado de cada modo está descrito em js/fsrs.js; sem estado = cartão novo)
@@ -22,6 +24,10 @@
                    testes: [{ em, nivel, pct: { A1: 0-1 | null }, faixa: { A1: [min, max] }, perguntas, acertos }] (histórico),
                    conferir: { dia, n } ("Conferir o que já sei" de hoje), convite: '' | 'visto',
                    aplicado: { em, antes: { inicial, estimados }, ids: { id: registro de antes | 0 } } (para desfazer), mudouEm }
+     colecoes -> o filtro "O que estudar" e os ajustes das coleções:
+                 { filtro: { vocab: [níveis marcados], slang: [Tiers marcados], phrasal: [níveis marcados] } (vazio = coleção desmarcada),
+                   atalhos: [{ nome, filtro }] (até 5, da pessoa), limites: { vocab, slang, phrasal } (novos por dia; null = sem limite próprio),
+                   irmaos: true (não mostrar dois novos com o mesmo termo no mesmo dia), esconderVulgar: false, mudouEm }
      mudouEm  -> quando mudou pela última vez (backup na nuvem e mesclagem)
 
    Guardado (no navegador, no backup e na nuvem) no formato 2, compacto (Pacote, abaixo):
@@ -37,9 +43,11 @@ const LIMITES_INGLES = { retencao: [0.8, 0.97], novosDia: [0, 50], revisoesDia: 
 
 const configInglesPadrao = () => ({ retencao: 0.9, novosDia: 10, revisoesDia: 100, intervaloMax: 365, voz: 'en-US', ordem: 'frequencia', metaDia: 10, lembrar: false,
   lerFrente: true, lerVerso: true, lerProducao: true, semVoz: false });   // leitura automática (a voz e a velocidade ficam só no aparelho: js/voz-ingles.js)
-const VERSAO_DADOS_INGLES = 2;
+const VERSAO_DADOS_INGLES = 3;
+const filtroTudo = () => ({ vocab: [...NIVEIS_INGLES], slang: [...TIERS_SLANG], phrasal: [...NIVEIS_INGLES] });
+const colecoesIniciais = () => ({ filtro: filtroTudo(), atalhos: [], limites: { vocab: null, slang: null, phrasal: null }, irmaos: true, esconderVulgar: false, mudouEm: 0 });
 const nivelInglesInicial = () => ({ inicial: '', estimados: [], testes: [], conferir: { dia: '', n: 0 }, convite: '', aplicado: null, mudouEm: 0 });
-const inglesInicial = () => ({ formato: 1, versao: VERSAO_DADOS_INGLES, criadoEm: Date.now(), config: configInglesPadrao(), cartoes: {}, revisoes: [], extra: { dia: '', novos: 0 }, deck: { versao: 0, vistoEm: 0, removidos: [] }, nivel: nivelInglesInicial(), mudouEm: 0 });
+const inglesInicial = () => ({ formato: 1, versao: VERSAO_DADOS_INGLES, criadoEm: Date.now(), config: configInglesPadrao(), cartoes: {}, revisoes: [], extra: { dia: '', novos: 0 }, deck: { versao: 0, vistoEm: 0, removidos: [] }, nivel: nivelInglesInicial(), colecoes: colecoesIniciais(), mudouEm: 0 });
 
 /* ---------- formato 2 (compacto) ----------
    cartoes -> [[id, n, o, s, r, p, inicio, adiado, dificil, w, nota, sabe, sEm], ...]
@@ -100,8 +108,8 @@ const DadosIngles = {
       if (bruto && bruto.formato !== 2 && Object.keys(bruto.cartoes || {}).length && !Object.keys(localStorage).some(k => k.startsWith(CHAVE_INGLES_COPIA) && k.endsWith(':formato-1'))) {
         try { localStorage.setItem(`${CHAVE_INGLES_COPIA}${Date.now()}:formato-1`, texto); } catch { /* sem espaço: o formato 1 continua legível de qualquer jeito */ }
       }
-      // Versão 1 dos dados com progresso: na primeira gravação na versão 2, o texto de agora vira uma cópia (nada muda só por abrir).
-      this.textoDaVersao1 = bruto && !(bruto.versao >= 2) && (Object.keys(bruto.cartoes || {}).length || bruto.linhas || bruto.revisoes?.length) ? texto : null;
+      // Dados de uma versão antiga com progresso: na primeira gravação na versão nova, o texto de agora vira uma cópia (nada muda só por abrir).
+      this.textoAntigo = bruto && !(bruto.versao >= VERSAO_DADOS_INGLES) && (Object.keys(bruto.cartoes || {}).length || bruto.linhas || bruto.revisoes?.length) ? texto : null;
       this.d = this.limpar(Pacote.desempacotar(bruto));
     }
     catch (erro) { console.error('Progresso de Inglês ilegível:', erro); this.d = inglesInicial(); this.ilegivel = true; }
@@ -113,9 +121,9 @@ const DadosIngles = {
     if (this.ilegivel) return;   // não grava por cima do que não conseguiu ler
     if (mudou) this.d.mudouEm = Date.now();
     this.cache = null;
-    if (this.textoDaVersao1) {   // migração: guarda a versão 1 intocada antes de gravar a 2
-      try { localStorage.setItem(`${CHAVE_INGLES_COPIA}${Date.now()}:antes-da-versao-2`, this.textoDaVersao1); this.textoDaVersao1 = null; }
-      catch (erro) { console.error('Sem espaço para a cópia da versão 1:', erro); Interface.aviso('Sem espaço no navegador para guardar a cópia de antes da atualização. Nada foi gravado: exporte um backup em Ajustes.', 'alerta'); return; }
+    if (this.textoAntigo) {   // migração: guarda a versão antiga intocada antes de gravar a nova
+      try { localStorage.setItem(`${CHAVE_INGLES_COPIA}${Date.now()}:antes-da-versao-${VERSAO_DADOS_INGLES}`, this.textoAntigo); this.textoAntigo = null; }
+      catch (erro) { console.error('Sem espaço para a cópia da versão antiga:', erro); Interface.aviso('Sem espaço no navegador para guardar a cópia de antes da atualização. Nada foi gravado: exporte um backup em Ajustes.', 'alerta'); return; }
     }
     try { localStorage.setItem(CHAVE_INGLES, Pacote.texto(this.d)); }
     catch (erro) { console.error('Não consegui salvar o Inglês:', erro); Interface.aviso('O navegador não deixou salvar o progresso de Inglês. Exporte um backup em Ajustes.', 'alerta'); }
@@ -137,7 +145,7 @@ const DadosIngles = {
     const cartoes = {};
     for (const [id, x] of Object.entries(d.cartoes || {})) {
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(id) || !x || typeof x !== 'object') continue;
-      const y = { n: NIVEIS_INGLES.includes(x.n) ? x.n : '', o: Number.isFinite(x.o) ? x.o : 0, s: ['ativo', 'suspenso', 'conhecido'].includes(x.s) ? x.s : 'ativo' };
+      const y = { n: gruposDaColecao(colecaoDoId(id)).includes(x.n) ? x.n : '', o: Number.isFinite(x.o) ? x.o : 0, s: ['ativo', 'suspenso', 'conhecido'].includes(x.s) ? x.s : 'ativo' };
       for (const m of ['r', 'p']) if (estadoOk(x[m])) y[m] = x[m];
       if (typeof x.nota === 'string' && x.nota.trim()) y.nota = x.nota.slice(0, 300);
       if (/^\d{4}-\d{2}-\d{2}$/.test(x.adiado || '')) y.adiado = x.adiado;
@@ -155,8 +163,28 @@ const DadosIngles = {
     d.deck.removidos = (Array.isArray(d.deck.removidos) ? d.deck.removidos : []).filter(x => typeof x === 'string');
     d.versao = VERSAO_DADOS_INGLES;
     d.nivel = this.limparNivel(d.nivel);
+    d.colecoes = this.limparColecoes(d.colecoes);
     return d;
   },
+  limparFiltro(f) {
+    const base = filtroTudo(), novo = {};
+    for (const col of COLECOES_INGLES) { const g = gruposDaColecao(col); novo[col] = Array.isArray(f?.[col]) ? g.filter(x => f[col].includes(x)) : base[col]; }
+    return novo;
+  },
+  limparColecoes(v) {
+    const c = completar(colecoesIniciais(), v && typeof v === 'object' ? v : {});
+    c.filtro = this.limparFiltro(c.filtro);
+    c.atalhos = (Array.isArray(c.atalhos) ? c.atalhos : []).filter(a => a && typeof a.nome === 'string' && a.nome.trim()).slice(0, 5).map(a => ({ nome: a.nome.trim().slice(0, 30), filtro: this.limparFiltro(a.filtro) }));
+    const lim = {}; for (const col of COLECOES_INGLES) { const n = c.limites?.[col]; lim[col] = n === null || n === '' || n === undefined || !Number.isFinite(Number(n)) ? null : Math.round(limitar(Number(n), 0, 50)); }
+    c.limites = lim;
+    c.irmaos = c.irmaos !== false;
+    c.esconderVulgar = c.esconderVulgar === true;
+    if (!Number.isFinite(c.mudouEm)) c.mudouEm = 0;
+    return c;
+  },
+  // O filtro "O que estudar" e os ajustes das coleções.
+  colecoes() { return this.dados().colecoes; },
+  filtro() { return this.dados().colecoes.filtro; },
   limparNivel(v) {
     const n = completar(nivelInglesInicial(), v && typeof v === 'object' ? v : {}), ehNivel = x => NIVEIS_INGLES.includes(x);
     if (!ehNivel(n.inicial)) n.inicial = '';
@@ -224,21 +252,25 @@ const DadosIngles = {
   hoje: () => chaveDia(),
   diaDe: ms => chaveDia(new Date(ms)),
   // Respostas de um dia (todas as linhas), calculado uma vez por mudança.
-  porDia() {
-    if (this.cache?.porDia) return this.cache.porDia;
+  // col: só uma coleção ('vocab', 'slang' ou 'phrasal'); sem col, todas (XP, dia de estudo, missões: tudo é Inglês).
+  porDia(col = '') {
+    const chave = `porDia${col}`;
+    if (this.cache?.[chave]) return this.cache[chave];
     const mapa = {};
     for (const l of this.dados().revisoes) {
-      const dia = this.diaDe(l[0]), x = mapa[dia] ??= { respostas: 0, novos: 0, revisoes: 0, acertos: 0, emRevisao: 0, ms: 0, ids: new Set() };
+      const c = colecaoDoId(l[1]);
+      if (col && c !== col) continue;
+      const dia = this.diaDe(l[0]), x = mapa[dia] ??= { respostas: 0, novos: 0, revisoes: 0, acertos: 0, emRevisao: 0, ms: 0, ids: new Set(), novosCol: {}, novosIds: new Set() };
       x.respostas++; x.ms += Math.min(l[7] || 0, 120000);
-      if (l[5] === 0) x.novos++;
+      if (l[5] === 0) { x.novos++; x.novosCol[c] = (x.novosCol[c] || 0) + 1; x.novosIds.add(l[1]); }
       if (l[5] === 2) { x.emRevisao++; if (l[3] > 1) x.acertos++; }
       if (l[5] === 2 || l[5] === 3) x.revisoes++;
       x.ids.add(`${l[1]}|${l[2]}`);
     }
-    (this.cache ??= {}).porDia = mapa;
+    (this.cache ??= {})[chave] = mapa;
     return mapa;
   },
-  doDia(dia = this.hoje()) { return this.porDia()[dia] || { respostas: 0, novos: 0, revisoes: 0, acertos: 0, emRevisao: 0, ms: 0, ids: new Set() }; },
+  doDia(dia = this.hoje(), col = '') { return this.porDia(col)[dia] || { respostas: 0, novos: 0, revisoes: 0, acertos: 0, emRevisao: 0, ms: 0, ids: new Set(), novosCol: {}, novosIds: new Set() }; },
   // A meta do dia (padrão: 10 cartões respondidos) fecha o dia de estudo, como uma prática.
   cumpriuMeta(dia = this.hoje()) { return this.doDia(dia).respostas >= this.config().metaDia; },
   dias() { return Object.keys(this.porDia()); },
@@ -254,7 +286,7 @@ const DadosIngles = {
     }
     return maior;
   },
-  suspensosDoNivel(nivel) { return Object.values(this.dados().cartoes).filter(x => x.n === nivel && x.s === 'suspenso').length; },
+  suspensosDoNivel(nivel) { return this.doVocab().filter(x => x.n === nivel && x.s === 'suspenso').length; },
   // XP: 1 por cartão, até 30 por dia. Recalculado do histórico, como o resto do XP.
   xp() { return Object.values(this.porDia()).reduce((t, x) => t + Math.min(x.respostas * XP_INGLES.cartao, XP_INGLES.tetoDia), 0); },
   xpDoDia(dia) { return Math.min(this.doDia(dia).respostas * XP_INGLES.cartao, XP_INGLES.tetoDia); },
@@ -262,15 +294,18 @@ const DadosIngles = {
   /* ---------- situação dos cartões ---------- */
 
   // Cartões aprendidos sobre o total do deck, em %. É a "barra" do curso.
-  percentual() { const total = DeckIngles.indice?.total || 5200; return Math.min(100, this.contar().aprendidas / total * 100); },
-  niveisComProgresso() { return new Set(Object.values(this.dados().cartoes).filter(x => x.r || x.p || x.s !== 'ativo').map(x => x.n).filter(Boolean)); },
+  // A barra do curso é a do vocabulário (os 5.200 cartões do A1 ao B2).
+  percentual() { const total = DeckIngles.indice?.total || 5200; return Math.min(100, this.contar('vocab').aprendidas / total * 100); },
+  // Só os registros do vocabulário (as funções abaixo decidem quais níveis do vocabulário baixar).
+  doVocab() { return Object.entries(this.dados().cartoes).filter(([id]) => colecaoDoId(id) === 'vocab').map(([, x]) => x); },
+  niveisComProgresso() { return new Set(this.doVocab().filter(x => x.r || x.p || x.s !== 'ativo').map(x => x.n).filter(Boolean)); },
   // Onde a fila de novos está agora (posição do próximo cartão novo de reconhecimento).
   ordemDeNovos() {
-    const vistos = Object.entries(this.dados().cartoes).filter(([, x]) => x.r || x.s !== 'ativo').map(([, x]) => x.o);
+    const vistos = this.doVocab().filter(x => x.r || x.s !== 'ativo').map(x => x.o);
     return vistos.length ? Math.max(...vistos) + 1 : 1;
   },
   nivelDeNovos() {
-    for (const n of NIVEIS_INGLES) { const feitos = Object.values(this.dados().cartoes).filter(x => x.n === n && (x.r || x.s !== 'ativo')).length; if (feitos < DeckIngles.total(n)) return n; }
+    for (const n of NIVEIS_INGLES) { const feitos = this.doVocab().filter(x => x.n === n && (x.r || x.s !== 'ativo')).length; if (feitos < DeckIngles.total(n)) return n; }
     return 'B2';
   },
   // Nome do estado para estatísticas: novo, aprendendo (inclui reaprendendo), jovem (< 21 d), maduro (>= 21 d).
@@ -280,19 +315,26 @@ const DadosIngles = {
   aprendida: x => x?.r?.e === 'revisao' || x?.r?.e === 'reaprendendo',
   dominada: x => x?.r?.e === 'revisao' && (x.r.vence - x.r.ultima) / FSRS.DIA >= 21,
   presumida: x => x?.s === 'conhecido',
-  contar() {
-    if (this.cache?.contar) return this.cache.contar;
-    const t = { novo: 0, aprendendo: 0, jovem: 0, maduro: 0, suspensos: 0, conhecidos: 0, aprendidas: 0, dominadas: {}, aprendidasNivel: {}, presumidasNivel: {} };
-    for (const n of NIVEIS_INGLES) { t.dominadas[n] = 0; t.aprendidasNivel[n] = 0; t.presumidasNivel[n] = 0; }
+  // Sem col: todas as coleções (conquistas de palavras, currículo, estatísticas "Tudo"). Com col: só ela.
+  // Os mapas por nível (aprendidasNivel, dominadas, presumidasNivel) são do grupo da coleção: no total, só do vocabulário
+  // (a barra do curso, "A1 Dominado" e "Palavras por nível" continuam do vocabulário). porGrupo: aprendidas por nível ou Tier.
+  contar(col = '') {
+    const chave = `contar${col}`;
+    if (this.cache?.[chave]) return this.cache[chave];
+    const grupos = gruposDaColecao(col || 'vocab'), t = { novo: 0, aprendendo: 0, jovem: 0, maduro: 0, suspensos: 0, conhecidos: 0, aprendidas: 0, dominadas: {}, aprendidasNivel: {}, presumidasNivel: {}, comRegistro: 0 };
+    for (const n of grupos) { t.dominadas[n] = 0; t.aprendidasNivel[n] = 0; t.presumidasNivel[n] = 0; }
     for (const [id, x] of Object.entries(this.dados().cartoes)) {
-      if (this.removido(id)) continue;
+      if (this.removido(id) || this.escondido(id)) continue;   // escondido: some das contagens, o estado fica guardado
+      const c = colecaoDoId(id), doGrupo = c === (col || 'vocab') && x.n in t.aprendidasNivel;
+      if (col && c !== col) continue;
+      if (x.r || x.s !== 'ativo') t.comRegistro++;
       if (x.s === 'suspenso') t.suspensos++;
-      if (x.s === 'conhecido') { t.conhecidos++; if (x.n) t.presumidasNivel[x.n]++; }
+      if (x.s === 'conhecido') { t.conhecidos++; if (doGrupo) t.presumidasNivel[x.n]++; }
       for (const m of ['r', 'p']) if (x[m]) t[this.fase(x[m])]++;
-      if (this.aprendida(x)) { t.aprendidas++; if (x.n) t.aprendidasNivel[x.n]++; }
-      if (this.dominada(x) && x.n) t.dominadas[x.n]++;
+      if (this.aprendida(x)) { t.aprendidas++; if (doGrupo) t.aprendidasNivel[x.n]++; }
+      if (this.dominada(x) && doGrupo) t.dominadas[x.n]++;
     }
-    return (this.cache ??= {}).contar = t;
+    return (this.cache ??= {})[chave] = t;
   },
 
   /* ---------- a fila de estudo ---------- */
@@ -306,10 +348,16 @@ const DadosIngles = {
     return { novos: Math.max(0, c.novosDia + extra - feito.novos), revisoes: c.revisoesDia ? Math.max(0, c.revisoesDia - feito.revisoes) : Infinity };
   },
   // Monta a fila de hoje: { aprendendo: [...], revisoes: [...], novos: [...] }, cada item { id, modo, vence }.
+  // Só entram os cartões do filtro "O que estudar". Os de fora NUNCA mudam: as revisões deles ficam esperando (esperando = quantas).
   fila(agora = Date.now()) {
     const hoje = this.hoje(), fimDoDia = dataDaChave(somarDias(hoje, 1)).setHours(0, 0, 0, 0), lim = this.limites(hoje), cartoes = this.dados().cartoes;
     const aprendendo = [], revisoes = [], novos = [], novosP = [];
+    let esperando = 0;
     for (const [id, x] of Object.entries(cartoes)) {
+      if (!this.noFiltro(id, x)) {
+        if (x.s === 'ativo' && !(x.adiado > hoje) && !this.removido(id) && !this.escondido(id)) for (const m of ['r', 'p']) if (x[m] && x[m].vence < fimDoDia) esperando++;
+        continue;
+      }
       if (!this.disponivel(id, x, hoje)) continue;
       for (const modo of ['r', 'p']) {
         const e = x[modo];
@@ -318,40 +366,135 @@ const DadosIngles = {
         else aprendendo.push({ id, modo, vence: e.vence });
       }
       const c = DeckIngles.cartao(id);
-      if (c?.producao && !x.p && this.producaoLiberada(x, hoje)) novosP.push({ id, modo: 'p', vence: 0, desde: x.inicio });
+      if (c?.producao && !x.p && this.producaoLiberada(x, hoje)) novosP.push({ id, modo: 'p', vence: 0, desde: x.inicio, col: colecaoDoId(id) });
     }
     revisoes.sort((a, b) => a.vence - b.vence);
-    // Novos de reconhecimento, na ordem escolhida (veja ordemDosNovos), sem os que já têm estudo.
-    const ordem = this.ordemDosNovos();
     novosP.sort((a, b) => a.desde - b.desde);
-    let r = 0, p = 0;
-    for (const c of ordem) {
-      if (r + p >= lim.novos) break;
-      const x = cartoes[c.id];
-      // Novo = sem estudo de reconhecimento e ativo (inclui adiado que já venceu, anotado, reiniciado e devolvido ao estudo).
-      // Sem registro num nível "conhecido por estimativa": fica fora (só aparece em "Conferir o que já sei").
-      if ((x && (x.r || x.s !== 'ativo')) || !this.disponivel(c.id, x, hoje) || this.estimada(c, x)) continue;
-      // A cada 3 novos, 1 é de produção (quando há): as duas formas avançam juntas.
-      if (novosP[p] && (r + p) % 3 === 2) novos.push(novosP[p++]);
-      if (r + p < lim.novos) { novos.push({ id: c.id, modo: 'r', vence: 0 }); r++; }
+    // Os novos: UM limite global. As coleções marcadas entram intercaladas (vocabulário, slang, phrasal),
+    // cada uma na sua ordem (veja ordemDaColecao) e com o seu limite opcional. A cada 3 novos, 1 é de produção (quando há).
+    // Irmãos (ligado por padrão): dois novos com o mesmo termo nunca no mesmo dia; o segundo fica para outro dia.
+    const cfg = this.colecoes(), f = cfg.filtro, cols = COLECOES_INGLES.filter(col => f[col].length), feitos = this.doDia(hoje).novosCol;
+    const restam = Object.fromEntries(cols.map(col => [col, cfg.limites[col] === null ? Infinity : Math.max(0, cfg.limites[col] - (feitos[col] || 0))]));
+    const usados = cfg.irmaos ? this.termosDeHoje(hoje) : null;
+    const livre = c => !usados || !termosDoCartao(c).some(t => usados.has(t)), usar = c => { if (usados) termosDoCartao(c).forEach(t => usados.add(t)); };
+    const listas = Object.fromEntries(cols.map(col => [col, { lista: this.ordemDaColecao(col), i: 0 }]));
+    const proximoDe = col => {
+      const L = listas[col];
+      while (L.i < L.lista.length) {
+        const c = L.lista[L.i++], x = cartoes[c.id];
+        // Novo = sem estudo de reconhecimento e ativo (inclui adiado que já venceu, anotado, reiniciado e devolvido ao estudo).
+        // Sem registro num nível "conhecido por estimativa": fica fora (só aparece em "Conferir o que já sei").
+        if ((x && (x.r || x.s !== 'ativo')) || !f[col].includes(c.nivel) || this.escondido(c.id) || !this.disponivel(c.id, x, hoje) || this.estimada(c, x) || !livre(c)) continue;
+        return c;
+      }
+      return null;
+    };
+    const producao = () => { const k = novosP.findIndex(i => restam[i.col] > 0 && livre(DeckIngles.cartao(i.id))); if (k < 0) return null; const [i] = novosP.splice(k, 1); restam[i.col]--; usar(DeckIngles.cartao(i.id)); return i; };
+    // A vez é da coleção com MENOS novos hoje (os já feitos contam; no empate, vocabulário, slang, phrasal). Assim o revezamento
+    // continua certo quando a fila é montada de novo a cada resposta, e os novos do dia ficam equilibrados entre as marcadas.
+    const vezes = Object.fromEntries(cols.map(col => [col, feitos[col] || 0])), acabou = new Set();
+    while (novos.length < lim.novos && acabou.size < cols.length) {
+      const col = cols.filter(x => !acabou.has(x)).reduce((a, b) => vezes[b] < vezes[a] ? b : a);
+      if (restam[col] <= 0) { acabou.add(col); continue; }
+      const c = proximoDe(col);
+      if (!c) { acabou.add(col); continue; }
+      if (novos.length % 3 === 2) { const p = producao(); if (p) { novos.push(p); vezes[p.col]++; } }
+      if (novos.length < lim.novos && restam[col] > 0 && livre(c)) { novos.push({ id: c.id, modo: 'r', vence: 0 }); restam[col]--; usar(c); vezes[col]++; }
     }
-    while (r + p < lim.novos && novosP[p]) novos.push(novosP[p++]);
-    return { aprendendo: aprendendo.sort((a, b) => a.vence - b.vence), revisoes: revisoes.slice(0, lim.revisoes === Infinity ? undefined : lim.revisoes), novos, limites: lim };
+    for (let p; novos.length < lim.novos && (p = producao());) novos.push(p);
+    return { aprendendo: aprendendo.sort((a, b) => a.vence - b.vence), revisoes: revisoes.slice(0, lim.revisoes === Infinity ? undefined : lim.revisoes), novos, limites: lim, esperando };
+  },
+  // Os termos dos cartões que já entraram como novos hoje (reconhecimento ou produção), para a regra dos irmãos.
+  termosDeHoje(hoje = this.hoje()) {
+    const s = new Set();
+    for (const id of this.doDia(hoje).novosIds) { const c = DeckIngles.cartao(id); if (c) termosDoCartao(c).forEach(t => s.add(t)); }
+    return s;
+  },
+  // A ordem dos novos de cada coleção.
+  //   vocabulário: como sempre (ordemDosNovos: frequência ou nível, com o nível inicial do teste);
+  //   phrasal: a mesma lógica do nível inicial (devolvidas, o nível inicial, os de baixo, os de cima; sem nível inicial, do A1 ao B2)
+  //            e, dentro do nível, pelo Rank;
+  //   slang: pelo Rank (do mais útil ao menos útil).
+  ordemDaColecao(col) {
+    if (col === 'vocab') return this.ordemDosNovos();
+    const lista = DeckIngles.daColecao(col);
+    if (col === 'slang') return lista;
+    const nv = this.dados().nivel, chave = `${lista.length}|${nv.inicial}|${this.d?.mudouEm}`;
+    if (this.cacheOrdemPv?.chave === chave) return this.cacheOrdemPv.lista;
+    const i0 = nv.inicial ? NIVEIS_INGLES.indexOf(nv.inicial) : 0, cartoes = this.dados().cartoes;
+    const grupo = x => { const r = cartoes[x.id]; if (r && !r.r && r.s === 'ativo') return 0; const i = NIVEIS_INGLES.indexOf(x.nivel); return i === i0 ? 1 : i < i0 ? 1 + (i0 - i) : 10 + i; };
+    const ordenada = lista.map((x, k) => [x, k, grupo(x)]).sort((a, b) => a[2] - b[2] || a[1] - b[1]).map(([x]) => x);
+    this.cacheOrdemPv = { chave, lista: ordenada };
+    return ordenada;
+  },
+  // O filtro "O que estudar": a coleção e o grupo (nível ou Tier) do cartão estão marcados, e ele não está escondido.
+  escondido(id) { return this.dados().colecoes.esconderVulgar && DeckIngles.vulgares.has(id); },
+  // Total de cartões da coleção (ou do nível ou Tier) que a pessoa vê: sem os vulgares ou ofensivos, se ela escolheu esconder.
+  totalVisivel(col, grupo = '') {
+    const total = DeckIngles.totalColecao(col, grupo);
+    if (col !== 'slang' || !this.colecoes().esconderVulgar) return total;
+    const pt = DeckIngles.infoColecao('slang')?.vulgaresPorTier || {};
+    return Math.max(0, total - (grupo ? pt[grupo] || 0 : Object.values(pt).reduce((a, b) => a + b, 0)));
+  },
+  noFiltro(id, x = this.registro(id)) {
+    const f = this.filtro()[colecaoDoId(id)], g = DeckIngles.cartao(id)?.nivel || x?.n;
+    return f.length > 0 && (!g || f.includes(g)) && !this.escondido(id);
+  },
+  // Trocar o filtro só muda o que entra na fila: o estado de nenhum cartão muda.
+  mudarFiltro(filtro) {
+    const c = this.colecoes(); c.filtro = this.limparFiltro(filtro); c.mudouEm = Date.now();
+    this.cacheOrdem = null; this.salvar();
+  },
+  mudarColecoes(campo, valor) {
+    const c = this.colecoes();
+    if (campo === 'irmaos' || campo === 'esconderVulgar') c[campo] = valor === true;
+    else if (campo.startsWith('limite:')) { const col = campo.slice(7); if (!COLECOES_INGLES.includes(col)) return; const n = String(valor).trim() === '' ? null : Number(valor); c.limites[col] = n === null || !Number.isFinite(n) ? null : Math.round(limitar(n, 0, 50)); }
+    else return;
+    c.mudouEm = Date.now(); this.salvar();
+  },
+  // Atalhos da pessoa: até 5, com nome. Guardar com um nome que já existe troca o filtro dele.
+  salvarAtalho(nome) {
+    const c = this.colecoes(), n = String(nome || '').trim().slice(0, 30); if (!n) return false;
+    const i = c.atalhos.findIndex(a => a.nome.toLowerCase() === n.toLowerCase());
+    if (i < 0 && c.atalhos.length >= 5) return false;
+    const novo = { nome: n, filtro: this.limparFiltro(c.filtro) };
+    if (i < 0) c.atalhos.push(novo); else c.atalhos[i] = novo;
+    c.mudouEm = Date.now(); this.salvar(); return true;
+  },
+  apagarAtalho(i) { const c = this.colecoes(); if (!c.atalhos[i]) return; c.atalhos.splice(i, 1); c.mudouEm = Date.now(); this.salvar(); },
+  // Para a tela "O que estudar" (sem baixar os decks): revisões de hoje e novos disponíveis de uma coleção, só pelos registros e pelo índice.
+  resumoColecao(col, grupos = this.filtro()[col]) {
+    const hoje = this.hoje(), fim = dataDaChave(somarDias(hoje, 1)).setHours(0, 0, 0, 0), escondido = id => this.escondido(id);
+    let revisoes = 0, vistos = 0;
+    for (const [id, x] of Object.entries(this.dados().cartoes)) {
+      if (colecaoDoId(id) !== col || this.removido(id) || escondido(id)) continue;
+      const g = DeckIngles.cartao(id)?.nivel || x.n;
+      if (grupos.length && g && !grupos.includes(g)) continue;
+      if (x.s === 'ativo' && !(x.adiado > hoje)) for (const m of ['r', 'p']) if (x[m] && x[m].vence < fim) revisoes++;
+      if (x.r || x.s !== 'ativo') vistos++;
+    }
+    const gs = grupos.length ? grupos : gruposDaColecao(col);
+    let total = gs.reduce((s, g) => s + DeckIngles.totalColecao(col, g), 0);
+    if (col === 'vocab') total -= this.dados().nivel.estimados.filter(n => gs.includes(n)).reduce((s, n) => s + DeckIngles.total(n), 0) - this.doVocab().filter(x => this.dados().nivel.estimados.includes(x.n) && gs.includes(x.n)).length;
+    if (col === 'slang' && this.colecoes().esconderVulgar) { const pt = DeckIngles.infoColecao('slang')?.vulgaresPorTier || {}; total -= gs.reduce((s, g) => s + (pt[g] || 0), 0); }
+    return { revisoes, novos: Math.max(0, total - vistos) };
   },
   // Cartão de um nível "conhecido por estimativa" (pelo teste de nível) que nunca teve registro.
   // Vocabulário conhecido: aprendido no site (FSRS) e presumido ("já sei" por botão, teste ou conferência,
   // mais os cartões ainda sem registro dos níveis conhecidos por estimativa). Nunca misturado com "dominadas".
   vocabulario() {
     if (this.cache?.vocab) return this.cache.vocab;
-    const d = this.dados(), t = this.contar(), est = new Set(d.nivel.estimados), comRegistro = {}, sabe = { b: 0, t: 0, c: 0 };
+    const d = this.dados(), t = this.contar('vocab'), est = new Set(d.nivel.estimados), comRegistro = {}, sabe = { b: 0, t: 0, c: 0 };
     for (const [id, x] of Object.entries(d.cartoes)) {
+      if (colecaoDoId(id) !== 'vocab') continue;
       if (x.n && est.has(x.n)) comRegistro[x.n] = (comRegistro[x.n] || 0) + 1;
       if (x.s === 'conhecido' && !this.removido(id)) sabe[x.sabe in sabe ? x.sabe : 'b']++;
     }
     const estimado = [...est].reduce((s, n) => s + Math.max(0, DeckIngles.total(n) - (comRegistro[n] || 0)), 0);
     return (this.cache ??= {}).vocab = { aprendido: t.aprendidas, presumido: t.conhecidos + estimado, botao: sabe.b, teste: sabe.t, conferido: sabe.c, estimado, total: t.aprendidas + t.conhecidos + estimado };
   },
-  estimada(c, x = this.registro(c.id)) { return !x && this.dados().nivel.estimados.includes(c.nivel); },
+  // Só o vocabulário: o teste de nível nunca marca slang nem phrasal.
+  estimada(c, x = this.registro(c.id)) { return c.colecao === 'vocab' && !x && this.dados().nivel.estimados.includes(c.nivel); },
   // A ordem dos novos. Sem teste de nível aplicado: a do deck (frequência) ou por nível, como sempre.
   // Com um nível inicial: primeiro as palavras devolvidas ao estudo (têm registro e nenhum estudo), depois o nível inicial,
   // depois os níveis abaixo dele que não ficaram como conhecidos (o mais perto primeiro), depois os de cima.
@@ -387,21 +530,21 @@ const DadosIngles = {
     const hoje = this.hoje(), fim = dataDaChave(somarDias(hoje, 1)).setHours(0, 0, 0, 0), inicio = dataDaChave(hoje).setHours(0, 0, 0, 0), lim = this.limites(hoje);
     let revisoes = 0, vencidas = 0;
     for (const [id, x] of Object.entries(this.dados().cartoes)) {
-      if (x.s !== 'ativo' || x.adiado > hoje || this.removido(id)) continue;
+      if (x.s !== 'ativo' || x.adiado > hoje || this.removido(id) || !this.noFiltro(id, x)) continue;
       for (const m of ['r', 'p']) if (x[m] && x[m].vence < fim) { revisoes++; if (x[m].vence < inicio) vencidas++; }
     }
-    const restantes = Math.max(0, (DeckIngles.indice?.total || 5200) - Object.values(this.dados().cartoes).filter(x => x.r || x.s !== 'ativo').length);
+    const restantes = this.filtro().vocab.length || this.filtro().slang.length || this.filtro().phrasal.length ? Infinity : 0;
     return { revisoes: lim.revisoes === Infinity ? revisoes : Math.min(revisoes, lim.revisoes), vencidas, novos: Math.min(lim.novos, restantes) };
   },
   resumoDaFila(agora = Date.now()) {
     const f = this.fila(agora);
-    return { aprendendo: f.aprendendo.filter(i => i.vence <= agora + 20 * 60000).length, revisoes: f.revisoes.length, novos: f.novos.length };
+    return { aprendendo: f.aprendendo.filter(i => i.vence <= agora + 20 * 60000).length, revisoes: f.revisoes.length, novos: f.novos.length, esperando: f.esperando };
   },
   // Quantas revisões vencem em cada um dos próximos dias (hoje = 0).
-  previsao(dias = 7) {
+  previsao(dias = 7, col = '') {
     const hoje = this.hoje(), conta = Array(dias).fill(0);
     for (const [id, x] of Object.entries(this.dados().cartoes)) {
-      if (x.s !== 'ativo' || this.removido(id)) continue;
+      if (x.s !== 'ativo' || this.removido(id) || (col && colecaoDoId(id) !== col)) continue;
       for (const m of ['r', 'p']) {
         if (!x[m]) continue;
         const i = Math.max(0, diasEntre(hoje, this.diaDe(x[m].vence)));
@@ -467,7 +610,8 @@ const DadosIngles = {
     if (n) this.salvar();
     return n;
   },
-  presumidasDoNivel(nivel) { return Object.entries(this.dados().cartoes).filter(([id, x]) => x.s === 'conhecido' && (!nivel || x.n === nivel) && !this.removido(id)).map(([id]) => id); },
+  // As "já sei" de uma coleção (vocabulário, se não disser), de um nível ou Tier ou de todos.
+  presumidasDoNivel(nivel, col = 'vocab') { return Object.entries(this.dados().cartoes).filter(([id, x]) => x.s === 'conhecido' && colecaoDoId(id) === col && (!nivel || x.n === nivel) && !this.removido(id)).map(([id]) => id); },
   /* ---------- teste de nível ---------- */
 
   // Guarda o resultado no histórico (privado). Não dá XP nem conta como dia de estudo.
@@ -530,7 +674,7 @@ const DadosIngles = {
     if (!this.conferirRestam()) return null;
     return DeckIngles.ordenados().find(c => this.estimada(c) && !this.removido(c.id)) || null;
   },
-  totalParaConferir() { const nv = this.dados().nivel; return nv.estimados.reduce((s, n) => s + DeckIngles.total(n), 0) - Object.values(this.dados().cartoes).filter(x => nv.estimados.includes(x.n)).length; },
+  totalParaConferir() { const nv = this.dados().nivel; return nv.estimados.reduce((s, n) => s + DeckIngles.total(n), 0) - this.doVocab().filter(x => nv.estimados.includes(x.n)).length; },
   conferir(id, sabia, agora = Date.now()) {
     const c = DeckIngles.cartao(id); if (!c || !this.estimada(c)) return false;
     const nv = this.dados().nivel, hoje = this.hoje();
@@ -566,7 +710,7 @@ const DadosIngles = {
     const ritmo = this.ritmo(), idx = NIVEIS_INGLES.indexOf(nivel), cartoes = this.dados().cartoes;
     if (!DeckIngles.indice) return null;
     const total = NIVEIS_INGLES.slice(0, idx + 1).reduce((t, n) => t + DeckIngles.total(n), 0);
-    const vistos = Object.values(cartoes).filter(x => NIVEIS_INGLES.indexOf(x.n) <= idx && (x.r || x.s === 'conhecido')).length;
+    const vistos = Object.entries(cartoes).filter(([id, x]) => colecaoDoId(id) === 'vocab' && NIVEIS_INGLES.indexOf(x.n) <= idx && (x.r || x.s === 'conhecido')).length;
     const faltam = Math.max(0, total - vistos);
     if (!faltam) return { dia: this.hoje(), faltam: 0 };
     if (ritmo < 0.5) return null;
@@ -639,8 +783,12 @@ const DadosIngles = {
     const nivel = this.mesclarNivel(a.nivel, b.nivel);
     if (nivel) { antes(); a.nivel = nivel; }
     resumo.nivel = Boolean(nivel);
+    // As coleções (filtro, atalhos e ajustes): vale o lado que mudou por último.
+    const colecoes = (b.colecoes.mudouEm || 0) > (a.colecoes.mudouEm || 0) && JSON.stringify(b.colecoes) !== JSON.stringify(a.colecoes);
+    if (colecoes) { antes(); a.colecoes = b.colecoes; }
+    resumo.colecoes = colecoes;
     this.desfazer = null;
-    if (resumo.novos || resumo.atualizados || resumo.linhas || config || nivel) this.salvar();   // nada novo: não grava nem envia
+    if (resumo.novos || resumo.atualizados || resumo.linhas || config || nivel || colecoes) this.salvar();   // nada novo: não grava nem envia
     else this.cache = null;
     return resumo;
   },

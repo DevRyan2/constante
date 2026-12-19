@@ -131,6 +131,9 @@ const Voz = {
   },
   // O que falar em cada lado. auto = leitura automática (a frente da produção nunca é lida sozinha).
   textos(c, modo, revelado, auto = false) {
+    // Slang: na frente só a expressão (a frase não aparece lá); no verso, a expressão e o exemplo. A frente da produção não é lida.
+    if (c.colecao === 'slang') return modo === 'p' && !revelado ? [] : revelado ? [this.limpar(c.palavra), this.limpar(c.exemplo)] : [this.limpar(c.palavra)];
+    if (c.colecao === 'phrasal') return [this.limpar(c.exemplo || c.palavra)];   // a frase de exemplo, nos dois lados
     if (modo === 'p' && !revelado) return auto ? [] : [this.limpar(c.lacuna, true)];
     if (modo === 'p') return auto ? [this.limpar(this.fraseCompleta(c))] : [this.limpar(c.palavra), this.limpar(this.fraseCompleta(c))];
     return [this.limpar(c.palavra), this.limpar(c.exemplo)];

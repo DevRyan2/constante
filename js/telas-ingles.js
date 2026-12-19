@@ -6,6 +6,7 @@
    #/ingles/estatisticas  estados, níveis, retenção, revisões e previsão
    #/ingles/configurar    ajustes do curso
    #/ingles/creditos      créditos e licença do deck
+   #/ingles/colecoes      "O que estudar": as coleções (vocabulário, slang, phrasal), os níveis e Tiers e os atalhos
    Todo texto que vem do deck passa por textoDoDeck() (escapado).
    ===================================================================== */
 
@@ -30,7 +31,7 @@ const SessaoIngles = {
 const Ingles = {
   buscando: false,
   pronto() {
-    if (DeckIngles.indice && DeckIngles.niveisNecessarios().every(DeckIngles.pronto)) return true;
+    if (DeckIngles.prontoNecessarios()) return true;
     if (!this.buscando) {
       this.buscando = true;
       DeckIngles.carregarNecessarios().catch(() => {}).finally(() => { this.buscando = false; if (ehCursoCartoes(rota().curso)) desenhar(); });
@@ -46,6 +47,22 @@ const Ingles = {
     }
     return false;
   },
+  // Só os dois índices (vocabulário e coleções): a tela "O que estudar" abre sem baixar nenhum deck.
+  indices() {
+    if (DeckIngles.indice && DeckIngles.colecoes) return true;
+    if (!this.buscandoIndices) {
+      this.buscandoIndices = true;
+      Promise.all([DeckIngles.abrir(), DeckIngles.abrirColecoes()]).catch(() => {}).finally(() => { this.buscandoIndices = false; if (ehCursoCartoes(rota().curso)) desenhar(); });
+    }
+    return false;
+  },
+  // Uma coleção inteira (para "Palavras que já sei" de slang ou phrasal).
+  prontaColecao(col) {
+    if (col === 'vocab') return this.prontoTodos();
+    if (DeckIngles.pronto(col)) return true;
+    if (!this.buscandoCol) { this.buscandoCol = true; DeckIngles.carregarColecao(col).catch(() => {}).finally(() => { this.buscandoCol = false; if (ehCursoCartoes(rota().curso)) desenhar(); }); }
+    return false;
+  },
   carregando() {
     if (DeckIngles.erro && !this.buscando) return `<section class="cartao ingles-espera" role="alert">${icone('alerta')}<div><h2>O deck não abriu</h2><p class="suave">${esc(DeckIngles.erro)}</p><button class="botao" data-acao="inglesTentar">${icone('trocar')}Tentar de novo</button></div></section>`;
     return `<section class="cartao ingles-espera" role="status">${icone('cartas')}<div><h2>Abrindo o deck</h2><p class="suave">Na primeira vez ele vem da internet. Depois, funciona até sem ela.</p></div></section>`;
@@ -57,7 +74,7 @@ const Ingles = {
 /* ---------- pedaços de tela ---------- */
 
 const numeroIngles = (n, nome, classe = '') => `<div class="${classe}"><dt>${nome}</dt><dd>${decimal(n, 0)}</dd></div>`;
-const linkCreditos = () => `<p class="miudo ingles-rodape"><a class="link" href="#/ingles/creditos">Créditos do deck</a> · conteúdo sob a licença CC BY-SA 4.0</p>`;
+const linkCreditos = () => `<p class="miudo ingles-rodape"><a class="link" href="#/ingles/creditos">Créditos do deck</a> · vocabulário sob a licença CC BY-SA 4.0</p>`;
 
 function cartaoNiveis(t) {
   return `<section class="cartao c6"><div class="titulo-secao"><h2>Palavras por nível</h2><span class="suave">aprendidas / total</span></div>
@@ -81,10 +98,10 @@ function previsaoPorNivel() {
 
 function telaInglesHoje() {
   if (!Ingles.pronto()) return tituloIngles('Inglês', 'Cartões de vocabulário com repetição espaçada.') + Ingles.carregando();
-  const f = DadosIngles.resumoDaFila(), total = f.aprendendo + f.revisoes + f.novos, dia = DadosIngles.doDia(), meta = DadosIngles.config().metaDia, t = DadosIngles.contar();
+  const f = DadosIngles.resumoDaFila(), total = f.aprendendo + f.revisoes + f.novos, dia = DadosIngles.doDia(), meta = DadosIngles.config().metaDia, t = DadosIngles.contar('vocab');
   const amanha = DadosIngles.previsao(2)[1];
   return `${tituloIngles('Inglês', `${decimal(DeckIngles.indice.total, 0)} cartões do A1 ao B2, na ordem das palavras mais usadas.`)}
-    <div class="grade">${conviteTeste()}${cartaoConferir()}
+    <div class="grade">${conviteTeste()}${cartaoConferir()}${cartaoFiltroHoje()}
       <section class="cartao c7 ingles-hoje">
         <h2>${total ? `${plural(total, 'cartão', 'cartões')} para hoje` : dia.respostas ? 'Tudo em dia' : 'Nada vencendo agora'}</h2>
         <dl class="trio">${numeroIngles(f.novos, 'Novos', 'n-novo')}${numeroIngles(f.aprendendo, 'Aprendendo', 'n-aprendendo')}${numeroIngles(f.revisoes, 'Revisões', 'n-revisao')}</dl>
@@ -98,6 +115,17 @@ function telaInglesHoje() {
       ${cartaoNivelHoje()}
     </div>
     ${linkCreditos()}`;
+}
+// O filtro ativo ("Estudando: Vocabulário, Slang"), o que cada coleção tem hoje e as revisões de outras coleções esperando.
+const nomesMarcados = () => COLECOES_INGLES.filter(c => DadosIngles.filtro()[c].length).map(c => NOMES_COLECAO[c]);
+function cartaoFiltroHoje() {
+  const f = DadosIngles.fila(), marcadas = COLECOES_INGLES.filter(c => DadosIngles.filtro()[c].length), nomes = nomesMarcados();
+  const conta = (lista, col) => lista.filter(i => colecaoDoId(i.id) === col).length;
+  const linhas = marcadas.map(col => { const rev = conta(f.revisoes, col) + conta(f.aprendendo, col), nov = conta(f.novos, col);
+    return `<li class="col-${col}"><span class="selo-colecao">${NOMES_COLECAO[col]}</span><span>${plural(rev, 'revisão', 'revisões')} · ${plural(nov, 'novo', 'novos')}</span></li>`; }).join('');
+  return `<section class="cartao c12 ingles-filtro-hoje"><div class="titulo-secao"><h2>${nomes.length ? `Estudando: ${esc(nomes.join(', '))}` : 'Nenhuma coleção marcada'}</h2><a class="botao" href="#/ingles/colecoes">${icone('lista')}O que estudar</a></div>
+    ${linhas ? `<ul class="ingles-por-colecao">${linhas}</ul>` : '<p class="suave">Marque pelo menos uma coleção para ter cartões hoje.</p>'}
+    ${f.esperando ? `<p class="miudo suave ingles-esperando">${plural(f.esperando, 'revisão de outras coleções esperando', 'revisões de outras coleções esperando')}. Nada se perde: elas voltam quando a coleção for marcada.</p>` : ''}</section>`;
 }
 // Depois de um teste: o nível estimado e o vocabulário conhecido (aprendido + presumido), com "Refazer o teste".
 function cartaoNivelHoje() {
@@ -148,13 +176,13 @@ function telaInglesEstudar() {
   if (!SessaoIngles.atual) return topo(`<span class="espaco"></span>${desfazer}`) + resumoDoEstudo();
   const { id, modo } = SessaoIngles.atual, c = DeckIngles.cartao(id), x = DadosIngles.registro(id), revelado = SessaoIngles.revelado;
   // O cartão (visual do deck do Anki do Ryan): só a frente ou só o verso. As ações e os botões de resposta ficam fora dele.
-  const frente = modo === 'r'
-    ? `<div class="ci-frente">${cabecaCartao('r')}
+  const frente = c.colecao === 'slang' || c.colecao === 'phrasal' ? frenteColecao(c, modo) : modo === 'r'
+    ? `<div class="ci-frente">${cabecaCartao('r', '', c)}
         <div class="question-area"><h2 class="front-word ci-palavra" lang="en">${textoDoDeck(c.palavra)}</h2>
           ${c.exemplo ? `<p class="context-sentence" lang="en">${textoDoDeck(c.exemplo)}</p>` : ''}
           <p class="prompt">O que isso significa <strong>neste contexto</strong>?</p></div>
         ${botaoOuvir('Ouvir a palavra e o exemplo', c.id)}</div>`
-    : `<div class="ci-frente">${cabecaCartao('p')}
+    : `<div class="ci-frente">${cabecaCartao('p', '', c)}
         <div class="question-area production-question"><p class="prompt prompt-top">Complete a lacuna em inglês.</p>
           <p class="cloze-sentence ci-lacuna" lang="en">${lacunaHtml(c)}</p>
           <p class="prompt ci-dica">Dica: ${textoDoDeck(c.pt)}</p>
@@ -176,7 +204,14 @@ function telaInglesEstudar() {
       <p class="ci-teclas">${revelado ? 'Teclas: 1 Errei · 2 Difícil · 3 Bom · 4 Fácil · Z desfaz · V ouve' : modo === 'r' ? `Espaço ou toque no cartão para virar · V ouve${novo ? ' · J já sei' : ''}` : 'Enter confere a resposta'}</p></div>`;
 }
 // O selo do modo (e o do nível, no verso), como no deck.
-const cabecaCartao = (modo, nivel = '') => `<div class="card-head"><span class="mode-badge ${modo === 'r' ? 'mode-recognition' : 'mode-production'}" lang="en">${modo === 'r' ? 'RECOGNITION' : 'PRODUCTION'}</span>${nivel ? `<span class="level-badge">${esc(nivel)}</span>` : ''}</div>`;
+// Slang vulgar ou ofensivo: um selo discreto na frente e no verso (some junto com o cartão se a pessoa escolher esconder).
+const seloVulgar = c => c?.vulgar ? `<span class="selo-vulgar">${c.registro === 'offensive' ? 'ofensivo' : 'vulgar'}</span>` : '';
+// Slang e phrasal mostram o Tier ou o nível também na frente (o vocabulário só no verso, como no deck).
+const SELO_MODO = { vocab: { r: ['RECOGNITION', 'mode-recognition'], p: ['PRODUCTION', 'mode-production'] }, slang: { r: ['SLANG', 'mode-slang'], p: ['SAY IT', 'mode-production'] }, phrasal: { r: ['PHRASAL VERB', 'mode-phrasal'], p: ['PHRASAL VERB', 'mode-phrasal'] } };
+const cabecaCartao = (modo, nivel = '', c = null) => {
+  const col = SELO_MODO[c?.colecao] ? c.colecao : 'vocab', [nome, classe] = SELO_MODO[col][modo === 'p' ? 'p' : 'r'], g = col === 'vocab' ? nivel : c.nivel;
+  const nv = g ? `<span class="level-badge${col === 'slang' ? ` tier tier-${esc(g)}" aria-label="Tier ${esc(g)}` : ''}">${esc(g)}</span>` : '', sv = seloVulgar(c);
+  return `<div class="card-head"><span class="mode-badge ${classe}" lang="en">${nome}</span>${sv ? `<span class="card-selos">${sv}${nv}</span>` : nv}</div>`; };
 // O botão de ouvir: um círculo com o triângulo de play (desenho próprio). Some sem voz em inglês no navegador.
 const SVG_OUVIR = '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14.5" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="2"/><path d="M13 10.5v11l9-5.5z" fill="currentColor"/></svg>';
 // Sempre aparece, mesmo sem voz no navegador: aí o toque mostra um aviso gentil (uma vez por sessão).
@@ -195,10 +230,11 @@ function resultadoLacuna(c) {
 }
 // O verso, na ordem do deck. Cada bloco só aparece se o campo tiver conteúdo.
 function versoHtml(c, x, modo) {
+  if (c.colecao === 'slang' || c.colecao === 'phrasal') return versoColecao(c, x, modo);
   const t = textoDoDeck, bloco = (classe, rotulo, valor) => valor ? `<section class="${classe}"><div class="section-label" lang="en">${rotulo}</div><div lang="en">${t(valor)}</div></section>` : '';
   const nota = (rotulo, valor, outro = false) => valor ? `<section class="note-block"><span class="section-label" ${outro ? '' : 'lang="en"'}>${rotulo}</span><span>${outro ? esc(valor) : t(valor)}</span></section>` : '';
   const grade = (classe, itens) => itens.join('') ? `<div class="${classe}">${itens.join('')}</div>` : '';
-  return `<div class="ci-verso">${cabecaCartao(modo, c.nivel)}
+  return `<div class="ci-verso">${cabecaCartao(modo, c.nivel, c)}
     ${modo === 'p' ? `<section class="cloze-recap"><p class="ci-recap-frase" lang="en">${lacunaHtml(c)}</p>${resultadoLacuna(c)}</section>` : ''}
     <div class="answer-area"><p class="answer-word ci-resposta" lang="en">${t(c.palavra)}</p><p class="answer-meaning">${t(c.pt)}</p>
       ${c.ipa || c.classe ? `<p class="meta-row">${c.ipa ? `<span lang="en">${t(c.ipa)}</span>` : ''}${c.classe ? `<span lang="en">${t(c.classe)}</span>` : ''}</p>` : ''}</div>
@@ -208,6 +244,46 @@ function versoHtml(c, x, modo) {
     ${grade('secondary-grid', [bloco('mini-block', 'SYNONYMS', c.sinonimos), bloco('mini-block', 'ANTONYMS', c.antonimos), bloco('mini-block', 'WORD FAMILY', c.familia), bloco('mini-block', 'INFLECTIONS', c.formas), bloco('mini-block', 'IRREGULAR', c.irregulares)])}
     ${nota('USAGE', c.uso)}${nota('WATCH OUT', c.erro)}${x?.nota ? `<section class="note-block ci-minha-nota"><span class="section-label">MINHA NOTA</span><span>${esc(x.nota)}</span></section>` : ''}
     ${botaoOuvir(modo === 'p' ? 'Ouvir a palavra e a frase completa' : 'Ouvir a palavra e o exemplo', c.id)}
+  </div>`;
+}
+// Slang e phrasal: a mesma família visual (caixa, selos, botão de ouvir, as duas paletas), com os campos de cada coleção.
+// O contexto do slang ("general/work/school") vira "general · work · school".
+const contextoSlang = t => String(t || '').split('/').map(x => x.trim()).filter(Boolean).join(' · ');
+const NOMES_REGISTRO = { informal: 'informal', 'very informal': 'muito informal', vulgar: 'vulgar', offensive: 'ofensivo' };
+const NOMES_STATUS = { established: 'consolidado', current: 'atual', 'trend-dependent': 'depende da moda' };
+function frenteColecao(c, modo) {
+  const t = textoDoDeck, ctx = c.colecao === 'slang' && c.contexto ? `<p class="ci-contexto" lang="en">${t(contextoSlang(c.contexto))}</p>` : '';
+  if (c.colecao === 'phrasal') return `<div class="ci-frente">${cabecaCartao('r', '', c)}
+      <div class="question-area"><h2 class="front-word ci-palavra" lang="en">${t(c.palavra)}</h2>
+        ${c.exemplo ? `<p class="context-sentence" lang="en">${t(c.exemplo)}</p>` : ''}
+        <p class="prompt">O que significa <strong>nesse contexto</strong>?</p></div>
+      ${botaoOuvir('Ouvir a frase', c.id)}</div>`;
+  if (modo === 'p') return `<div class="ci-frente">${cabecaCartao('p', '', c)}
+      <div class="question-area production-question"><p class="prompt prompt-top">Como você diria isso?</p>
+        <p class="ci-pt-frente">${t(c.pt)}</p>${ctx}
+        <div class="type-area">${formLacuna()}</div></div></div>`;
+  return `<div class="ci-frente">${cabecaCartao('r', '', c)}
+      <div class="question-area"><h2 class="front-word ci-palavra" lang="en">${t(c.palavra)}</h2>
+        <p class="prompt">Qual é o <strong>sentido real</strong>?</p>${ctx}</div>
+      ${botaoOuvir('Ouvir a expressão', c.id)}</div>`;
+}
+function versoColecao(c, x, modo) {
+  const t = textoDoDeck, slang = c.colecao === 'slang';
+  const nota = (rotulo, valor, en = false) => valor ? `<section class="note-block"><span class="section-label">${rotulo}</span><span ${en ? 'lang="en"' : ''}>${t(valor)}</span></section>` : '';
+  const mini = (rotulo, valor) => valor ? `<section class="mini-block"><div class="section-label">${rotulo}</div><div>${t(valor)}</div></section>` : '';
+  const pilula = (rotulo, valor, en = false) => valor ? `<span><small>${rotulo}</small> <b ${en ? 'lang="en"' : ''}>${t(valor)}</b></span>` : '';
+  const pilulas = slang ? [pilula('Registro', NOMES_REGISTRO[c.registro] || c.registro), pilula('Região', contextoSlang(c.regiao), true), pilula('Status', NOMES_STATUS[c.status] || c.status)].join('') : '';
+  const trio = slang ? '' : [mini('SEPARÁVEL', c.separavel), mini('TRANSITIVO', c.transitivo), mini('REGISTRO', c.registro)].join('');
+  return `<div class="ci-verso ci-verso-${c.colecao}">${cabecaCartao(modo, '', c)}
+    ${modo === 'p' ? `<section class="cloze-recap">${resultadoLacuna(c)}</section>` : ''}
+    <div class="answer-area"><p class="ci-termo-verso ci-resposta" lang="en">${t(c.palavra)}</p><p class="answer-pt">${t(c.pt)}</p>
+      ${c.definicao ? `<p class="ci-sentido-en" lang="en">${t(c.definicao)}</p>` : ''}</div>
+    ${c.exemplo ? `<section class="primary-context"><p class="example-en" lang="en">${t(c.exemplo)}</p>${c.exemploPt ? `<p class="example-pt">${t(c.exemploPt)}</p>` : ''}</section>` : ''}
+    ${pilulas ? `<p class="meta-row ci-pilulas">${pilulas}</p>` : ''}
+    ${trio ? `<div class="tri-grid">${trio}</div>` : ''}
+    ${slang ? nota('ORIGEM', c.origem, true) + nota('USO', c.notas) : ''}
+    ${x?.nota ? `<section class="note-block ci-minha-nota"><span class="section-label">MINHA NOTA</span><span>${esc(x.nota)}</span></section>` : ''}
+    ${botaoOuvir(slang ? 'Ouvir a expressão e o exemplo' : 'Ouvir a frase', c.id)}
   </div>`;
 }
 function botoesResposta(id, modo) {
@@ -236,47 +312,94 @@ function graficoContagem(dados, resumo) {
     <div class="grafico-rotulos">${dados.map((d, i) => `<span class="${d.destaque ? 'destaque' : ''}">${i % cada === 0 ? d.rotulo : ''}</span>`).join('')}</div></div>`;
 }
 function telaInglesEstatisticas() {
-  if (!Ingles.pronto()) return tituloIngles('Estatísticas do Inglês', 'Seus cartões, níveis e revisões.') + Ingles.carregando();
-  const t = DadosIngles.contar(), hoje = DadosIngles.hoje(), porDia = DadosIngles.porDia(), alvo = DadosIngles.config().retencao;
+  if (!Ingles.pronto() || !Ingles.indices()) return tituloIngles('Estatísticas do Inglês', 'Seus cartões, níveis e revisões.') + Ingles.carregando();
+  // Filtro por coleção (Tudo, Vocabulário, Slang, Phrasal): estados, retenção, respostas e previsão. O resto é do vocabulário.
+  const col = COLECOES_INGLES.includes(UI.inglesEstCol) ? UI.inglesEstCol : '', ehVocab = !col || col === 'vocab';
+  const t = DadosIngles.contar(col), hoje = DadosIngles.hoje(), porDia = DadosIngles.porDia(col), alvo = DadosIngles.config().retencao;
   const ultimos = Array.from({ length: 30 }, (_, i) => somarDias(hoje, i - 29));
   const r30 = ultimos.reduce((a, d) => { const x = porDia[d]; if (x) { a.em += x.emRevisao; a.ok += x.acertos; } return a; }, { em: 0, ok: 0 });
   const retencao = r30.em ? r30.ok / r30.em : null;
   const comCartoes = ultimos.filter(d => porDia[d]?.respostas).length, descanso = ultimos.filter(d => !porDia[d]?.respostas && Estado.dados.dias[d]?.descanso).length;
   const respostas = Object.values(porDia).reduce((s, x) => s + x.respostas, 0), ms = Object.values(porDia).reduce((s, x) => s + x.ms, 0);
-  const prev = DadosIngles.previsao(7), nomesDia = i => i === 0 ? 'hoje' : i === 1 ? 'amanhã' : DIAS[dataDaChave(somarDias(hoje, i)).getDay()];
-  const fases = ['novo', 'aprendendo', 'jovem', 'maduro'], semEstado = DeckIngles.indice.total - Object.values(DadosIngles.dados().cartoes).filter(x => x.r || x.s === 'conhecido').length - DadosIngles.vocabulario().estimado;   // "já sei" e níveis por estimativa não são novos
+  const prev = DadosIngles.previsao(7, col), nomesDia = i => i === 0 ? 'hoje' : i === 1 ? 'amanhã' : DIAS[dataDaChave(somarDias(hoje, i)).getDay()];
+  const totalCol = col ? DadosIngles.totalVisivel(col) : COLECOES_INGLES.reduce((s, c) => s + DadosIngles.totalVisivel(c), 0);
+  const vistos = Object.entries(DadosIngles.dados().cartoes).filter(([id, x]) => (!col || colecaoDoId(id) === col) && (x.r || x.s === 'conhecido') && !DadosIngles.escondido(id)).length;
+  const fases = ['novo', 'aprendendo', 'jovem', 'maduro'], semEstado = Math.max(0, totalCol - vistos - (ehVocab ? DadosIngles.vocabulario().estimado : 0));   // "já sei" e níveis por estimativa não são novos
+  const filtro = `<div class="chips-ingles filtro-estat" role="group" aria-label="Coleção">${[['', 'Tudo'], ...COLECOES_INGLES.map(c => [c, c === 'phrasal' ? 'Phrasal' : NOMES_COLECAO[c]])].map(([c, nome]) => `<button class="chip-ingles ${c === col ? 'ativo' : ''}" aria-pressed="${c === col}" data-acao="inglesEstCol" data-id="${c}">${nome}</button>`).join('')}</div>`;
   return `${tituloIngles('Estatísticas do Inglês', 'Cada sentido de palavra é um cartão. A produção conta à parte.')}
+    ${filtro}
     <div class="grade">
       <section class="cartao c6"><h2>Cartões por estado</h2><dl class="quarteto ingles-estados">${fases.map(f => `<div class="f-${f}"><dt>${NOMES_FASE_INGLES[f]}</dt><dd>${decimal(f === 'novo' ? semEstado : t[f], 0)}</dd></div>`).join('')}</dl>
         <p class="miudo suave">Maduro: revisão com intervalo de 21 dias ou mais. ${t.suspensos ? `${plural(t.suspensos, 'cartão suspenso', 'cartões suspensos')}. ` : ''}${t.conhecidos ? `<a class="link" href="#/ingles/sei">${plural(t.conhecidos, 'palavra marcada como "já sei"', 'palavras marcadas como "já sei"')}</a> (fora desta conta).` : ''}</p></section>
       <section class="cartao c6"><h2>Retenção real</h2>${retencao === null ? '<p class="suave">Aparece quando você tiver revisões dos últimos 30 dias.</p>' : `<p class="numero">${decimal(retencao * 100, 1)}%</p>${barra(retencao * 100, 'Retenção real')}<p class="miudo">${retencao >= alvo - 0.03 ? 'Perto' : retencao > alvo ? 'Acima' : 'Abaixo'} da meta de ${decimal(alvo * 100, 0)}%, em ${plural(r30.em, 'revisão', 'revisões')} nos últimos 30 dias.</p>`}
         <p class="miudo suave">${plural(comCartoes, 'dia', 'dias')} com cartões nos últimos 30${descanso ? ` (${plural(descanso, 'dia de descanso', 'dias de descanso')} não conta${descanso === 1 ? '' : 'm'} como falta)` : ''}. Tempo médio: ${respostas ? `${decimal(ms / respostas / 1000, 1)} s por cartão` : 'ainda sem respostas'}.</p></section>
-      ${cartaoVocabulario()}
-      ${cartaoNiveis(t)}
+      ${ehVocab ? cartaoVocabulario() : ''}
+      ${ehVocab ? cartaoNiveis(DadosIngles.contar('vocab')) : cartaoGrupos(col, t)}
       <section class="cartao c6"><h2>Próximos 7 dias</h2><ul class="ingles-previsao">${prev.map((n, i) => `<li><span>${nomesDia(i)}</span>${barra(Math.max(...prev) ? n / Math.max(...prev) * 100 : 0, `Revisões ${nomesDia(i)}`)}<b>${n}</b></li>`).join('')}</ul></section>
       <section class="cartao c12"><div class="titulo-secao"><h2>Respostas por dia</h2><span class="suave">últimos 30 dias</span></div>${graficoContagem(ultimos.map(d => ({ rotulo: dataCurta(d), valor: porDia[d]?.respostas || 0, destaque: d === hoje, dica: `${dataCurta(d)}: ${plural(porDia[d]?.respostas || 0, 'resposta', 'respostas')}${porDia[d]?.novos ? `, ${porDia[d].novos} novos` : ''}` })), 'Respostas de cartões por dia nos últimos 30 dias')}</section>
-      <section class="cartao c12"><h2>Quando você termina</h2>${textoPrevisaoNivel()}${previsaoPorNivel()}</section>
+      ${ehVocab ? `<section class="cartao c12"><h2>Quando você termina</h2>${textoPrevisaoNivel()}${previsaoPorNivel()}</section>` : ''}
     </div>${linkCreditos()}`;
 }
+// Slang e phrasal: aprendidas por Tier ou por nível (sobre o total do índice).
+function cartaoGrupos(col, t) {
+  return `<section class="cartao c6"><div class="titulo-secao"><h2>${col === 'slang' ? 'Expressões por Tier' : 'Phrasal verbs por nível'}</h2><span class="suave">aprendidas / total</span></div>
+    <ul class="ingles-niveis">${gruposDaColecao(col).map(n => { const total = DadosIngles.totalVisivel(col, n), feitas = t.aprendidasNivel[n] || 0;
+      return `<li><div class="linha"><span><b class="selo-nivel">${n}</b> ${decimal(feitas, 0)} de ${decimal(total, 0)}</span><small>${decimal(t.dominadas[n] || 0, 0)} dominadas</small></div>${barra(total ? feitas / total * 100 : 0, `${col === 'slang' ? 'Tier' : 'Nível'} ${n}`)}</li>`; }).join('')}</ul></section>`;
+}
+
+/* ---------- O que estudar (coleções, níveis, Tiers e atalhos) ---------- */
+
+const ATALHOS_FIXOS = [['tudo', 'Tudo'], ['vocab', 'Só vocabulário'], ['slang', 'Só slang'], ['phrasal', 'Só phrasal']];
+const filtroDoAtalho = id => { const t = filtroTudo(); if (id === 'tudo') return t; return Object.fromEntries(COLECOES_INGLES.map(c => [c, c === id ? t[c] : []])); };
+const mesmoFiltro = (a, b) => COLECOES_INGLES.every(c => a[c].join() === b[c].join());
+const DESCRICAO_COLECAO = { vocab: 'Palavras do A1 ao B2, das mais usadas às menos usadas.', slang: 'Gírias e expressões de hoje, das mais úteis às menos úteis. Por Tier: S, A, B e C.', phrasal: 'Verbos com partícula (pick up, give up), do A1 ao B2.' };
+function telaInglesColecoes() {
+  const titulo = tituloIngles('O que estudar', 'Escolha as coleções e os níveis que entram na fila. Trocar não apaga nada.');
+  if (!Ingles.indices()) return titulo + Ingles.carregando();
+  const cfg = DadosIngles.colecoes(), f = cfg.filtro;
+  const chip = (ativo, conteudo, extra = '') => `<button class="chip-ingles ${ativo ? 'ativo' : ''}" aria-pressed="${ativo}" ${extra}>${conteudo}</button>`;
+  const atalhos = ATALHOS_FIXOS.map(([id, nome]) => chip(mesmoFiltro(f, filtroDoAtalho(id)), esc(nome), `data-acao="inglesAtalho" data-id="${id}"`)).join('')
+    + cfg.atalhos.map((a, i) => `<span class="chip-par">${chip(mesmoFiltro(f, a.filtro), esc(a.nome), `data-acao="inglesAtalho" data-id="meu:${i}"`)}<button class="chip-apagar" data-acao="inglesAtalhoApagar" data-id="${i}" aria-label="Apagar o atalho ${esc(a.nome)}">${icone('fechar')}</button></span>`).join('');
+  const caixas = COLECOES_INGLES.map(col => {
+    const marcada = f[col].length > 0, r = DadosIngles.resumoColecao(col, f[col].length ? f[col] : gruposDaColecao(col)), grupos = gruposDaColecao(col);
+    return `<section class="cartao colecao-caixa col-${col} ${marcada ? 'marcada' : ''}">
+      <label class="colecao-marca"><input type="checkbox" data-mudou="inglesColecao" data-id="${col}" ${marcada ? 'checked' : ''}><span><b>${NOMES_COLECAO[col]}</b><small>${decimal(DadosIngles.totalVisivel(col), 0)} cartões. ${DESCRICAO_COLECAO[col]}</small></span></label>
+      <p class="colecao-numeros"><span><b>${decimal(r.revisoes, 0)}</b> ${r.revisoes === 1 ? 'revisão hoje' : 'revisões hoje'}</span><span><b>${decimal(r.novos, 0)}</b> ${r.novos === 1 ? 'novo disponível' : 'novos disponíveis'}</span></p>
+      ${marcada ? `<fieldset class="colecao-grupos"><legend>${col === 'slang' ? 'Tiers' : 'Níveis'}</legend>${grupos.map(g => `<label class="chip-ingles chip-marca ${f[col].includes(g) ? 'ativo' : ''}"><input type="checkbox" data-mudou="inglesGrupo" data-id="${col}|${g}" ${f[col].includes(g) ? 'checked' : ''}><b>${g}</b><small>${decimal(DadosIngles.totalVisivel(col, g), 0)}</small></label>`).join('')}</fieldset>` : ''}
+    </section>`;
+  }).join('');
+  const nada = !COLECOES_INGLES.some(c => f[c].length);
+  return `${titulo}
+    <section class="cartao ingles-atalhos"><h2>Atalhos</h2><div class="chips-ingles">${atalhos}</div>
+      ${cfg.atalhos.length < 5 ? `<form id="form-atalho-ingles" class="atalho-novo"><label class="campo"><span>Guardar o filtro de agora como atalho</span><input name="nome" maxlength="30" autocomplete="off" placeholder="ex.: Gírias e B1" required></label><button class="botao">${icone('mais')}Guardar atalho</button></form>` : '<p class="miudo suave">Você já tem 5 atalhos. Apague um para guardar outro.</p>'}</section>
+    ${nada ? `<p class="recado">${icone('alerta')}<span>Nenhuma coleção marcada: a fila fica vazia até você marcar uma.</span></p>` : ''}
+    <div class="colecoes-ingles">${caixas}</div>
+    <section class="cartao"><h2>Como os novos entram</h2><p>${REGRA_NOVOS}</p>
+      <p class="miudo suave">Trocar o filtro nunca muda um cartão: as revisões das coleções desmarcadas ficam esperando e voltam quando você marcar de novo. Os limites por coleção ficam em <a class="link" href="#/ingles/configurar">Ajustes do curso</a>.</p>
+      <p><a class="botao principal" href="#/ingles/estudar">${icone('iniciar')}Estudar agora</a></p></section>${linkCreditos()}`;
+}
+const REGRA_NOVOS = 'O limite de novos por dia vale para tudo junto, e as coleções marcadas se revezam (vocabulário, slang, phrasal). Vocabulário e phrasal verbs começam no seu nível (do teste ou o escolhido; sem nível, do A1) e, no phrasal, seguem o Rank dentro do nível. O slang segue o Rank, do mais útil ao menos útil. Duas palavras novas com o mesmo termo não aparecem no mesmo dia (dá para desligar).';
 
 /* ---------- Palavras que já sei ---------- */
 
 // ptCurto (o significado curto) fica em js/ingles-teste.js.
 function telaInglesSei() {
   const titulo = tituloIngles('Palavras que já sei', 'Fora da fila de novos e sem revisões. Qualquer uma pode voltar ao estudo, sem perder nada.');
-  if (!Ingles.prontoTodos()) return titulo + Ingles.carregando();
-  const nivel = NIVEIS_INGLES.includes(UI.inglesSeiNivel) ? UI.inglesSeiNivel : '', busca = semAcento(String(UI.inglesSeiBusca || '').trim().toLowerCase());
-  const todas = DadosIngles.presumidasDoNivel('').map(id => DeckIngles.cartao(id)).filter(Boolean).sort((a, b) => a.ordem - b.ordem);
+  const col = COLECOES_INGLES.includes(UI.inglesSeiCol) ? UI.inglesSeiCol : 'vocab', grupos = gruposDaColecao(col);
+  if (!Ingles.prontaColecao(col)) return titulo + Ingles.carregando();
+  const nivel = grupos.includes(UI.inglesSeiNivel) ? UI.inglesSeiNivel : '', busca = semAcento(String(UI.inglesSeiBusca || '').trim().toLowerCase());
+  const todas = DadosIngles.presumidasDoNivel('', col).map(id => DeckIngles.cartao(id)).filter(Boolean).sort((a, b) => a.ordem - b.ordem);
   const lista = todas.filter(c => (!nivel || c.nivel === nivel) && (!busca || semAcento(c.palavra.toLowerCase()).includes(busca) || semAcento(ptCurto(c).toLowerCase()).includes(busca)));
-  const mostrar = lista.slice(0, UI.inglesSeiMais || 100), porNivel = Object.fromEntries(NIVEIS_INGLES.map(n => [n, todas.filter(c => c.nivel === n).length]));
+  const mostrar = lista.slice(0, UI.inglesSeiMais || 100), porNivel = Object.fromEntries(grupos.map(n => [n, todas.filter(c => c.nivel === n).length]));
   const origem = { b: 'botão Já sei', t: 'teste de nível', c: 'conferida' };
   return `${titulo}
     <section class="cartao ingles-sei">
       <div class="ingles-sei-filtros">
+        <label class="campo"><span>Coleção</span><select data-mudou="inglesSeiCol">${COLECOES_INGLES.map(c => `<option value="${c}" ${c === col ? 'selected' : ''}>${NOMES_COLECAO[c]}</option>`).join('')}</select></label>
         <label class="campo"><span>Procurar</span><input type="search" data-digitou="inglesSeiBusca" value="${esc(UI.inglesSeiBusca || '')}" autocomplete="off" placeholder="palavra ou significado"></label>
-        <label class="campo"><span>Nível</span><select data-mudou="inglesSeiNivel"><option value="">Todos (${decimal(todas.length, 0)})</option>${NIVEIS_INGLES.map(n => `<option value="${n}" ${n === nivel ? 'selected' : ''}>${n} (${decimal(porNivel[n], 0)})</option>`).join('')}</select></label>
+        <label class="campo"><span>${col === 'slang' ? 'Tier' : 'Nível'}</span><select data-mudou="inglesSeiNivel"><option value="">Todos (${decimal(todas.length, 0)})</option>${grupos.map(n => `<option value="${n}" ${n === nivel ? 'selected' : ''}>${n} (${decimal(porNivel[n], 0)})</option>`).join('')}</select></label>
       </div>
-      ${nivel && porNivel[nivel] ? `<p><button class="botao" data-acao="inglesDevolverNivel" data-id="${nivel}">${icone('desfazer')}Devolver todas do ${nivel} ao estudo</button></p>` : ''}
+      ${nivel && porNivel[nivel] ? `<p><button class="botao" data-acao="inglesDevolverNivel" data-id="${col}|${nivel}">${icone('desfazer')}Devolver todas do ${nivel} ao estudo</button></p>` : ''}
       ${!todas.length ? '<p class="suave">Nenhuma palavra marcada ainda. Na tela de estudo, o botão "Já sei" aparece nas palavras novas.</p>'
         : !lista.length ? '<p class="suave">Nada encontrado com esse filtro.</p>'
         : `<ul class="ingles-sei-lista">${mostrar.map(c => { const x = DadosIngles.registro(c.id); return `<li><span><b lang="en">${textoDoDeck(c.palavra)}</b> <span class="selo-nivel">${c.nivel}</span><small>${textoDoDeck(c.classe)} · ${textoDoDeck(ptCurto(c))}${x?.sabe ? ` · ${origem[x.sabe]}` : ''}</small></span><button class="botao pequeno" data-acao="inglesDevolver" data-id="${esc(c.id)}">Estudar esta</button></li>`; }).join('')}</ul>
@@ -404,6 +527,7 @@ function telaInglesAjustes() {
         ${campo('ordem', 'Ordem dos novos', 'Frequência: as palavras mais usadas primeiro. Nível: termina o A1 antes do A2.', `<select data-mudou="ingles" data-id="ordem"><option value="frequencia" ${c.ordem === 'frequencia' ? 'selected' : ''}>Frequência (padrão)</option><option value="nivel" ${c.ordem === 'nivel' ? 'selected' : ''}>Por nível</option></select>`)}
         <label class="liga"><span>Lembrar dos cartões<small>Junto do lembrete do seu plano se-então, só com o site aberto: avisa quantos cartões há para hoje.</small></span><input type="checkbox" role="switch" data-mudou="ingles" data-id="lembrar" ${c.lembrar ? 'checked' : ''}></label>
       </section>
+      ${secaoColecoesIngles()}
       ${secaoVozIngles(c)}
       ${secaoNivelIngles()}
       <section class="cartao c6"><h2>Palavras que já sei</h2><p class="suave">As palavras marcadas com "Já sei" ficam fora da fila de novos e sem revisões. Dá para devolver qualquer uma ao estudo.</p>
@@ -417,6 +541,21 @@ function telaInglesAjustes() {
     </div>${linkCreditos()}`;
 }
 
+// As coleções: o filtro (em "O que estudar"), o limite de novos de cada uma, a regra dos irmãos e o conteúdo vulgar.
+function secaoColecoesIngles() {
+  const cfg = DadosIngles.colecoes(), nomes = nomesMarcados();
+  const limite = col => `<label class="campo em-linha"><span>${NOMES_COLECAO[col]}</span><input type="number" inputmode="numeric" min="0" max="50" placeholder="—" aria-label="Novos por dia de ${NOMES_COLECAO[col]} (vazio = sem limite próprio)" data-mudou="inglesColecaoAjuste" data-id="limite:${col}" value="${cfg.limites[col] ?? ''}"><span class="miudo suave">por dia</span></label>`;
+  return `<section class="cartao c6 ingles-colecoes-ajustes"><h2>Coleções</h2>
+      <p>${nomes.length ? `Estudando: <b>${esc(nomes.join(', '))}</b>.` : 'Nenhuma coleção marcada.'}</p>
+      <p><a class="botao" href="#/ingles/colecoes">${icone('lista')}O que estudar</a></p>
+      <h3>Novos por dia em cada coleção</h3>
+      <p class="miudo suave">Opcional. O limite "Cartões novos por dia" vale para tudo junto; aqui, vazio = sem limite próprio.</p>
+      ${COLECOES_INGLES.map(limite).join('')}
+      <label class="liga"><span>Separar palavras irmãs<small>Duas palavras novas com o mesmo termo (dois sentidos de "pick up", ou "cool" no vocabulário e no slang) não aparecem no mesmo dia. As revisões nunca esperam por isso.</small></span><input type="checkbox" role="switch" data-mudou="inglesColecaoAjuste" data-id="irmaos" ${cfg.irmaos ? 'checked' : ''}></label>
+      <label class="liga"><span>Esconder conteúdo vulgar e ofensivo<small>Tira da fila e das contagens as ${decimal(DeckIngles.infoColecao('slang')?.vulgares?.length || 86, 0)} expressões de slang marcadas como vulgares ou ofensivas. Nada é apagado: desligando, elas voltam como estavam.</small></span><input type="checkbox" role="switch" data-mudou="inglesColecaoAjuste" data-id="esconderVulgar" ${cfg.esconderVulgar ? 'checked' : ''}></label>
+      <p class="miudo suave">${REGRA_NOVOS}</p>
+    </section>`;
+}
 // Onde os novos começam, o teste de nível (refazer, desfazer) e o histórico.
 function secaoNivelIngles() {
   const nv = DadosIngles.dados().nivel, lista = n => n.length > 1 ? `${n.slice(0, -1).join(', ')} e ${n.at(-1)}` : n[0];
@@ -456,30 +595,34 @@ function secaoVozIngles(c) {
 
 function telaInglesCreditos() {
   const v = DeckIngles.indice?.versao;
+  if (!DeckIngles.colecoes) DeckIngles.abrirColecoes().then(() => { if (rota().aba === 'creditos') desenhar(); }).catch(() => {});
   return `${tituloIngles('Créditos do deck', 'De onde vêm as palavras do curso de Inglês.')}
     <section class="cartao creditos-deck">
       <p>Cartões criados por Ryan. A seleção de palavras e os níveis se baseiam em listas públicas de vocabulário, entre elas a New General Service List (NGSL, de Browne, Culligan e Phillips, licenciada em CC BY-SA 4.0) e as listas Oxford 3000/5000 (© Oxford University Press).</p>
       <p>O conteúdo do deck é compartilhado sob a licença Creative Commons Atribuição-CompartilhaIgual 4.0 Internacional (CC BY-SA 4.0): <a class="link" href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br" target="_blank" rel="noopener noreferrer">ler a licença${icone('externo')}</a>.</p>
       <p class="suave">Você pode copiar e adaptar o deck, desde que dê os créditos e compartilhe pela mesma licença. O seu progresso nos cartões não faz parte do deck: ele fica só no seu navegador.</p>
       <p class="miudo suave">${v ? `Versão do deck: ${v}. ` : ''}${DeckIngles.indice ? `${decimal(DeckIngles.indice.total, 0)} cartões, ${decimal(DeckIngles.indice.palavras, 0)} palavras.` : ''}</p>
+      <h2>Slang e Phrasal verbs</h2>
+      <p>As coleções Slang (${decimal(DeckIngles.totalColecao('slang') || 720, 0)} expressões) e Phrasal verbs (${decimal(DeckIngles.totalColecao('phrasal') || 360, 0)} cartões) são conteúdo próprio do Constante. A licença CC BY-SA 4.0 acima vale só para o vocabulário.</p>
+      <p class="miudo suave">${['slang', 'phrasal'].map(c => DeckIngles.infoColecao(c)).filter(Boolean).map(i => `${esc(i.nome)}: versão ${i.versao}`).join(' · ')}</p>
       <p><a class="botao" href="#/ingles/hoje">${icone('voltar')}Voltar ao Inglês</a></p>
     </section>`;
 }
 
 // "Ver o cartão" no Caderno de erros: o verso numa janela, sem contar como revisão.
 async function abrirCartaoIngles(id) {
-  try { await DeckIngles.abrir(); if (!DeckIngles.cartao(id)) await Promise.all(NIVEIS_INGLES.map(n => DeckIngles.carregarNivel(n))); } catch { return Interface.aviso('Não consegui abrir o deck agora. Confira a internet.', 'alerta'); }
+  try { await DeckIngles.abrir(); const col = colecaoDoId(id); if (!DeckIngles.cartao(id)) await (col === 'vocab' ? Promise.all(NIVEIS_INGLES.map(n => DeckIngles.carregarNivel(n))) : DeckIngles.carregarColecao(col)); } catch { return Interface.aviso('Não consegui abrir o deck agora. Confira a internet.', 'alerta'); }
   const c = DeckIngles.cartao(id);
   if (!c) return Interface.aviso('Este cartão saiu do deck.');
   Interface.janela(`<div class="cartao-ingles paleta-ingles card-shell virado janela-cartao">${versoHtml(c, DadosIngles.registro(id), 'r')}</div><div class="acoes fim"><button class="botao" data-acao="fecharJanela">Fechar</button></div>`, { classe: 'larga' });
 }
 
-const TELAS_INGLES = { hoje: telaInglesHoje, estudar: telaInglesEstudar, estatisticas: telaInglesEstatisticas, configurar: telaInglesAjustes, creditos: telaInglesCreditos, sei: telaInglesSei, teste: telaInglesTeste, conferir: telaInglesConferir };
+const TELAS_INGLES = { colecoes: telaInglesColecoes, hoje: telaInglesHoje, estudar: telaInglesEstudar, estatisticas: telaInglesEstatisticas, configurar: telaInglesAjustes, creditos: telaInglesCreditos, sei: telaInglesSei, teste: telaInglesTeste, conferir: telaInglesConferir };
 
 /* ---------- card do Início e atalho no menu ---------- */
 
 function cartaoCursoIngles() {
-  const c = CursoIngles, t = DadosIngles.contar(), total = DeckIngles.indice?.total || 5200, hoje = DadosIngles.vencendoSemDeck();
+  const c = CursoIngles, t = DadosIngles.contar('vocab'), total = DeckIngles.indice?.total || 5200, hoje = DadosIngles.vencendoSemDeck();
   return `<a class="curso-cartao ativo curso-cartoes" href="#/ingles" style="${coresDoCartao(c)}">
     <span class="curso-fundo" aria-hidden="true">${iconeCurso(c)}</span><span class="brilho" aria-hidden="true"></span>
     <span class="curso-icone" style="view-transition-name:icone-${c.id}">${iconeCurso(c)}</span>
@@ -542,8 +685,9 @@ const AcoesIngles = {
   },
   // "Estudar esta": a palavra volta a ser nova (sem perder nota nem histórico).
   inglesDevolver(id) { const c = DeckIngles.cartao(id); if (DadosIngles.devolver(id)) { desenhar(); Interface.aviso(`"${c?.palavra || id}" voltou para o estudo.`, 'certo'); } },
-  async inglesDevolverNivel(nivel) {
-    const ids = DadosIngles.presumidasDoNivel(nivel);
+  async inglesDevolverNivel(valor) {
+    const [col, nivel] = String(valor).includes('|') ? String(valor).split('|') : ['vocab', valor];
+    const ids = DadosIngles.presumidasDoNivel(nivel, col);
     if (!ids.length) return Interface.aviso(`Nenhuma palavra do ${nivel} marcada como "já sei".`);
     if (!await Interface.confirmar(`Devolver ${plural(ids.length, 'palavra', 'palavras')} do ${nivel} ao estudo?`, 'Elas voltam a ser novas e entram na fila, na ordem do deck. Nada é apagado.', 'Devolver')) return;
     DadosIngles.devolver(ids); desenhar(); Interface.aviso(`${plural(ids.length, 'palavra voltou', 'palavras voltaram')} para o estudo.`, 'certo');
@@ -616,6 +760,17 @@ const AcoesIngles = {
     DadosIngles.conferir(SessaoConferir.id, resp === 'sim');
     Object.assign(SessaoConferir, { id: null, revelado: false }); desenhar();
   },
+  // Atalhos do filtro: os 4 fixos e os da pessoa (meu:0 ... meu:4).
+  inglesAtalho(id) {
+    const meu = String(id).startsWith('meu:') ? DadosIngles.colecoes().atalhos[Number(String(id).slice(4))] : null;
+    DadosIngles.mudarFiltro(meu ? meu.filtro : filtroDoAtalho(id)); SessaoIngles.limpar(); desenhar();
+  },
+  async inglesAtalhoApagar(i) {
+    const a = DadosIngles.colecoes().atalhos[Number(i)]; if (!a) return;
+    if (!await Interface.confirmar(`Apagar o atalho "${a.nome}"?`, 'Só o atalho sai. O filtro de agora e os cartões não mudam.', 'Apagar')) return;
+    DadosIngles.apagarAtalho(Number(i)); desenhar();
+  },
+  inglesEstCol(col) { UI.inglesEstCol = col; desenhar(); },
   inglesSeiMais() { UI.inglesSeiMais = (UI.inglesSeiMais || 100) + 200; desenhar(); },
   inglesMais() { DadosIngles.estudarMais(10); SessaoIngles.limpar(); location.hash = '#/ingles/estudar'; desenhar(); },
   inglesReiniciar(id) {
@@ -670,6 +825,11 @@ document.addEventListener('submit', e => {
     SessaoIngles.revelado = true;
     desenhar();
     $(`.ci-nota.nota-${Lacuna.sugestao[SessaoIngles.resultado.resultado]}`)?.focus({ preventScroll: true });
+  } else if (e.target.id === 'form-atalho-ingles') {
+    e.preventDefault();
+    const nome = String(new FormData(e.target).get('nome') || '').trim();
+    if (DadosIngles.salvarAtalho(nome)) { desenhar(); Interface.aviso(`Atalho "${nome}" guardado.`, 'certo'); }
+    else Interface.aviso(nome ? 'Você já tem 5 atalhos. Apague um para guardar outro.' : 'Dê um nome ao atalho.');
   } else if (e.target.id === 'form-nota-ingles') {
     e.preventDefault();
     const a = SessaoIngles.atual; if (!a) return Interface.fechar();
@@ -692,5 +852,10 @@ const MudancasDoIngles = {
   ingles(valor, campo, el) { DadosIngles.mudarConfig(campo, el?.type === 'checkbox' ? el.checked : valor); SessaoIngles.limpar(); desenhar(); },
   vozIngles(valor, campo) { Voz.mudarPrefs(campo, valor); desenhar(); },   // voz e velocidade: só neste aparelho
   inglesSeiNivel(valor) { UI.inglesSeiNivel = valor; UI.inglesSeiMais = 0; desenhar(); },
+  inglesSeiCol(valor) { UI.inglesSeiCol = valor; UI.inglesSeiNivel = ''; UI.inglesSeiMais = 0; desenhar(); },
+  // "O que estudar": marcar ou desmarcar uma coleção (todos os grupos) ou um nível ou Tier. Nunca muda um cartão.
+  inglesColecao(_, col, el) { const f = JSON.parse(JSON.stringify(DadosIngles.filtro())); f[col] = el?.checked ? [...gruposDaColecao(col)] : []; DadosIngles.mudarFiltro(f); SessaoIngles.limpar(); desenhar(); },
+  inglesGrupo(_, id, el) { const [col, g] = String(id).split('|'), f = JSON.parse(JSON.stringify(DadosIngles.filtro())); f[col] = el?.checked ? [...new Set([...f[col], g])] : f[col].filter(x => x !== g); DadosIngles.mudarFiltro(f); SessaoIngles.limpar(); desenhar(); },
+  inglesColecaoAjuste(valor, campo, el) { DadosIngles.mudarColecoes(campo, el?.type === 'checkbox' ? el.checked : valor); SessaoIngles.limpar(); desenhar(); },
 };
 const DigitacaoDoIngles = { inglesBusca(valor) { UI.inglesBusca = valor; desenhar(); }, inglesSeiBusca(valor) { UI.inglesSeiBusca = valor; UI.inglesSeiMais = 0; desenhar(); } };

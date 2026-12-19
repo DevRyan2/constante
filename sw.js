@@ -5,11 +5,11 @@
    Todos os caminhos são relativos a este arquivo: funciona na raiz do site
    e numa subpasta do GitHub Pages, como /constante/.
    ===================================================================== */
-const CAIXA = 'constante-v79';   // mude junto com o ?v= do index.html
-// O deck de Inglês (cursos/ingles/deck/a1.json?h=...) fica numa caixa só dele, que NÃO é trocada a cada versão do site:
+const CAIXA = 'constante-v84';   // mude junto com o ?v= do index.html
+// O deck de Inglês (cursos/ingles/deck/a1.json?h=..., e as coleções slang.json e phrasal.json) fica numa caixa só dele, que NÃO é trocada a cada versão do site:
 // o endereço já leva o resumo do conteúdo (?h=), então só muda quando o deck muda. O índice segue o caminho normal.
 const CAIXA_DECK = 'deck-ingles';
-const ehNivelDoDeck = url => /\/cursos\/ingles\/deck\/(a1|a2|b1|b2)\.json$/.test(new URL(url).pathname);
+const ehNivelDoDeck = url => /\/cursos\/ingles\/deck\/(a1|a2|b1|b2|slang|phrasal)\.json$/.test(new URL(url).pathname);   // níveis e coleções (cada um com o seu ?h=)
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {

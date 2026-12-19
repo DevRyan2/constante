@@ -26,7 +26,7 @@ const Paleta = {
     const cursos = listaDeCursos().flatMap(c => [...abasDo(c), ['ajustes', 'Ajustes do curso', 'ajustes']]
       .map(([aba, nome, ic], i) => ({ grupo: c.nome, nome: i ? nome : `${c.nome}: ${nome}`, icone: i ? ic : ICONES[c.icone] ? c.icone : ICONE_CURSO_PADRAO, fazer: ir(`#/${c.id}/${aba}`) })));
     // Inglês (curso de cartões): as abas dele e os créditos do deck.
-    cursos.push(...[...ABAS_INGLES, ['sei', 'Palavras que já sei', 'certo'], ['teste', 'Teste de nível', 'alvo'], ['conferir', 'Conferir o que já sei', 'certo'], ['creditos', 'Créditos do deck', 'nota']].map(([aba, nome, ic], i) => ({ grupo: CursoIngles.nome, nome: i ? nome : `${CursoIngles.nome}: ${nome}`, icone: i ? ic : CursoIngles.icone, fazer: ir(`#/ingles/${aba}`) })));
+    cursos.push(...[...ABAS_INGLES, ['sei', 'Palavras que já sei', 'certo'], ['teste', 'Teste de nível', 'alvo'], ['conferir', 'Conferir o que já sei', 'certo'], ['colecoes', 'O que estudar (coleções)', 'lista'], ['creditos', 'Créditos do deck', 'nota']].map(([aba, nome, ic], i) => ({ grupo: CursoIngles.nome, nome: i ? nome : `${CursoIngles.nome}: ${nome}`, icone: i ? ic : CursoIngles.icone, fazer: ir(`#/ingles/${aba}`) })));
     const modulos = listaDeCursos().filter(c => c.roadmap).flatMap(c => c.modulos.map(m => ({ grupo: `Módulos de ${c.nome}`, nome: m.nome, icone: m.icone, extra: `${porcento(Progresso.percentualModulo(c, m))}`, fazer: () => Acoes.abrirModulo(m.id, null, c) })));
     return [...acoes, ...paginas, ...perfil, ...cursos, ...ajustes, ...modulos];
   },

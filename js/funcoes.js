@@ -16,6 +16,7 @@ const FUNCOES = [
   { id: 'cursos', icone: 'mapa', titulo: 'Cursos com caminho certo', texto: 'Cada curso mostra as aulas na ordem e quanto você já andou, para você nunca se perder.', ir: '#/' },
   { id: 'curso-python', icone: 'python', titulo: 'Curso só de Python', texto: 'Para quem quer só a linguagem. As aulas em comum com o curso de IA já aparecem feitas.', ir: '#/py' },
   { id: 'curso-ingles', icone: 'idioma', titulo: 'Curso de Inglês em cartões', texto: 'Mais de 4 mil palavras do A1 ao B2, com exemplo e a palavra para você escrever. O site lê em inglês com a voz do navegador; as mais naturais estão no Edge e no Chrome.', ir: '#/ingles' },
+  { id: 'colecoes-ingles', icone: 'lista', titulo: 'Slang e phrasal verbs', texto: '720 gírias e expressões de hoje e 360 phrasal verbs, além do vocabulário. Você escolhe o que estudar, e o vulgar pode ser escondido.', ir: '#/ingles/colecoes' },
   { id: 'teste-nivel', icone: 'alvo', titulo: 'Teste de nível no Inglês', texto: 'Em uns 3 minutos o site estima seu nível de vocabulário e você começa por ele, sem estudar de novo o que já sabe. Só você vê.', ir: '#/ingles/teste' },
   { id: 'repeticao', icone: 'cartas', titulo: 'Repetição espaçada', texto: 'Cada palavra volta quando você está perto de esquecer, para lembrar 9 em cada 10 com pouco tempo por dia.', ir: '#/ingles/estatisticas' },
   { id: 'assistir', icone: 'play', titulo: 'Assistir aqui mesmo', texto: 'Os vídeos tocam dentro do site e a aula se marca sozinha quando você vê 90% dela.', ir: '#/{curso}/aulas' },
