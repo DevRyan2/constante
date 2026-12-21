@@ -208,7 +208,7 @@ function ajustesAvancados(curso) {
   const partes = cursos.map(c => {
     const botoes = [
       c.modulos.some(m => m.conta.length) && `<a class="botao" href="#/${c.id}/pesos">${icone('ajustes')}Editar pesos${curso ? '' : ` de ${esc(c.nome)}`}</a>`,
-      c.roadmap && `<button class="botao" data-acao="verTopicos" data-id="${c.id}">${icone('mapa')}Todos os tópicos do mapa${curso ? '' : ` de ${esc(c.nome)}`}</button>`,
+      Progresso.itensRoadmap(c).length > 0 && `<button class="botao" data-acao="verTopicos" data-id="${c.id}">${icone('mapa')}Todos os tópicos do mapa${curso ? '' : ` de ${esc(c.nome)}`}</button>`,
       curso && Recomendador.tem(c) && '<button class="botao" data-acao="zerarDificuldade">Zerar ajuste de dificuldade</button>',
     ].filter(Boolean).join('');
     const dificuldade = curso && Recomendador.tem(c) ? `<p class="miudo">Dificuldade atual dos exercícios: ${decimal(Recomendador.nivelAlvo(c))} de 5. Sobe com os vídeos vistos e com as suas respostas em "Como estava?".</p>` : '';

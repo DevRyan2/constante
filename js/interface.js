@@ -64,7 +64,9 @@ const ICONES = {
   'tendencia-igual': '<path d="M4 12h16"/><path d="m16 8 4 4-4 4"/>',
   'tendencia-desce': '<path d="M4 7l6 6 4-4 6 8"/><path d="M15 17h5v-5"/>',
   livro: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M9 7.5h7M9 11h5"/>',
-  javascript: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M11 10.5v4.7a1.6 1.6 0 0 1-3.1.5"/><path d="M17 11.9c-.2-.9-.8-1.4-1.7-1.4s-1.700.5-1.7 1.4c0 2 3.5 1.2 3.5 3.3 0 1-.8 1.6-1.8 1.6s-1.700-.5-1.9-1.4"/>',
+  // Curso de JavaScript: a logo da linguagem (quadrado amarelo com "JS" em preto), por decisão do Ryan. Não trocar por ícone genérico.
+  // Cores fixas, para não mudar com o tema. No tema claro, um contorno fino (css/base.css, .logo-js-borda).
+  javascript: '<g class="logo-js" transform="translate(-1.500 -1.500) scale(1.125)"><rect class="logo-js-borda" x="4" y="4" width="16" height="16" rx="1.500" fill="#F7DF1E" stroke="none" stroke-width=".9"/><path d="M13.2 11.6v5.300c0 1.300-.6 1.900-1.600 1.900-.7 0-1.200-.3-1.500-.9" stroke="#000" stroke-width="1.700"/><path d="M18.700 12.400c-.3-.6-.9-.9-1.600-.9-1 0-1.700.6-1.700 1.400 0 1 .9 1.300 1.800 1.600 1 .3 1.800.7 1.800 1.800 0 .9-.8 1.500-1.900 1.500-.8 0-1.500-.4-1.900-1.100" stroke="#000" stroke-width="1.700"/></g>',
   lupa: '<circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 4 4"/>',
   lapis: '<path d="M4.5 19.5h4l10-10-4-4-10 10z"/><path d="m13 7 4 4"/>',
   ferramenta: '<path d="M14.500 4a5 5 0 0 0-4.600 7L4 16.900A1.900 1.900 0 0 0 6.700 19.600l5.900-5.900A5 5 0 0 0 19 9l-2.800 1-1.900-1.900 1-2.800z"/>',

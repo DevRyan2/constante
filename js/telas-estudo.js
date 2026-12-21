@@ -237,7 +237,7 @@ function telaAulas(curso) {
     }).join('');
     if (!secoes) return '';
     const pct = Progresso.percentualModulo(curso, m), semDuracao = m.videos.filter(v => !Progresso.duracaoVideo(curso, v)).length;
-    return `<section class="cartao modulo"><header><div><h2>${esc(m.nome)}</h2><p class="suave">${plural(m.videos.length, 'vídeo', 'vídeos')}, ${duracao(Progresso.tempoDeVideo(curso, m.videos))}${semDuracao ? ` (sem contar ${semDuracao} com duração a confirmar)` : ''}.${todas ? '' : ` ${Reuso.linhaDasAulas(curso, m.videos)}`}</p></div>${anel(pct, { tamanho: 64, traco: 6, dentro: `<b>${decimal(pct, 0)}%</b>` })}</header>${secoes}${filtrando ? '' : cartaoChefao(curso, m)}</section>`;
+    return `<section class="cartao modulo" id="modulo-${m.id}"><header><div><h2>${esc(m.nome)}</h2><p class="suave">${plural(m.videos.length, 'vídeo', 'vídeos')}, ${duracao(Progresso.tempoDeVideo(curso, m.videos))}${semDuracao ? ` (sem contar ${semDuracao} com duração a confirmar)` : ''}.${todas ? '' : ` ${Reuso.linhaDasAulas(curso, m.videos)}`}</p></div>${anel(pct, { tamanho: 64, traco: 6, dentro: `<b>${decimal(pct, 0)}%</b>` })}</header>${secoes}${filtrando ? '' : cartaoChefao(curso, m)}</section>`;
   }).join('');
   const semVideo = curso.modulos.filter(m => !m.videos.length && m.conta.length);
   return `<div class="titulo-tela"><div><h1>Aulas</h1><p class="suave">${vistos} de ${curso.videos.length} vídeos assistidos${resta ? `, faltam ${duracao(resta)}` : ''}.${todas ? ` ${todas}` : ''}</p></div>${abasDeAulas(curso, 'aulas')}</div>
@@ -334,7 +334,7 @@ function corpoExercicio(curso, ex, prefixo) {
   const bloco = (nome, titulo, ic, html) => `<details class="revelar" data-chave="${prefixo}-${esc(ex.chave || ex.id)}-${nome}" ${UI.aberto(`${prefixo}-${ex.chave || ex.id}-${nome}`)}><summary>${icone(ic)}${titulo}${icone('abrir', 'giro')}</summary><div>${html}</div></details>`;
   return `<div class="enunciado">${formatar(ex.enunciado, { python: ex.tipo === 'prever' || ex.tipo === 'corrigir' })}</div>
     ${ex.conferir ? `<div class="caso conferir"><h4>${esc(ex.tituloConferir || 'Confira no resultado')}</h4><ul>${ex.conferir.map(c => `<li>${formatar(c)}</li>`).join('')}</ul><p class="miudo">${esc(ex.notaConferir ?? 'A resposta da IA muda a cada vez, por isso não existe um texto exato para comparar.')}</p></div>` : prever ? '' : casoTeste(primeiro, 0, primeiro.entrada || primeiro.codigo ? 'Exemplo' : 'Resultado esperado')}
-    ${usaInput ? '<p class="miudo">As perguntas escritas dentro do <code>input()</code> são livres e não aparecem no gabarito.</p>' : ''}
+    ${usaInput ? `<p class="miudo">As perguntas escritas dentro do <code>${curso.linguagem === 'javascript' ? 'prompt()' : 'input()'}</code> são livres e não aparecem no gabarito.</p>` : ''}
     <div class="revelacoes">
       ${bloco('dica', 'Ver dica', 'ideia', formatar(ex.dica))}
       ${prever ? bloco('resposta', 'Conferir a resposta', 'lista', casoTeste(primeiro, 0, 'Resposta')) : ''}

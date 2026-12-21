@@ -84,6 +84,8 @@ registrarCurso({
   // desafios: [ mesmo formato dos exercícios, aparece um por semana ],
 
   // Sem roadmap, o curso abre em "Hoje". Com roadmap, abre no mapa. Veja cursos/ia/roadmap.js.
+  // Só a trilha dos módulos, com as aulas dentro (como o JavaScript): roadmap: { descricao: '...', etapas: [] }.
+  // Link direto para um módulo do mapa: #/<id>/roadmap/<id do módulo>.
 });
 
 /* =====================================================================

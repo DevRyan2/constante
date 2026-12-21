@@ -9,8 +9,9 @@
    UMA TAG POR CURSO, feita a partir do catálogo de cursos: curso novo
    (JavaScript, C#…) ganha a sua tag sozinho, liberada com 10% do curso.
 
-   Os ícones são desenhos próprios e genéricos (nenhum logo de linguagem,
-   ferramenta ou empresa). O símbolo de cada curso sai de SIMBOLO_CURSO.
+   Os ícones são desenhos próprios e genéricos (nenhum logo de ferramenta
+   ou empresa). Exceção: o curso de JavaScript usa a logo da linguagem, por
+   decisão do Ryan. O símbolo de cada curso sai de simboloDoCurso().
 
    Os itens de cada curso são montados por Selos.cursos(), chamado em
    iniciarSite (js/app.js) depois que os cursos ficam prontos.
@@ -51,11 +52,13 @@ const ICONES_SELO = {
   cilindro: '<ellipse cx="8" cy="3.800" rx="5" ry="2"/><path d="M3 3.800v8.400c0 1.100 2.200 2 5 2s5-.9 5-2V3.800M3 8c0 1.100 2.200 2 5 2s5-.9 5-2"/>',
   chaves: '<path d="M6 2.500c-1.500 0-2 .5-2 2V6c0 1-.5 2-1.500 2C3.500 8 4 9 4 10v1.500c0 1.500.5 2 2 2M10 2.500c1.500 0 2 .5 2 2V6c0 1 .5 2 1.500 2-1 0-1.500 1-1.500 2v1.500c0 1.500-.5 2-2 2"/>',
   codigo: '<path d="M5.500 4.500L2 8l3.500 3.500M10.500 4.500L14 8l-3.500 3.500M9 2.500l-2 11"/>',
+  // A logo do JavaScript (campo simbolo: 'logo-js' no curso), por decisão do Ryan. A mesma de js/interface.js, em 16 x 16.
+  'logo-js': '<g transform="scale(.667)"><g transform="translate(-1.500 -1.500) scale(1.125)"><rect x="4" y="4" width="16" height="16" rx="1.500" fill="#F7DF1E" stroke="#000" stroke-opacity=".35" stroke-width=".9"/><path d="M13.2 11.6v5.300c0 1.300-.6 1.900-1.600 1.900-.7 0-1.200-.3-1.500-.9" stroke="#000" stroke-width="1.700"/><path d="M18.700 12.400c-.3-.6-.9-.9-1.600-.9-1 0-1.700.6-1.700 1.400 0 1 .9 1.300 1.800 1.600 1 .3 1.800.7 1.800 1.800 0 .9-.8 1.500-1.900 1.500-.8 0-1.500-.4-1.900-1.100" stroke="#000" stroke-width="1.700"/></g></g>',
 };
 const svgSelo = (nome, classe = 'selo-icone') => `<svg class="${classe}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES_SELO[nome] || ICONES_SELO.livro}</svg>`;
 
 // O símbolo de um curso: o que o curso disser (campo "simbolo"), ou pelo nome/id; senão, um livro.
-// Nunca um logo: colchetes de código, balão de fala, ramos, circuito, cilindro, chaves.
+// Símbolos genéricos: colchetes de código, balão de fala, ramos, circuito, cilindro, chaves. Exceção: o JavaScript usa a logo da linguagem (simbolo: 'logo-js').
 function simboloDoCurso(curso) {
   if (curso.simbolo && ICONES_SELO[curso.simbolo]) return curso.simbolo;
   const t = `${curso.id} ${curso.nome} ${curso.linguagem || ''}`.toLowerCase();
@@ -152,7 +155,7 @@ function desenhoInsignia(x, { travada = false } = {}) {
   const pontos = Array.from({ length: 5 }, (_, i) => `<circle cx="${20 + i * 6}" cy="68" r="2.200" fill="${i <= x.degrau ? (travada ? '#8A93A3' : medio) : 'none'}" stroke="${travada ? '#8A93A3' : borda}" stroke-width="1"/>`).join('');
   return `<svg class="insignia-desenho" viewBox="0 0 64 72" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${brilho}"/><stop offset=".45" stop-color="${medio}"/><stop offset="1" stop-color="${claro}"/></linearGradient></defs>
     ${formas[n.forma]}<circle cx="32" cy="32" r="15.500" fill="${disco}" stroke="${borda}" stroke-width="1.500"/>
-    <g transform="translate(20 20) scale(1.500)" fill="none" stroke="${simbolo}" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round">${ICONES_SELO[x.icone] || ICONES_SELO.livro}</g>${pontos}</svg>`;
+    <g transform="translate(20 20) scale(1.500)"${travada && x.icone === 'logo-js' ? ' filter="grayscale(1)" opacity=".75"' : ''} fill="none" stroke="${simbolo}" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round">${ICONES_SELO[x.icone] || ICONES_SELO.livro}</g>${pontos}</svg>`;
 }
 
 const Selos = {

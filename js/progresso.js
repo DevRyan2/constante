@@ -472,7 +472,8 @@ const Progresso = {
       ...[[25, 1], [50, 2], [75, 2], [100, 3]].map(([n, r]) => com(c(`${curso.id}-pct-${n}`, curso.nome, n === 100 ? 'Curso completo' : `${n}% do curso`, 'bandeira', pct, n, '% concluído', r), pctReal)),
       ...(curso.modulos.length > 1 ? curso.modulos.filter(m => m.conta.length).map(m => com(c(`${curso.id}-mod-${m.id}`, curso.nome, `${m.nome}: completo`, m.icone || 'bandeira', this.percentualModulo(curso, m), 100, '% do módulo', 1), Reuso.moduloSemRepetir(curso, m))) : []),
       // Curso feito com o conteúdo de outro: anotação e mapa já têm conquista no curso de onde o conteúdo vem.
-      ...(curso.roadmap && !curso.fonte ? [
+      // Mapa sem itens para marcar (só os módulos, como no JavaScript): sem conquista de mapa, que nunca andaria.
+      ...(this.itensRoadmap(curso).length && !curso.fonte ? [
         c(`${curso.id}-trilha-25`, curso.nome, 'Além do curso', 'mapa', mapa, 25, '% do mapa', 1),
         c(`${curso.id}-trilha-100`, curso.nome, 'Mapa completo', 'mapa', mapa, 100, '% do mapa', 3),
       ] : []),

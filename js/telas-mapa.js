@@ -149,8 +149,10 @@ function topicosRoadmap(curso) {
 /* ---------- a tela ---------- */
 
 function telaRoadmap(curso) {
-  const pct = Progresso.percentual(curso), mapa = Progresso.percentualRoadmap(curso), vista = UI.vistaRoadmap, extras = nomesDosExtras(curso);
   const contam = Progresso.itensRoadmap(curso).flatMap(i => i.partes).filter(p => PESOS_ROADMAP[p.nivel]), feitos = contam.filter(p => Progresso.feito(curso, p)).length;
+  // Mapa só com os módulos (sem tópicos para marcar, como no JavaScript): a segunda barra conta os módulos concluídos.
+  const temTopicos = contam.length > 0, modulos = curso.modulos.filter(m => m.conta.length), prontos = modulos.filter(m => Progresso.situacaoModulo(curso, m) === 'feito').length;
+  const pct = Progresso.percentual(curso), mapa = Progresso.percentualRoadmap(curso), vista = temTopicos ? UI.vistaRoadmap : 'mapa', extras = nomesDosExtras(curso);
   const fatia = teste => decimal(curso.modulos.filter(m => m.conta.length && teste(m)).reduce((t, m) => t + Progresso.pesoModulo(curso, m), 0));
   const comVideo = fatia(m => m.videos.length), semVideo = fatia(m => !m.videos.length);
   return `${avisoEscala(curso)}
@@ -158,12 +160,13 @@ function telaRoadmap(curso) {
       ${vista === 'topicos' ? '<button class="botao" data-acao="vistaRoadmap" data-id="mapa">Voltar ao mapa</button>' : ''}</div>
     <section class="cartao roadmap-resumo">
       <div><div class="linha"><h2>Progresso do curso</h2><b>${contar(pct, 'porcento', 'mapa-curso')}</b></div>${barra(pct, 'Progresso do curso no mapa', 'viva')}</div>
-      <div><div class="linha"><h2>Progresso no mapa</h2><b>${contar(mapa, 'porcento', 'roadmap')}</b></div>${barra(mapa, 'Progresso no mapa')}<p class="miudo">${feitos} de ${plural(contam.length, 'tópico estudado', 'tópicos estudados')}.</p></div>
+      ${temTopicos ? `<div><div class="linha"><h2>Progresso no mapa</h2><b>${contar(mapa, 'porcento', 'roadmap')}</b></div>${barra(mapa, 'Progresso no mapa')}<p class="miudo">${feitos} de ${plural(contam.length, 'tópico estudado', 'tópicos estudados')}.</p></div>`
+        : `<div><div class="linha"><h2>Módulos concluídos</h2><b>${prontos} de ${modulos.length}</b></div>${barra(modulos.length ? prontos / modulos.length * 100 : 0, 'Módulos concluídos')}<p class="miudo">Escolha um módulo no mapa para ver as aulas dele.</p></div>`}
       <details class="como-conta" data-chave="como-${curso.id}" ${UI.aberto(`como-${curso.id}`)}><summary>${icone('abrir', 'giro')}Como as porcentagens são calculadas</summary>
         <ul><li>Cada módulo vai de 0 a 100% e vale uma fatia do curso. Somadas, as fatias dão 100%.</li>
           ${semVideo === '0' ? '' : `<li>Os módulos com vídeos valem ${comVideo}%. Os que ainda não têm valem ${semVideo}%, e neles contam os tópicos.</li>`}
           ${extras ? `<li>Os extras não contam em nenhuma barra: ${extras}.</li>` : ''}
-          <li>A barra do mapa mede só os tópicos que você marca, sem os vídeos.</li></ul></details>
+          ${temTopicos ? '<li>A barra do mapa mede só os tópicos que você marca, sem os vídeos.</li>' : '<li>Um módulo conta como concluído quando chega a 100%.</li>'}</ul></details>
     </section>
     ${vista === 'mapa' ? mapaDoCurso(curso) : topicosRoadmap(curso)}`;
 }

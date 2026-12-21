@@ -27,10 +27,12 @@ const ARQUIVOS = [
 
   'python.js',   // Python: lê o conteúdo de Python do curso de IA, sem copiar. Precisa vir depois dele
 
-  // JavaScript ainda espera a lista de vídeos. Git e GitHub já tem.
   'javascript.js',
+  'javascript-exercicios.js',   // exercícios e desafios da semana, depois do curso
   'javascript-desafios-praticos.js',
+  'javascript-ajuda.js',
   'javascript-ambiente.js',
+
   'git.js',
   'git-exercicios.js',   // exercícios e desafios de Git, depois do curso
   'git-desafios-praticos.js',

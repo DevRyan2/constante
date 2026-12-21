@@ -7,7 +7,7 @@ Cada curso é um arquivo, ou alguns, desta pasta. A ordem em que eles carregam e
 | Engenharia de IA | `ia/` | próprio |
 | Python | `python.js` | lê o módulo Python do curso de IA |
 | Git e GitHub | `git*.js` | próprio |
-| JavaScript | `javascript*.js` | ainda sem vídeos (*Em breve*) |
+| JavaScript | `javascript*.js` | próprio: 33 vídeos em 6 módulos |
 | Inglês (cartões) | `ingles/deck/` + `js/ingles-*.js` | deck próprio, gerado por `ferramentas/gerar-deck.py` |
 
 ## Três jeitos de fazer um curso

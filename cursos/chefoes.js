@@ -110,3 +110,35 @@ Catalogo.chefoes.git = {
     registrar: 'Site publicado no GitHub Pages com issues, branches, pull requests e README completo.',
   },
 };
+
+Catalogo.chefoes.javascript = {
+  avancando: {
+    id: 'javascript-avancando', titulo: 'O seu primeiro app de verdade', tempo: '1 ou 2 fins de semana',
+    conquista: 'Mestre da Página', desenho: 'chefao-javascript',
+    resumo: 'Um controle de gastos que roda no navegador: você registra cada gasto, vê a lista, os totais por categoria e quanto ainda sobra do mês. Ele junta quase tudo do curso.',
+    junta: ['variáveis e conversões', 'formatação em reais', 'DOM e eventos', 'condições', 'laços', 'arrays', 'funções com parâmetros'],
+    aquecimento: ['js-simulador-de-ingresso', 'js-tabuada-na-pagina', 'js-lista-de-tarefas'],
+    partes: [
+      'Faça a página com um campo para o dinheiro do mês e um formulário com descrição, valor e categoria (por exemplo: comida, transporte, casa e lazer).',
+      'Guarde os gastos em arrays. O botão Adicionar confere os campos antes de guardar.',
+      'Mostre a lista na página, com o valor em reais e um botão para apagar cada gasto.',
+      'Escreva uma função que soma os gastos de uma categoria e mostre o total de cada uma.',
+      'Mostre quanto já foi gasto e quanto sobra. A cor e o texto mudam quando sobra pouco e quando passa do limite.',
+      'Crie um filtro para ver só uma categoria.',
+    ],
+    criterios: [
+      'Adicionar, apagar e filtrar funcionam em qualquer ordem, e os totais continuam certos.',
+      'Descrição vazia, valor zero, negativo ou vazio não entram, e a página explica o motivo.',
+      'Todos os valores aparecem em reais, com vírgula e duas casas.',
+      'A soma das categorias bate com o total geral. Conferi com uma calculadora.',
+      'O aviso muda quando sobra pouco e quando o limite é passado.',
+      'Nenhuma conta está repetida no código: cada uma é uma função.',
+      'O Console não mostra nenhum erro durante o uso.',
+    ],
+    dicas: [
+      'Mude sempre os arrays primeiro e chame uma única função que redesenha tudo: lista, totais e aviso. Assim a página nunca discorda dos dados.',
+      'Um caminho: três arrays que andam juntos (descricoes, valores e categorias). Adicionar faz push nos três. Apagar faz splice(posicao, 1) nos três. Uma função total(categoria) percorre os arrays e soma só o que combina; sem categoria, soma tudo. A função mostrar() limpa a lista, desenha os itens do filtro escolhido e escreve os totais. Dinheiro vira texto só na hora de mostrar, com toLocaleString.',
+    ],
+    registrar: 'Controle de gastos em JavaScript puro: formulário com validação, lista, filtro por categoria e totais em reais.',
+  },
+};

@@ -39,6 +39,8 @@ const DESENHOS = {
   ferramenta: '<path d="M20 4a7 7 0 0 0-6.300 9.600L4.500 22.800a2.700 2.700 0 0 0 3.800 3.800l9.200-9.200A7 7 0 0 0 27 11l-4 1.500-2.600-2.500L22 6z"/>',
   engrenagem: '<circle cx="16" cy="16" r="4.500"/><path d="M16 3v4M16 25v4M3 16h4M25 16h4M6.800 6.800l2.800 2.800M22.400 22.400l2.800 2.800M6.800 25.200l2.800-2.800M22.400 9.600l2.800-2.800"/><circle cx="16" cy="16" r="9" opacity=".6"/>',
   python: '<g transform="scale(1.333)"><path d="M8.5 12H6a2.5 2.5 0 0 1-2.5-2.500v-1A2.5 2.5 0 0 1 6 6h2.500V5.500A2.5 2.5 0 0 1 11 3h2a2.5 2.5 0 0 1 2.5 2.500V9a3 3 0 0 1-3 3h-4z"/><path d="M15.5 12H18a2.5 2.5 0 0 1 2.5 2.500v1A2.5 2.5 0 0 1 18 18h-2.500v.5A2.5 2.5 0 0 1 13 21h-2a2.5 2.5 0 0 1-2.5-2.500V15a3 3 0 0 1 3-3h4z"/><path d="M11.5 6h.01M12.5 18h.01"/></g>',
+  // Uma janela de navegador com chaves de código: desenho próprio, sem logo de ninguém.
+  'codigo-web': '<rect x="3.500" y="5" width="25" height="22" rx="3"/><path d="M3.500 11h25M7 8h.1M10 8h.1"/><path d="M13 14.500c-2 0-1 4-3 4.500 2 .5 1 4.500 3 4.500M19 14.500c2 0 1 4 3 4.500-2 .5-1 4.500-3 4.500" opacity=".85"/>',
   ramo: '<circle cx="9" cy="6" r="3"/><circle cx="9" cy="26" r="3"/><circle cx="23" cy="10" r="3"/><path d="M9 9v14M23 13c0 6-14 3.500-14 10"/>',
   alvo: '<circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="7.500" opacity=".75"/><circle cx="16" cy="16" r="3"/><path d="M16 16l10-10M22 6h4v4" opacity=".9"/>',
   raio: '<path d="M18 3L7 18h8l-2 11 12-16h-8z"/>',
@@ -62,6 +64,7 @@ const DESENHOS = {
   'carreira-curriculo': '<path d="M8 4h12l5 5v19H8z"/><path d="M20 4v5h5"/><path d="M12 10h4M12 14.500h9M12 18.500h6" opacity=".75"/><path d="M14 23.500l2 2 4.500-4.500"/>',
   'carreira-projeto': '<rect x="4" y="6" width="24" height="18" rx="2.500"/><path d="M4 11h24M7.500 8.500h.1M10.500 8.500h.1"/><path d="M12 14.500l-3 3 3 3M20 14.500l3 3-3 3" opacity=".8"/><path d="M17.300 14l-2.600 7M11 28h10"/>',
   'chefao-git': '<circle cx="8" cy="25" r="3"/><circle cx="16" cy="15" r="3"/><circle cx="26" cy="22" r="3"/><path d="M8 22V13M9.500 22.500L14 17.300M19 16c4 .5 6 1.500 6.700 3"/><path d="M9 11L8 4l4.500 3L16 3l3.500 4L24 4l-1 7z"/><path d="M12 9.200h8" opacity=".7"/>',
+  'chefao-javascript': '<path d="M10 6L9 2.500l4 2L16 2l3 2.500 4-2L22 6z"/><rect x="3.500" y="8" width="25" height="21" rx="3"/><path d="M3.500 13h25"/><path d="M7 10.500h.1M10 10.500h.1"/><path d="M13 16c-2 0-1 4-3 4.500 2 .5 1 4.500 3 4.500M19 16c2 0 1 4 3 4.500-2 .5-1 4.500-3 4.500" opacity=".85"/>',
   cartas: '<rect x="4" y="9" width="15" height="19" rx="2" opacity=".55" transform="rotate(-12 11 18)"/><rect x="12" y="5" width="15" height="20" rx="2"/><path d="M16 11h7M16 15h5M16 19h6" opacity=".8"/>',
   balao: '<path d="M6 6h20a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H14l-6 5v-5H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M10 18l3.500-8 3.500 8M11.300 15h4.400"/><path d="M21 10v8M19 14h4" opacity=".8"/>',
   globo: '<circle cx="16" cy="16" r="12"/><path d="M4 16h24M16 4c4 4 4 20 0 24M16 4c-4 4-4 20 0 24"/><path d="M6.500 9.500h19M6.500 22.500h19" opacity=".7"/>',

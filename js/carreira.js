@@ -27,6 +27,7 @@ const HABILIDADES_DO_MODULO = {
   // Curso Python: os mesmos nomes do módulo de IA, para a sugestão não vir repetida.
   'py|fundamentos': [['Lógica de programação', 'Conhecimentos']], 'py|estruturas': [['Lógica de programação', 'Conhecimentos']], 'py|funcoes': [['Python', 'Linguagens']], 'py|objetos': [['Python', 'Linguagens'], ['Orientação a objetos', 'Conhecimentos']],
   'git|git': [['Git', 'Ferramentas'], ['GitHub', 'Ferramentas'], ['Markdown', 'Linguagens']],
+  'javascript|dom': [['DOM', 'Conhecimentos']], 'javascript|repeticoes': [['Lógica de programação', 'Conhecimentos']], 'javascript|avancando': [['JavaScript', 'Linguagens']],
 };
 const MODELOS_EXPERIENCIA = ['Operei ___, seguindo ___ (normas ou procedimentos)', 'Organizei ___, o que ajudou a equipe a ___', 'Reduzi ___ ao ___ (número só se você puder comprovar)', 'Registrei e conferi ___ usando ___', 'Atendi ___ e resolvi ___'];
 const PREENCHIDO = t => Boolean(String(t || '').trim());

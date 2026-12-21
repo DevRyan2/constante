@@ -24,7 +24,7 @@ function rota() {
   if (primeiro === 'rotina' && !Modo.simples()) primeiro = 'inicio';
   if (!curso) return { curso, aba: TELAS_GERAIS[primeiro] ? primeiro : 'inicio', id: ['u', 'ajustes', 'carreira', 'rotina'].includes(primeiro) ? textoDoEndereco(aba) : '' };
   const existe = TELAS[aba] && ((['ajustes', 'assistir', 'ambiente'].includes(aba) || (aba === 'pesos' && Dono.ligado())) || abasDo(curso).some(([nome]) => nome === aba));
-  return { curso, aba: existe ? aba : abasDo(curso)[0][0], id: ['assistir', 'ajustes'].includes(aba) ? textoDoEndereco(id) : '' };   // sem aba, abre a tela principal do curso
+  return { curso, aba: existe ? aba : abasDo(curso)[0][0], id: existe && ['assistir', 'ajustes', 'roadmap'].includes(aba) ? textoDoEndereco(id) : '' };   // sem aba, abre a tela principal do curso
 }
 
 function aplicarTema(curso) {
@@ -55,6 +55,8 @@ function desenhar() {
   // Histórico: #/historico/ia já abre filtrado no curso. O filtro muda quando o endereço muda.
   if (aba === 'historico' && UI.histEndereco !== location.hash) { const alvo = location.hash.split('/')[2]; UI.histEndereco = location.hash; UI.cursoHistorico = Catalogo.cursos[alvo] ? alvo : 'todos'; UI.histLinhas = HIST_POR_VEZ; }
   if (aba !== 'historico') UI.histEndereco = '';
+  // Link direto de um módulo: #/javascript/roadmap/dom abre o mapa já nele, também depois de recarregar a página.
+  if (aba === 'roadmap' && trocou && Progresso.modulo(curso, id)) { UI.modulo[curso.id] = id; UI.vistaRoadmap = 'mapa'; UI.focar ??= 'modulo-aberto'; }
   if (curso?.modulos.length && Estado.dados.ultimoCurso !== curso.id) { Estado.dados.ultimoCurso = curso.id; Estado.salvar(); }
   linguagemDoCodigo = (curso || ultimoCurso()).linguagem || 'python';
   // Guarda onde estava o foco e a rolagem, para a tela não "pular" ao se redesenhar.
@@ -90,7 +92,7 @@ function desenhar() {
   // "Continuar de onde parei" leva direto à linha da próxima aula.
   const linha = UI.focar && $(`[data-video="${CSS.escape(UI.focar)}"], [data-item="${CSS.escape(UI.focar)}"], #${CSS.escape(UI.focar)}`, app);
   UI.focar = null;
-  if (linha) { linha.scrollIntoView({ block: linha.id === 'modulo-aberto' ? 'start' : 'center' }); if (linha.dataset.video || linha.dataset.item) linha.classList.add('aqui'); }
+  if (linha) { linha.scrollIntoView({ block: linha.id.startsWith('modulo-') ? 'start' : 'center' }); if (linha.dataset.video || linha.dataset.item) linha.classList.add('aqui'); }
 }
 
 function atualizarTitulo() {
@@ -459,6 +461,8 @@ const Acoes = {
   abrirModulo(id, _, curso = cursoAtual()) {
     Object.assign(UI, { vistaRoadmap: 'mapa', focar: 'modulo-aberto' });
     UI.modulo[curso.id] = id;
+    // Sem mapa, abre as Aulas já no módulo clicado (antes a tela ficava no topo, sempre no primeiro módulo).
+    if (!curso.roadmap) Object.assign(UI, { filtro: 'todos', busca: '', focar: `modulo-${id}` });
     irPara(`#/${curso.id}/${curso.roadmap ? 'roadmap' : 'aulas'}`);
   },
   abrirItem(id, _, curso = cursoAtual()) {

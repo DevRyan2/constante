@@ -32,6 +32,13 @@
 
 const NOVIDADES = [
   {
+    dia: '2026-12-20', itens: [
+      { versao: 129, titulo: 'JavaScript com cor nova', destaque: 1, texto: 'Amarelo de verdade e o mesmo jeito dos outros cursos.', ir: '#/javascript' },
+      { versao: 130, titulo: 'Logo do JavaScript', destaque: 2, texto: 'O curso voltou a usar a logo da linguagem.', ir: '#/javascript' },
+      { versao: 131, titulo: 'Mapa do JavaScript', destaque: 3, texto: 'Os 6 módulos em trilha, como no Python. Clicar em um módulo abre ele mesmo.', ir: '#/javascript/roadmap' },
+    ],
+  },
+  {
     dia: '2026-12-19', itens: [
       { versao: 124, titulo: 'Modo simples', destaque: 3, texto: 'Em Ajustes, na parte Aparência, a chave Modo simples deixa no menu só o essencial. Desligada, o site fica como sempre foi.', ir: '#/ajustes/aparencia' },
       { versao: 110, titulo: 'Letras no nome', destaque: 1, texto: '20 estilos de letra para o seu apelido, como gótico, cursiva e em círculos. Escolha na aba Nome; os outros veem no rank e no seu perfil.', ir: '#/personalizar' },

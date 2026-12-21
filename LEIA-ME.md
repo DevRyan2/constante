@@ -346,8 +346,9 @@ A janela aparece **toda vez que a página é carregada no dia da novidade**, com
 | `cursos/LEIA-ME.md` | Os três jeitos de fazer um curso e como funciona o reaproveitamento |
 | `cursos/git.js` | Git e GitHub: os 13 vídeos em lista de texto, o que cada um ensina, missões e "Falta aprender" |
 | `cursos/git-exercicios.js` | Exercícios e desafios de Git, sem terminal (o terminal é opcional) |
-| `cursos/javascript.js` | Curso pronto, esperando a lista de vídeos |
-| `cursos/ia/ajuda.js`, `cursos/git-ajuda.js` | As 3 dicas do *Estou travado* de cada desafio e missão |
+| `cursos/javascript.js` | JavaScript: os 33 vídeos em 6 módulos, o que cada aula ensina, missões e "Falta aprender" |
+| `cursos/javascript-exercicios.js` | Exercícios de JavaScript por assunto e os desafios da semana |
+| `cursos/ia/ajuda.js`, `cursos/git-ajuda.js`, `cursos/javascript-ajuda.js` | As 3 dicas do *Estou travado* de cada desafio e missão |
 | `cursos/ia/ambiente.js`, `cursos/git-ambiente.js`, `cursos/javascript-ambiente.js` | O checklist do *Preparar ambiente* de cada curso |
 | `cursos/ia/desafios-praticos.js`, `cursos/git-desafios-praticos.js`, `cursos/javascript-desafios-praticos.js` | Desafios práticos (mini-projetos) e as habilidades de *O que eu já sei fazer* |
 | `ferramentas/gerar-deck.py` | Gera o deck público do Inglês a partir da fonte particular |
@@ -412,9 +413,17 @@ O curso está em `cursos/git.js`, com os 13 vídeos da playlist do Curso em Víd
 - **Exercícios:** cada missão vira um exercício, e há práticas extras (3 commits, branch e merge, conflito, fork e pull request, .gitignore, desfazer commit). Todos dizem o que você deve ver no GitHub ao terminar e trazem uma versão opcional com terminal. Os que geram um repositório lembram de guardar o link para a Vitrine de projetos.
 - **Falta aprender:** terminal e fluxo de pull request, que o curso não ensina. Ficam fora dos 100%. O *Terminal básico* é a mesma marca do item do mapa de Engenharia de IA: marcar em um marca no outro, e conta uma vez só. E o item *Git e GitHub* do mapa de IA fica completo quando este curso chega a 100%.
 
-## Preencher JavaScript
+## Curso JavaScript
 
-Enquanto não tem vídeos, ele aparece como *Em breve*, com o ícone dele, na tela inicial, no menu lateral e na lista de cursos do Pomodoro, mas não abre. Abra `cursos/javascript.js` e preencha `modulos` como no `MODELO.js`: com o primeiro vídeo, ele passa a abrir sozinho. Não mude o `id`.
+O *Curso Grátis de JavaScript e ECMAScript para Iniciantes*, do canal Curso em Vídeo, com o professor Gustavo Guanabara. São 33 vídeos em 6 módulos, na ordem da playlist, e funciona como os outros cursos: Mapa, Hoje, Aulas, Exercícios, desafios práticos, insígnias e um chefão no último módulo.
+
+- **Mapa:** o mesmo do Python, com os 6 módulos em trilha e as aulas de cada um dentro. No arquivo do curso, o `roadmap` tem só `descricao` e `etapas: []` (sem itens de fora), então nenhuma porcentagem muda por causa dele. Link direto para um módulo: `#/javascript/roadmap/dom`.
+
+- **"Aula 4" é a posição na playlist.** O número do professor (#01) está no título do vídeo.
+- **Exercícios:** com `linguagem: 'javascript'`, o gabarito ganha as cores do JavaScript. `entrada` é o que se digita no `prompt()`. Para páginas, use `conferir` no lugar de `exemplos`.
+- **Não mude** o `id` do curso, a ordem das linhas nem os ids dos exercícios e desafios: o progresso é salvo por eles.
+
+Um curso sem vídeos (`modulos: []`) aparece como *Em breve* e não abre. Com o primeiro vídeo, ele passa a abrir sozinho.
 
 **O mesmo conteúdo em dois cursos:** um módulo com `usar: 'javascript'` mostra os vídeos do curso de JavaScript. Marcar em um conta nos dois.
 

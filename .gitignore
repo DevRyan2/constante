@@ -16,3 +16,7 @@ desktop.ini
 
 # Anotações e cópias de trabalho que só ficam neste computador
 notas-privadas/
+
+# Cópias soltas do site e pacotes na raiz. Cópia de segurança, nota ou zip vai só em notas-privadas/.
+/constante*/
+/*.zip
