@@ -12,11 +12,13 @@ const TELAS_GERAIS = { inicio: telaInicio, diario: telaDiario, estatisticas: tel
 // #/git/assistir/a05 é a página do vídeo a05 (id é o terceiro pedaço).
 const textoDoEndereco = t => { try { return decodeURIComponent(t || ''); } catch { return ''; } };
 function rota() {
-  let [, primeiro, aba, id] = location.hash.split('/');
+  let [, primeiro, aba, id, tarefa] = location.hash.split('/');
   if (primeiro === Migracao.DE) primeiro = Migracao.PARA;   // endereços antigos: #/python/...
   if (aba === 'trilha') aba = 'roadmap';
   // Curso de cartões (Inglês): telas próprias, fora da lista de cursos de vídeo (js/telas-ingles.js).
   if (primeiro === CursoIngles.id) return { curso: CursoIngles, aba: TELAS_INGLES[aba] ? aba : 'hoje', id: '' };
+  // Vestibular Cederj: um plano por data, também com telas próprias (js/telas-cederj.js). O 5º pedaço é a tarefa do dia que abriu a tela.
+  if (primeiro === CursoCederj.id) { if (aba === 'ajustes') aba = 'configurar'; return { curso: CursoCederj, aba: TELAS_CEDERJ[aba] ? aba : 'hoje', id: TELAS_CEDERJ[aba] ? textoDoEndereco(id) : '', tarefa: textoDoEndereco(tarefa) }; }
   // Curso "em breve" (sem vídeos ainda) não abre: volta para a tela inicial.
   const curso = listaDeCursos().find(c => c.id === primeiro) || null;
   // #/u/APELIDO é o perfil público de alguém, e #/ajustes/conta abre os Ajustes já nessa seção.
@@ -46,11 +48,12 @@ function desenhar() {
   if (p2 === 'historico' && Catalogo.cursos[p1]) return location.replace(`#/historico/${p1}`);
   // Modo simples: plano se-então, dia de descanso e melhor horário também abrem na Rotina (#/rotina/plano...).
   if (Modo.simples() && ABAS_ROTINA.some(([id]) => id === p1)) return location.replace(`#/rotina/${p1}`);
-  const { curso, aba, id } = rota(), app = $('#app'), nova = `${curso?.id}/${aba}/${id}`, trocou = nova !== rotaAnterior;
+  const { curso, aba, id, tarefa } = rota(), app = $('#app'), nova = `${curso?.id}/${aba}/${id}${tarefa ? `/${tarefa}` : ''}`, trocou = nova !== rotaAnterior;
   // Na página do vídeo, redesenhar não pode recriar o player: só as partes de volta dele mudam.
   const video = aba === 'assistir' && curso.porId[id];
   if (video && !trocou && Assistir.ativo(curso, video) && $('.assistir', app)) { aplicarTema(curso); Assistir.atualizar(); atualizarTitulo(); Pausa.sincronizar(); return; }
   if (Assistir.video) Assistir.sair();   // saiu da página do vídeo (ou trocou de vídeo): guarda a posição
+  if (trocou) Cederj.mudouDeTela();   // a sessão de questões terminada não reaparece, e o Pomodoro volta aos outros cursos
   if (trocou) UI.recorte = null;   // cada página abre com o filtro de curso dela
   // Histórico: #/historico/ia já abre filtrado no curso. O filtro muda quando o endereço muda.
   if (aba === 'historico' && UI.histEndereco !== location.hash) { const alvo = location.hash.split('/')[2]; UI.histEndereco = location.hash; UI.cursoHistorico = Catalogo.cursos[alvo] ? alvo : 'todos'; UI.histLinhas = HIST_POR_VEZ; }
@@ -65,7 +68,7 @@ function desenhar() {
   const cursor = foco?.selectionStart, rolagem = scrollY, calendarioX = $('.calendario-rolagem')?.scrollLeft;
 
   aplicarTema(curso);
-  app.innerHTML = moldura(curso, aba, curso ? (ehCursoCartoes(curso) ? TELAS_INGLES : TELAS)[aba](curso) : TELAS_GERAIS[aba](null));
+  app.innerHTML = moldura(curso, aba, curso ? (ehCursoCartoes(curso) ? TELAS_INGLES : ehCursoPlano(curso) ? TELAS_CEDERJ : TELAS)[aba](curso) : TELAS_GERAIS[aba](null));
   atualizarTitulo();
   if (aba === 'ajustes' && trocou && id) abrirAjuste(id);   // #/ajustes/conta
   if (aba === 'historico') ligarHistorico();   // carrega mais linhas ao rolar
@@ -111,6 +114,7 @@ function mudou() {
 // Aponta o Pomodoro para o próximo passo da rota, se você não escolheu outra coisa.
 function sugerirAssunto() {
   const p = Pomodoro.p;
+  if (p.curso === CursoCederj.id && (p.status !== 'parado' || ehCursoPlano(rota().curso))) return;   // o foco de agora é do Cederj, que fica fora desta lista
   // Curso que não existe mais, ou que ainda está "em breve" (sem vídeos): volta para o último curso aberto.
   if (!listaDeCursos().includes(Catalogo.cursos[p.curso])) Object.assign(p, { curso: ultimoCurso().id, modulo: null, video: null });
   const curso = Catalogo.cursos[p.curso], video = curso.porId[p.video], item = Progresso.itensRoadmap(curso).find(i => i.id === p.video);
@@ -122,8 +126,8 @@ const assuntoDe = prox => ({ modulo: prox?.modulo.id || null, video: prox ? (pro
 
 /* ---------- ações dos botões (data-acao) ---------- */
 
-// Nas telas do Inglês, o "curso atual" das contas de vídeo (Pomodoro, Continuar) é o último curso de vídeos.
-const cursoAtual = () => (ehCursoCartoes(rota().curso) ? null : rota().curso) || ultimoCurso();
+// Nas telas do Inglês e do Cederj, o "curso atual" das contas de vídeo (Pomodoro, Continuar) é o último curso de vídeos.
+const cursoAtual = () => (ehCursoCartoes(rota().curso) || ehCursoPlano(rota().curso) ? null : rota().curso) || ultimoCurso();
 
 // Muda de endereço. Se já estiver nele, só desenha de novo.
 function irPara(endereco) {
@@ -137,7 +141,8 @@ const Acoes = {
   ...AcoesDaRetro,   // js/retrospectiva.js
   ...AcoesDaCarreira,   // js/telas-carreira.js
   ...AcoesIngles,   // js/telas-ingles.js
-  ir(id) { location.hash = endereco(rota().curso || (TELAS_GERAIS[id] ? null : cursoAtual()), id); },
+  ...AcoesCederj,   // js/telas-cederj.js
+  ir(id) { location.hash = endereco(ehCursoPlano(rota().curso) && id !== 'hoje' ? null : rota().curso || (TELAS_GERAIS[id] ? null : cursoAtual()), id); },
   paleta() { Paleta.abrir(); },
   recorte(id) { UI.recorte = id; desenhar(); },
   // Vai direto ao próximo passo do último curso: uma aula ou um item do mapa.
@@ -266,6 +271,7 @@ const Acoes = {
 
   // vídeos e temas
   async video(id, el) {
+    if (ehCursoPlano(rota().curso)) return Cederj.alternarVideo(Cederj.item(id), el);   // js/telas-cederj.js
     const curso = cursoAtual(), v = curso.porId[id], d = Estado.video(v), origem = el?.getBoundingClientRect();
     if (!d.visto && Pratica.bloqueia(curso, v)) { Interface.fechar(); return abrirPratica(curso); }   // vídeo novo espera a prática
     if (!d.visto && !await confirmarVideo(curso, v)) return;
@@ -542,7 +548,7 @@ const Acoes = {
         try { await DadosIngles.restaurar({ formato: 'json', dados: JSON.stringify(so) }); trocarDados(() => {}, 'Progresso de Inglês restaurado.'); } catch (erro) { Interface.aviso(erro.message, 'alerta', { tempo: 8000 }); }
         return;
       }
-      if (await Interface.confirmar('Importar esta cópia de segurança?', 'O progresso atual de todos os cursos neste navegador será substituído pelo do arquivo. O Inglês só muda se o arquivo tiver Inglês, e uma cópia do atual fica guardada.', 'Importar')) trocarDados(() => Estado.importar(texto));
+      if (await Interface.confirmar('Importar esta cópia de segurança?', 'O progresso atual de todos os cursos neste navegador será substituído pelo do arquivo. O Inglês e o Vestibular Cederj só mudam se estiverem no arquivo, e uma cópia do atual fica guardada.', 'Importar')) trocarDados(() => Estado.importar(texto));
     };
     campo.click();
   },
@@ -636,6 +642,7 @@ function trocarDados(fazer, aviso = 'Progresso restaurado.') {
 const Mudancas = {
   ...MudancasDaCarreira,   // js/telas-carreira.js
   ...MudancasDoIngles,   // js/telas-ingles.js
+  ...MudancasDoCederj,   // js/telas-cederj.js
   descanso(valor) { mudarDescanso(valor); mudou(); },
   // A chave "Modo simples" de Ajustes > Aparência (js/descoberta.js). Só muda o que aparece, nunca os dados.
   modoSimples(_, __, el) { Modo.trocar(el.checked ? 'simples' : 'tudo'); },
@@ -686,6 +693,7 @@ const Mudancas = {
 const Digitacao = {
   ...DigitacaoDaCarreira,   // js/telas-carreira.js
   ...DigitacaoDoIngles,   // js/telas-ingles.js
+  ...DigitacaoDoCederj,   // js/telas-cederj.js
   // Salva logo. As conquistas esperam você parar de escrever.
   depois(tempo, conferir = true) {
     Estado.salvar();
@@ -714,7 +722,7 @@ const Digitacao = {
   },
   busca(valor) { UI.busca = valor; desenhar(); },
   buscaHistorico(valor) { UI.buscaHistorico = valor; desenhar(); },
-  nota(valor, id) { Estado.video(cursoAtual().porId[id]).nota = valor; clearTimeout(this.espera); this.espera = setTimeout(() => Estado.salvar(), 300); if (rota().aba === 'assistir') Assistir.atualizarMomentos(); },
+  nota(valor, id) { if (ehCursoPlano(rota().curso)) DadosCederj.anotar(id, valor); else Estado.video(cursoAtual().porId[id]).nota = valor; clearTimeout(this.espera); this.espera = setTimeout(() => Estado.salvar(), 300); if (rota().aba === 'assistir') Assistir.atualizarMomentos(); },
 };
 
 // Campos com data-config="pomodoro.foco" gravam direto em Estado.dados.config
@@ -782,6 +790,7 @@ document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || $('dialog[open]')) return;
   if (e.target.closest('input, textarea, select')) return;
   if (teclaIngles(e)) return;   // sessão de cartões de Inglês: Espaço, 1 a 4, Z e V
+  if (teclaCederj(e)) return;   // questões do Cederj: A a D e setas
   const tecla = e.key.toLowerCase(), curso = rota().curso, abas = Modo.simples() ? (curso ? abasVisiveis(curso) : paginasDoMenu()) : curso ? abasDo(curso) : PAGINAS;   // os números seguem o menu que está na tela
   if (tecla === 'p') Acoes.pomoAlternar();
   // Na página do vídeo: N anota o minuto. M e os números ficam desligados, para não sair da aula sem querer.

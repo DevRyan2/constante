@@ -171,7 +171,7 @@ const Assistir = {
     const p = this.dados();
     p.vistos = Trechos.juntar(p.vistos, de, ate);
     p.dur = Math.round(this.player?.getDuration?.() || p.dur || this.duracaoDe(this.curso, this.video));
-    Historico.assistiu(this.curso, this.video, andou, ate);   // uma linha no Histórico (js/historico.js)
+    if (!ehCursoPlano(this.curso)) Historico.assistiu(this.curso, this.video, andou, ate);   // uma linha no Histórico (js/historico.js)
     this.conferirConclusao();
     return true;
   },
@@ -181,15 +181,16 @@ const Assistir = {
     p.conc = Date.now();
     this.concluir();
   },
-  // As mesmas ações do botão "Marcar como assistido": marca, soma XP, ofensiva e exercícios.
+  // As mesmas ações do botão "Marcar como assistido": marca, soma XP, ofensiva e exercícios. No Cederj: js/telas-cederj.js.
   // XP de vídeo sai da marca, que é uma só por vídeo: assistir de novo não soma outra vez.
   concluir() {
-    const { curso, video: v } = this, d = Estado.video(v);
-    if (d.visto || !this.cfg().concluir) {
+    const { curso, video: v } = this, { visto } = fichaDaPagina(curso, v);
+    if (visto || !this.cfg().concluir) {
       Estado.salvar();
-      if (!d.visto) Interface.aviso('Você já viu 90% desta aula. Marque como assistida quando quiser.', 'certo');
+      if (!visto) Interface.aviso('Você já viu 90% desta aula. Marque como assistida quando quiser.', 'certo');
       return this.atualizarInfo();
     }
+    if (ehCursoPlano(curso)) return Cederj.marcarVideo(v);
     Reuso.marcar(v);
     mudou();
     const ganho = `+${decimal(Progresso.vale(curso, v), 2)}%`;
@@ -221,7 +222,7 @@ const Assistir = {
   },
   iniciarPomodoro() {
     if (Pomodoro.p.status !== 'parado' || !this.video) return;
-    Pomodoro.escolherAssunto(this.curso.id, this.curso.modulos[this.video.modulo].id, this.video.id);
+    if (!ehCursoPlano(this.curso)) Pomodoro.escolherAssunto(this.curso.id, this.curso.modulos[this.video.modulo].id, this.video.id);
     Pomodoro.escolherFase('foco');
     Pomodoro.iniciar();
   },
@@ -240,7 +241,9 @@ const Assistir = {
   // Tecla N: uma linha nova nas anotações, com o minuto atual do vídeo.
   anotar() {
     const campo = $('#nota-player');
-    if (!campo || !this.video) return;
+    if (!campo) return;
+    if (!$('#player-lugar') && !this.video) { this.gaveta(true); campo.focus(); campo.setSelectionRange(campo.value.length, campo.value.length); return; }   // página sem player: só abre as anotações
+    if (!this.video) return;
     this.gaveta(true);
     const t = this.player?.getCurrentTime?.() ?? this.ver(this.video).pos ?? 0, texto = campo.value;
     const novo = `${texto}${texto && !texto.endsWith('\n') ? '\n' : ''}${minuto(t)} — `;
@@ -278,12 +281,12 @@ const Assistir = {
     if (!caixa || !this.video) return;
     const { curso, video: v } = this, id = idDoYoutube(curso, v), pos = this.player?.getCurrentTime?.() || this.ver(v).pos;
     const youtube = `<a class="botao ${tipo === 'fim' ? '' : 'principal'}" href="${esc(linkYoutube(id, pos))}" target="_blank" rel="noopener">${icone('externo')}Abrir no YouTube</a>`;
-    const proxima = curso.videos[v.ordem + 1];
+    const { proxima, voltar, rotuloVoltar, visto } = fichaDaPagina(curso, v);
     const conteudo = {
       offline: `${icone('alerta')}<h2>Sem internet agora</h2><p>O vídeo precisa de internet para tocar. As anotações e o resto do site continuam funcionando.</p><div class="acoes"><button class="botao principal" data-acao="playerDeNovo">${icone('trocar')}Tentar de novo</button>${youtube}</div>`,
       erro: `${icone('alerta')}<h2>Este vídeo não toca aqui</h2><p>${esc(ERROS_PLAYER[codigo] || 'O player do YouTube não conseguiu abrir este vídeo.')}</p><div class="acoes">${youtube}<button class="botao" data-acao="playerDeNovo">${icone('trocar')}Tentar de novo</button></div>${codigo ? `<details class="detalhes-erro"><summary>Detalhes</summary><p>Código do erro do YouTube: ${esc(codigo)}</p></details>` : ''}`,
       // Cobre a tela final do player, que mostra outros vídeos.
-      fim: `${icone('certo')}<h2>Fim da aula</h2><p>${Estado.verVideo(v).visto ? 'Aula marcada como assistida.' : `Você viu ${decimal(this.assistido(curso, v).pct, 0)}% de verdade.`}</p><div class="acoes">${proxima ? `<a class="botao principal" href="${esc(linkAssistir(curso, proxima))}" ${abreFora(curso, proxima)}>${icone('seta')}Próxima aula</a>` : ''}<button class="botao" data-acao="playerInicio">${icone('trocar')}Assistir de novo</button><a class="botao" href="#/${curso.id}/aulas">Voltar às aulas</a></div>`,
+      fim: `${icone('certo')}<h2>Fim da aula</h2><p>${visto ? 'Aula marcada como assistida.' : `Você viu ${decimal(this.assistido(curso, v).pct, 0)}% de verdade.`}</p><div class="acoes">${proxima ? `<a class="botao principal" href="${esc(proxima.href)}" ${proxima.fora}>${icone('seta')}Próxima aula</a>` : ''}<button class="botao" data-acao="playerInicio">${icone('trocar')}Assistir de novo</button><a class="botao" href="${esc(voltar)}">${rotuloVoltar}</a></div>`,
     }[tipo];
     this.sobre = tipo;
     caixa.className = `palco-sobre ${tipo}`;
@@ -318,33 +321,53 @@ const Assistir = {
 
 /* ---------- a tela ---------- */
 
+// O que muda de um curso para outro na página do vídeo: textos e destinos. O desenho é um só, para todos.
+// pct: o anel. acima: a linha pequena em cima do título. proxima: { href, fora, dica }. No Cederj: js/telas-cederj.js.
+function fichaDaPagina(curso, v) {
+  if (ehCursoPlano(curso)) return Cederj.fichaDaPagina(v);
+  const proxima = curso.videos[v.ordem + 1];
+  return {
+    voltar: `#/${curso.id}/aulas`, rotuloVoltar: 'Voltar às aulas', pct: Progresso.percentual(curso), acima: `${esc(rotuloDoVideo(v))} · ${esc(curso.modulos[v.modulo].nome)}`,
+    visto: Boolean(Estado.verVideo(v).visto), proxima: proxima && { href: linkAssistir(curso, proxima), fora: abreFora(curso, proxima) },
+  };
+}
+// O Pomodoro no topo da página do vídeo, só quando está ligado. sempre: também parado, para começar por ele (páginas do Cederj).
+function chipDoPomodoro({ sempre = false } = {}) {
+  const p = Pomodoro.p;
+  if (p.status === 'parado') return !sempre ? '' : `<button class="pomo-chip fase-${p.fase}" data-acao="pomoAlternar" data-id="assistir" data-dica="Iniciar o Pomodoro (P)">${icone('iniciar')}<span>${NOMES_FASE[p.fase]}</span><time class="pomo-tempo">${relogio(Pomodoro.restante())}</time></button>`;
+  return `<button class="pomo-chip fase-${p.fase}" data-acao="${p.fase !== 'foco' && Pausa.ligada() ? 'pausaAbrir' : 'pomoAlternar'}" data-id="assistir" data-dica="${p.fase !== 'foco' && Pausa.ligada() ? 'Abrir a tela da pausa' : `${p.status === 'rodando' ? 'Pausar' : 'Continuar'} o Pomodoro (P)`}">${icone(p.status === 'rodando' ? 'pausar' : 'iniciar')}<span>${NOMES_FASE[p.fase]}</span><time class="pomo-tempo">${relogio(Pomodoro.restante())}</time></button>`;
+}
 function topoAssistir(curso, v) {
-  const pct = Progresso.percentual(curso), cfg = Estado.dados.config.player, p = Pomodoro.p, id = idDoYoutube(curso, v);
+  const { voltar, rotuloVoltar, pct, acima } = fichaDaPagina(curso, v), cfg = Estado.dados.config.player, id = temPlayer(curso, v) && idDoYoutube(curso, v);
   const pos = Assistir.player?.getCurrentTime?.() || Assistir.ver(v).pos;
-  return `<a class="botao-icone" href="#/${curso.id}/aulas" aria-label="Voltar às aulas" data-dica="Voltar às aulas">${icone('voltar')}</a>
-    <div class="assistir-titulo"><small>${esc(rotuloDoVideo(v))} · ${esc(curso.modulos[v.modulo].nome)}</small><h1>${esc(v.titulo)}</h1></div>
+  return `<a class="botao-icone" href="${esc(voltar)}" aria-label="${rotuloVoltar}" data-dica="${rotuloVoltar}">${icone('voltar')}</a>
+    <div class="assistir-titulo"><small>${acima}</small><h1>${esc(v.titulo)}</h1></div>
     <div class="assistir-anel" data-dica="Progresso em ${esc(curso.nome)}">${anel(pct, { tamanho: 52, traco: 5, dentro: `<b>${decimal(pct, pct < 10 ? 1 : 0)}%</b>` })}</div>
-    ${p.status === 'parado' ? '' : `<button class="pomo-chip fase-${p.fase}" data-acao="${p.fase !== 'foco' && Pausa.ligada() ? 'pausaAbrir' : 'pomoAlternar'}" data-id="assistir" data-dica="${p.fase !== 'foco' && Pausa.ligada() ? 'Abrir a tela da pausa' : `${p.status === 'rodando' ? 'Pausar' : 'Continuar'} o Pomodoro (P)`}">${icone(p.status === 'rodando' ? 'pausar' : 'iniciar')}<span>${NOMES_FASE[p.fase]}</span><time class="pomo-tempo">${relogio(Pomodoro.restante())}</time></button>`}
+    ${chipDoPomodoro({ sempre: ehCursoPlano(curso) })}
     <div class="assistir-botoes">
       <button class="botao" data-acao="gaveta" aria-pressed="${UI.gaveta}">${icone('nota')}Anotações</button>
-      <button class="botao so-grande" data-acao="cinema" aria-pressed="${cfg.cinema}" data-dica="Player maior">${icone('play')}Modo cinema</button>
+      ${temPlayer(curso, v) ? `<button class="botao so-grande" data-acao="cinema" aria-pressed="${cfg.cinema}" data-dica="Player maior">${icone('play')}Modo cinema</button>` : ''}
       ${id ? `<a class="botao" href="${esc(linkYoutube(id, pos))}" target="_blank" rel="noopener">${icone('externo')}Abrir no YouTube</a>` : ''}
     </div>`;
 }
 
+// Marcar e seguir: os botões embaixo do vídeo.
+function acoesAssistir(curso, v) {
+  const { visto, proxima } = fichaDaPagina(curso, v);
+  return `<div class="acoes">
+      <button class="botao ${visto ? '' : 'principal'}" data-acao="video" data-id="${v.id}">${icone('certo')}${visto ? 'Desmarcar' : 'Marcar como assistido'}</button>
+      ${proxima ? `<a class="botao" href="${esc(proxima.href)}" ${proxima.fora}${proxima.dica ? ` data-dica="${esc(proxima.dica)}"` : ''}>Próxima aula${icone('seta')}</a>` : ''}
+    </div>`;
+}
 function infoAssistir(curso, v) {
-  const d = Estado.verVideo(v), visto = Boolean(d.visto), { seg, pct } = Assistir.assistido(curso, v), dur = Assistir.duracaoDe(curso, v);
-  const proxima = curso.videos[v.ordem + 1];
+  const { visto } = fichaDaPagina(curso, v), { seg, pct } = Assistir.assistido(curso, v), dur = Assistir.duracaoDe(curso, v);
   const continuar = Assistir.inicio > 0 && Assistir.ativo(curso, v) ? `<span class="continuar-de">${icone('iniciar')}Continuar de ${minuto(Assistir.inicio)} <button class="link" data-acao="playerInicio">Começar do início</button></span>` : '';
   return `<div class="assistido">
       <div class="linha"><span>${visto ? `${icone('certo')}Aula assistida` : 'Assistido de verdade'}</span><b>${decimal(pct, 0)}%</b></div>${barra(pct, 'Quanto do vídeo você viu de verdade')}
       <small>${minuto(seg)} de ${dur ? minuto(dur) : 'duração a confirmar'}. ${visto ? '' : `A aula é marcada sozinha aos ${PLAYER.concluir * 100}%. Pular trechos não conta.`}</small>
     </div>
     ${continuar}
-    <div class="acoes">
-      <button class="botao ${visto ? '' : 'principal'}" data-acao="video" data-id="${v.id}">${icone('certo')}${visto ? 'Desmarcar' : 'Marcar como assistido'}</button>
-      ${proxima ? `<a class="botao" href="${esc(linkAssistir(curso, proxima))}" ${abreFora(curso, proxima)}>Próxima aula${icone('seta')}</a>` : ''}
-    </div>${Reuso.linhaDoVideo(v)}`;
+    ${acoesAssistir(curso, v)}${Reuso.linhaDoVideo(v)}`;
 }
 
 function momentosHtml(nota) {
@@ -356,24 +379,28 @@ function momentosHtml(nota) {
 function telaAssistir(curso) {
   const v = curso.porId[rota().id], voltar = `<a class="botao" href="#/${curso.id}/aulas">${icone('voltar')}Voltar às aulas</a>`;
   if (!v) return `<section class="cartao assistir-vazio"><h1>Vídeo não encontrado</h1><p class="suave">Ele pode ter saído da lista do curso.</p>${voltar}</section>`;
-  const id = idDoYoutube(curso, v), nota = Estado.verVideo(v).nota || '';
-  if (!id) return `<section class="cartao assistir-vazio"><h1>${esc(v.titulo)}</h1><p class="suave">Este vídeo ainda não tem o id do YouTube, então não dá para tocar aqui.</p><div class="acoes">${Progresso.linkVideo(curso, v) ? `<a class="botao principal" href="${esc(Progresso.linkVideo(curso, v))}" target="_blank" rel="noopener">${icone('externo')}Abrir no YouTube</a>` : ''}${voltar}</div></section>`;
-  if (Pratica.bloqueia(curso, v)) return telaTrava(curso, v);   // vídeo novo esperando a prática (js/pratica.js)
+  if (!idDoYoutube(curso, v)) return `<section class="cartao assistir-vazio"><h1>${esc(v.titulo)}</h1><p class="suave">Este vídeo ainda não tem o id do YouTube, então não dá para tocar aqui.</p><div class="acoes">${Progresso.linkVideo(curso, v) ? `<a class="botao principal" href="${esc(Progresso.linkVideo(curso, v))}" target="_blank" rel="noopener">${icone('externo')}Abrir no YouTube</a>` : ''}${voltar}</div></section>`;
+  if (!ehCursoPlano(curso) && Pratica.bloqueia(curso, v)) return telaTrava(curso, v);   // vídeo novo esperando a prática (js/pratica.js)
+  return paginaDaAula(curso, v, `<div class="palco-moldura"><div id="player-lugar"><div class="palco-carregando">${icone('play')}<span>Carregando o vídeo…</span></div></div><div class="palco-sobre" role="status" hidden></div></div>
+        <div class="assistir-info">${infoAssistir(curso, v)}</div>`);
+}
+// A página de uma aula: topo, palco (o vídeo, ou outro conteúdo no Cederj) e, ao lado, a gaveta de anotações.
+const temPlayer = (curso, v) => !ehCursoPlano(curso) || Cederj.tocaNoSite(v);   // só o Cederj tem aula sem player: mini-aula, playlist, canal e busca
+function paginaDaAula(curso, v, palco) {
   UI.gaveta ??= true;
-  const cinema = Estado.dados.config.player.cinema;
+  const player = temPlayer(curso, v), cinema = player && Estado.dados.config.player.cinema, nota = Estado.verVideo(v).nota || '';
   return `<div class="assistir" data-video="${esc(v.id)}">
     <header class="assistir-topo">${topoAssistir(curso, v)}</header>
-    ${location.protocol === 'file:' ? `<p class="recado">${icone('alerta')}<span>Você abriu o site direto do arquivo. Para o vídeo tocar aqui, abra pelo endereço do site.</span></p>` : ''}
+    ${player && location.protocol === 'file:' ? `<p class="recado">${icone('alerta')}<span>Você abriu o site direto do arquivo. Para o vídeo tocar aqui, abra pelo endereço do site.</span></p>` : ''}
     <div class="assistir-corpo ${cinema ? 'cinema' : ''} ${UI.gaveta ? 'com-gaveta' : ''}">
       <div class="palco">
-        <div class="palco-moldura"><div id="player-lugar"><div class="palco-carregando">${icone('play')}<span>Carregando o vídeo…</span></div></div><div class="palco-sobre" role="status" hidden></div></div>
-        <div class="assistir-info">${infoAssistir(curso, v)}</div>
+        ${palco}
       </div>
       <aside class="gaveta cartao" aria-label="Anotações da aula" ${UI.gaveta ? '' : 'hidden'}>
-        <div class="titulo-secao"><h2>Anotações</h2><button class="botao pequeno" data-acao="anotarMinuto" data-dica="Atalho: N">${icone('mais')}Neste minuto</button></div>
-        <ul class="momentos">${momentosHtml(nota)}</ul>
+        <div class="titulo-secao"><h2>Anotações</h2>${player ? `<button class="botao pequeno" data-acao="anotarMinuto" data-dica="Atalho: N">${icone('mais')}Neste minuto</button>` : ''}</div>
+        ${player ? `<ul class="momentos">${momentosHtml(nota)}</ul>` : ''}
         <label class="campo"><span>Suas anotações desta aula</span><textarea id="nota-player" rows="10" data-digitou="nota" data-id="${esc(v.id)}" placeholder="O que você aprendeu? O que ficou confuso?">${esc(nota)}</textarea></label>
-        <p class="miudo">São as mesmas anotações da janela do vídeo. Uma linha que começa com o minuto (12:40) vira um atalho para aquele ponto.</p>
+        ${player ? `<p class="miudo">${ehCursoPlano(curso) ? '' : 'São as mesmas anotações da janela do vídeo. '}Uma linha que começa com o minuto (12:40) vira um atalho para aquele ponto.</p>` : ''}
         ${Caderno.botao(Caderno.chaveDoVideo(v))}
       </aside>
     </div>

@@ -63,6 +63,7 @@ const ICONES = {
   'tendencia-sobe': '<path d="M4 17l6-6 4 4 6-8"/><path d="M15 7h5v5"/>',
   'tendencia-igual': '<path d="M4 12h16"/><path d="m16 8 4 4-4 4"/>',
   'tendencia-desce': '<path d="M4 7l6 6 4-4 6 8"/><path d="M15 17h5v-5"/>',
+  capelo: '<path d="M12 5 2.5 9.5 12 14l9.5-4.500z"/><path d="M6.5 11.500V16c1.500 1.500 3.400 2.200 5.500 2.200s4-.7 5.500-2.200v-4.500"/><path d="M21.5 9.500V15"/>',   // curso do Cederj
   livro: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M9 7.5h7M9 11h5"/>',
   // Curso de JavaScript: a logo da linguagem (quadrado amarelo com "JS" em preto), por decisão do Ryan. Não trocar por ícone genérico.
   // Cores fixas, para não mudar com o tema. No tema claro, um contorno fino (css/base.css, .logo-js-borda).
@@ -134,8 +135,9 @@ function calendario(cursoId, semanas = 53) {
     for (let i = 0; i < 7; i++, dia = somarDias(dia, 1)) {
       if (dia > hoje) { celulas.push('<i class="vazia"></i>'); continue; }
       const seg = segundos[dia] || 0, vid = videos[dia] || 0, reg = Estado.dados.dias[dia] || {};
-      const partes = [seg ? `${duracao(seg)} de foco` : '', vid ? plural(vid, 'vídeo', 'vídeos') : '', reg.congelado ? 'dia congelado' : '', reg.descanso ? 'descanso planejado' : ''].filter(Boolean);
-      celulas.push(`<i class="n${Progresso.intensidade(seg, vid)} ${reg.congelado ? 'congelada' : reg.descanso ? 'descanso' : ''} ${dia === hoje ? 'hoje' : ''}" data-dica="${dataCurta(dia)}: ${partes.join(', ') || 'sem estudo'}"></i>`);
+      const tar = cursoId ? 0 : DadosCederj.tarefasDoDia(dia);   // tarefa do Cederj pinta o dia como um vídeo
+      const partes = [seg ? `${duracao(seg)} de foco` : '', vid ? plural(vid, 'vídeo', 'vídeos') : '', tar ? plural(tar, 'tarefa do Cederj', 'tarefas do Cederj') : '', reg.congelado ? 'dia congelado' : '', reg.descanso ? 'descanso planejado' : ''].filter(Boolean);
+      celulas.push(`<i class="n${Progresso.intensidade(seg, vid + tar)} ${reg.congelado ? 'congelada' : reg.descanso ? 'descanso' : ''} ${dia === hoje ? 'hoje' : ''}" data-dica="${dataCurta(dia)}: ${partes.join(', ') || 'sem estudo'}"></i>`);
     }
   }
   return `<div class="calendario">

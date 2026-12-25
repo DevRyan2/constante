@@ -210,6 +210,8 @@ const Migracao = {
       // Fora dos dados principais: Inglês, conta na nuvem e perfil deste aparelho.
       const ingles = JSON.parse(localStorage.getItem('constante:ingles') || 'null');
       if (ingles && (cheio(ingles.cartoes) || (ingles.revisoes || []).length || ingles.linhas)) return true;
+      const cederj = JSON.parse(localStorage.getItem('constante:cederj') || 'null');
+      if (cederj && (cheio(cederj.tarefas) || cheio(cederj.ex) || cederj.config?.em)) return true;
       if (['constante:sessao', 'constante:nuvem-sync'].some(k => localStorage.getItem(k))) return true;
       const perfil = JSON.parse(localStorage.getItem('constante:perfil') || 'null');
       if (perfil && (perfil.apelido || perfil.foto || perfil.avatar)) return true;

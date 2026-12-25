@@ -46,6 +46,7 @@ const Pomodoro = {
     if (p.status === 'parado') {
       if (p.dia !== chaveDia()) { p.ciclo = 0; p.dia = chaveDia(); }
       Object.assign(p, { id: String(comeco), duracao: minutos ? minutos * 60000 : this.duracaoDe(p.fase), curta: minutos && !completa ? minutos : 0, feito: 0, pausou: false, v2: true });
+      if (p.fase === 'foco') Cederj.assuntoDoPomodoro(p);   // começou numa tela do Cederj: o tempo conta para ele
       p.fim = comeco + p.duracao;
     } else {
       p.fim = agora + p.restante;

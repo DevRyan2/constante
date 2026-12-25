@@ -32,6 +32,12 @@
 
 const NOVIDADES = [
   {
+    dia: '2026-12-25', itens: [
+      { versao: 133, titulo: 'Aulas do Cederj completas', destaque: 2, texto: 'Anotações, Foco, Modo cinema e Próxima aula, como nos outros cursos.', ir: '#/cederj/aulas' },
+      { versao: 132, titulo: 'Vestibular Cederj', destaque: 1, texto: 'Um curso novo: 24 semanas de plano, uma tarefa de cada vez.', ir: '#/cederj' },
+    ],
+  },
+  {
     dia: '2026-12-20', itens: [
       { versao: 129, titulo: 'JavaScript com cor nova', destaque: 1, texto: 'Amarelo de verdade e o mesmo jeito dos outros cursos.', ir: '#/javascript' },
       { versao: 130, titulo: 'Logo do JavaScript', destaque: 2, texto: 'O curso voltou a usar a logo da linguagem.', ir: '#/javascript' },

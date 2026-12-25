@@ -60,6 +60,7 @@ function cartaoFoguinho() {
 
 // Curso, módulo e aula. Em módulo sem vídeos, a aula é um item do roadmap.
 function camposAssunto(local) {
+  if (Pomodoro.p.curso === CursoCederj.id || Pomodoro.p.status === 'parado' && ehCursoPlano(rota().curso)) return `<p class="suave">Este foco conta para <b>${esc(CursoCederj.nome)}</b>.</p>`;
   const p = Pomodoro.p, curso = Catalogo.cursos[p.curso], modulo = Progresso.modulo(curso, p.modulo);
   const opcao = (id, nome) => `<option value="${id}" ${p.video === id ? 'selected' : ''}>${esc(nome)}</option>`;
   const bloco = (nome, opcoes) => `<optgroup label="${esc(nome)}">${opcoes.join('')}</optgroup>`;

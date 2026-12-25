@@ -35,6 +35,7 @@ const Comunidade = {
       xp += Object.values(porDia).reduce((t, n) => t + Math.min(n, MAXIMO_REVISOES), 0) * XP.revisao;
     }
     xp += DadosIngles.dias().filter(dia => dia >= seg).reduce((t, dia) => t + DadosIngles.xpDoDia(dia), 0);   // já com o teto do dia
+    xp += DadosCederj.xpEntre(seg, '9999-12-31');
     return xp + Pratica.comXP().filter(f => f.dia >= seg).reduce((t, f) => t + (XP_PRATICA[f.tipo] || 0), 0);
   },
   // completo: para o Meu perfil. Para a nuvem, as conquistas só vão se "Mostrar conquistas" estiver ligado.

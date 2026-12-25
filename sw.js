@@ -5,11 +5,14 @@
    Todos os caminhos são relativos a este arquivo: funciona na raiz do site
    e numa subpasta do GitHub Pages, como /constante/.
    ===================================================================== */
-const CAIXA = 'constante-v115';   // mude junto com o ?v= do index.html
+const CAIXA = 'constante-v117';   // mude junto com o ?v= do index.html
 // O deck de Inglês (cursos/ingles/deck/a1.json?h=..., e as coleções slang.json e phrasal.json) fica numa caixa só dele, que NÃO é trocada a cada versão do site:
 // o endereço já leva o resumo do conteúdo (?h=), então só muda quando o deck muda. O índice segue o caminho normal.
 const CAIXA_DECK = 'deck-ingles';
 const ehNivelDoDeck = url => /\/cursos\/ingles\/deck\/(a1|a2|b1|b2|slang|phrasal)\.json$/.test(new URL(url).pathname);   // níveis e coleções (cada um com o seu ?h=)
+// O conteúdo do Vestibular Cederj (cursos/cederj/*.json?h=...) segue a mesma regra, em outra caixa.
+const CAIXA_CEDERJ = 'dados-cederj';
+const caixaPropria = url => ehNivelDoDeck(url) ? CAIXA_DECK : /\/cursos\/cederj\/\w+\.json$/.test(new URL(url).pathname) ? CAIXA_CEDERJ : '';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {
@@ -39,8 +42,8 @@ async function achar(caixa, pedido) {
 self.addEventListener('message', e => {
   if (!e.data?.guardar) return;
   const permitido = url => doSite(url) || /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(url);   // nunca o YouTube
-  e.waitUntil(Promise.all([CAIXA, CAIXA_DECK].map(n => caches.open(n))).then(([site, deck]) => Promise.allSettled([...new Set(e.data.guardar)].filter(permitido).map(async url => {
-    const caixa = ehNivelDoDeck(url) ? deck : site;   // o deck tem caixa própria
+  e.waitUntil(Promise.all([CAIXA, CAIXA_DECK, CAIXA_CEDERJ].map(async n => [n, await caches.open(n)])).then(pares => new Map(pares)).then(caixas => Promise.allSettled([...new Set(e.data.guardar)].filter(permitido).map(async url => {
+    const caixa = caixas.get(caixaPropria(url) || CAIXA);   // o deck e o Cederj têm caixa própria
     if (await caixa.match(url)) return;   // já está guardado nesta versão
     const pedido = new Request(url), resposta = await fetch(pedido, doSite(url) ? { cache: 'no-cache' } : {});
     if (resposta.ok) await guardar(caixa, pedido, resposta);
@@ -56,11 +59,11 @@ self.addEventListener('fetch', e => {
   // Nada do YouTube passa por aqui (player, API e miniaturas): o navegador busca direto, sem cache do site.
   const fixos = /^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   if (url.origin !== location.origin && !fixos) return;
-  // Nível do deck: usa a cópia guardada (o endereço muda quando o conteúdo muda). Sem cópia, busca e guarda,
+  // Nível do deck e conteúdo do Cederj: usa a cópia guardada (o endereço muda quando o conteúdo muda). Sem cópia, busca e guarda,
   // tirando as versões antigas do mesmo arquivo.
-  if (ehNivelDoDeck(request.url)) {
+  if (caixaPropria(request.url)) {
     e.respondWith((async () => {
-      const caixa = await caches.open(CAIXA_DECK), copia = await caixa.match(request);
+      const caixa = await caches.open(caixaPropria(request.url)), copia = await caixa.match(request);
       if (copia) return copia;
       const resposta = await fetch(request);
       if (resposta.ok) e.waitUntil(guardar(caixa, request, resposta.clone()));

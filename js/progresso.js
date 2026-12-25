@@ -225,7 +225,8 @@ const Progresso = {
     const cumpriu = condicoes.length > 0 && (Estado.dados.config.regra.modo === 'todas' ? condicoes.every(c => c.ok) : condicoes.some(c => c.ok))
       || this.diaPequeno(dia) && this.condicoesMinimas(dia).some(c => c.ok)
       || Pratica.doDia(dia) > 0   // uma prática feita (exercício ou desafio) também fecha o dia
-      || DadosIngles.cumpriuMeta(dia);   // a meta de cartões de Inglês do dia (padrão: 10) também
+      || DadosIngles.cumpriuMeta(dia)   // a meta de cartões de Inglês do dia (padrão: 10) também
+      || DadosCederj.fechaODia(dia);   // e uma tarefa do plano do Cederj
     // Estudou em um dia congelado ou de descanso? O congelador e o descanso voltam para você.
     if (cumpriu) { const d = Estado.dia(dia); d.fechado = true; delete d.congelado; delete d.descanso; }
     else if (dia === chaveDia()) delete Estado.dia(dia).fechado;
@@ -350,7 +351,7 @@ const Progresso = {
     const tabela = quando => quando < Estado.dados.xpDesde ? XP_ANTIGO : XP;
     for (const v of Reuso.videos()) total += tabela(v.visto).video[nivelParaXp(v.video) || 'minimo'];
     for (const quando of Reuso.temasFeitos()) total += tabela(quando).topico;
-    return total + Object.values(Estado.dados.dias).filter(d => d.fechado).length * XP.dia + this.voltasPremiadas().length * XP.volta + this.xpRevisoes() + Pratica.xp() + Caderno.xp() + Missoes.xp() + DadosIngles.xp();
+    return total + Object.values(Estado.dados.dias).filter(d => d.fechado).length * XP.dia + this.voltasPremiadas().length * XP.volta + this.xpRevisoes() + Pratica.xp() + Caderno.xp() + Missoes.xp() + DadosIngles.xp() + DadosCederj.xp();
   },
   // Cada nível pede 100 XP a mais que o anterior: 100, 200, 300...
   nivel(xp = this.xp()) {

@@ -4,6 +4,8 @@
 
 /* ---------- estatísticas ---------- */
 
+// O foco feito no Vestibular Cederj, que não está em Catalogo.cursos.
+const nomeForaDoCatalogo = id => id === CursoCederj.id ? CursoCederj.nome : '';
 function dadosDoPeriodo(periodo, cursoId) {
   const porDia = Progresso.segundosPorDia(cursoId), hoje = chaveDia(), meta = Estado.dados.config.metaMinutos;
   const min = dia => (porDia[dia] || 0) / 60;
@@ -46,10 +48,10 @@ function telaEstatisticas(curso) {
         ${graficoBarras(g.dados, { meta: g.meta, resumo: `Foco no período: ${duracao(totalPeriodo)}. Os valores por dia estão no histórico abaixo.` })}</section>
       <section class="cartao c12"><div class="titulo-secao"><h2>Calendário de constância</h2><span class="suave">${plural(t.diasAtivos, 'dia com foco', 'dias com foco')}</span></div>${calendario(id)}<p class="miudo">A cor compara o dia com a sua meta. Cada vídeo assistido vale como 10 minutos.</p></section>
       ${cartaoMelhorHorario()}
-      ${so ? '' : cartaoInglesNasEstatisticas()}
+      ${so ? '' : cartaoInglesNasEstatisticas() + cartaoCederjNasEstatisticas()}
       ${so && so.modulos.length > 1 ? `<section class="cartao c6"><h2>Tempo por módulo</h2>${ranking(porModulo, m => Progresso.modulo(so, m)?.nome || 'Estudo livre')}</section>`
-        : `<section class="cartao c6"><h2>Tempo por curso</h2>${ranking(porCurso, c => Catalogo.cursos[c]?.nome || 'Estudo livre')}</section>`}
-      <section class="cartao c6"><h2>Tempo por aula ou tópico</h2>${ranking(porVideo, (c, v) => Progresso.nomeDoEstudo(Catalogo.cursos[c], v))}</section>
+        : `<section class="cartao c6"><h2>Tempo por curso</h2>${ranking(porCurso, c => Catalogo.cursos[c]?.nome || nomeForaDoCatalogo(c) || 'Estudo livre')}</section>`}
+      <section class="cartao c6"><h2>Tempo por aula ou tópico</h2>${ranking(porVideo, (c, v) => nomeForaDoCatalogo(c) || Progresso.nomeDoEstudo(Catalogo.cursos[c], v))}</section>
       ${cartaoSessoesHoje(id)}
       <section class="cartao c12"><h2>Histórico por dia</h2>${dias.length ? `<div class="tabela-rolagem"><table><thead><tr><th>Dia</th><th>Foco</th><th>Pomodoros</th><th>Vídeos</th><th>Situação</th></tr></thead><tbody>${dias.slice(0, UI.historico).map(d => { const r = Estado.dados.dias[d] || {}; return `<tr><td>${dataCurta(d)} <small>${DIAS[dataDaChave(d).getDay()]}</small></td><td>${duracao(segundos[d] || 0)}</td><td>${Progresso.pomodorosDoDia(d, id)}</td><td>${videos[d] || 0}</td><td>${r.fechado ? (r.dificil ? 'Fechado, dia difícil' : 'Fechado') : r.congelado ? 'Congelado' : r.descanso ? 'Descanso' : d === chaveDia() ? 'Em aberto' : 'Com estudo'}</td></tr>`; }).join('')}</tbody></table></div>${dias.length > UI.historico ? '<button class="link" data-acao="maisHistorico">Mostrar mais dias</button>' : ''}` : '<p class="suave">O histórico começa no seu primeiro dia de estudo.</p>'}</section>
     </div>`;
@@ -62,7 +64,7 @@ function cartaoSessoesHoje(cursoId) {
   if (!lista.length) return '';
   const inicio = s => { const n = Number(s.id); return n && chaveDia(new Date(n)) === hoje ? hora(n) : 'antes da meia-noite'; };
   return `<section class="cartao c12"><div class="titulo-secao"><h2>Sessões de foco de hoje</h2><span class="suave">${plural(lista.length, 'sessão', 'sessões')}</span></div>
-    <ul class="sessoes-hoje">${[...lista].reverse().map(({ s, i }) => `<li><div><strong>${duracao(s.seg)}</strong><small>Começou ${inicio(s)} · ${esc(s.video ? Progresso.nomeDoEstudo(Catalogo.cursos[s.curso], s.video) : Catalogo.cursos[s.curso]?.nome || 'Estudo livre')}${s.completo ? ' · Pomodoro completo' : ''}</small></div>
+    <ul class="sessoes-hoje">${[...lista].reverse().map(({ s, i }) => `<li><div><strong>${duracao(s.seg)}</strong><small>Começou ${inicio(s)} · ${esc(s.video ? Progresso.nomeDoEstudo(Catalogo.cursos[s.curso], s.video) : Catalogo.cursos[s.curso]?.nome || nomeForaDoCatalogo(s.curso) || 'Estudo livre')}${s.completo ? ' · Pomodoro completo' : ''}</small></div>
       ${s.id === rodando ? '<span class="etiqueta">em andamento</span>' : `<button class="botao-icone" data-acao="removerSessao" data-id="${i}" aria-label="Remover a sessão de ${duracao(s.seg)}" data-dica="Remover sessão">${icone('fechar')}</button>`}</li>`).join('')}</ul>
     <p class="miudo">Marcou foco sem estar estudando? Remova a sessão. Isso não mexe nas outras.</p></section>`;
 }

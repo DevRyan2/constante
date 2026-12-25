@@ -27,6 +27,7 @@
      Ajustes > Cópias; o da nuvem, nas 3 versões anteriores dela
      (precisa de nuvem/migracao-perfil.sql; sem ela, fica uma cópia aqui).
 
+   CEDERJ (plano): vai no mesmo bloco (js/cederj-dados.js) e, como o Inglês, sempre junta por união.
    INGLÊS (cartões): vai no mesmo bloco, no formato compacto (js/ingles-dados.js),
    pela mesma fila e com o mesmo limite. Não entra no "Qual manter?": antes de
    comparar, o Inglês da nuvem é JUNTADO ao daqui (por cartão e modo vence a
@@ -50,6 +51,7 @@ const Comparar = {
     const { app, pomo, ultimoCurso: u, ...resto } = dados;
     // Do Inglês, fica de fora o que é de cada aparelho (quando mudou, quando começou, a versão do deck que ele viu).
     if (resto.ingles) { const { mudouEm, criadoEm, deck, ...ingles } = resto.ingles; resto.ingles = ingles; }
+    if (resto.cederj) { const { mudouEm, criadoEm, ...cederj } = resto.cederj; resto.cederj = cederj; }
     return JSON.stringify(ordenar(resto));
   },
   // Tudo o que conta como progresso: números (quanto maior, mais avançado) e textos escritos.
@@ -134,7 +136,8 @@ const Sincronia = {
   gravar(mais) { try { localStorage.setItem(CHAVE_SYNC, JSON.stringify({ ...this.ler(), ...mais })); } catch { /* sem espaço */ } },
   ligado: () => Boolean(Estado.dados.config.nuvemBackup && Nuvem.logado() && !Estado.bloqueado),
   // Com o Inglês junto, a não ser que o bloco já tenha passado do limite (aí o Inglês fica só aqui).
-  comIngles() { const ingles = DadosIngles.dados(); return this.semIngles || this.ler().semIngles || !(ingles.revisoes.length || Object.keys(ingles.cartoes).length) ? { ...Estado.dados } : { ...Estado.dados, ingles: Pacote.empacotar(ingles) }; },
+  comIngles() { const ingles = DadosIngles.dados(); return this.semIngles || this.ler().semIngles || !(ingles.revisoes.length || Object.keys(ingles.cartoes).length) ? { ...this.comCederj() } : { ...this.comCederj(), ingles: Pacote.empacotar(ingles) }; },
+  comCederj: () => ({ ...Estado.dados, ...(DadosCederj.usado() ? { cederj: DadosCederj.paraSair() } : {}) }),
   textoLocal() { return JSON.stringify({ app: 'constante', ...this.comIngles() }); },
   textoPrincipal: () => JSON.stringify({ app: 'constante', ...Estado.dados }),   // sem o Inglês: para as cópias locais
   normalLocal() { return Comparar.normal(this.comIngles()); },
@@ -276,6 +279,7 @@ const Sincronia = {
     Modo.juntarDaNuvem(la);   // o modo: "tudo" vence, e o menu do simples junta por união (js/descoberta.js)
     Pratica.juntarDaNuvem(la);   // desafios feitos e "Ainda não fiz": união dos dois lados (js/pratica.js)
     if (la.ingles) { try { DadosIngles.mesclar(await DadosIngles.abrirQualquer(la.ingles)); } catch (e) { console.error('Inglês da nuvem:', e); } }   // o Inglês sempre junta
+    if (la.cederj) { try { DadosCederj.mesclar(la.cederj); } catch (e) { console.error('Cederj da nuvem:', e); } }   // o Cederj também
     const aqui = this.comIngles(), hash = await this.hashDe(aqui), hashLa = await this.hashDe(la), remoto = { texto, nuvem, hash: hashLa };
     if (hashLa === hash) { this.gravar({ uid: eu, revisao: nuvem.revisao, hash }); this.pausado = false; return 'enviar'; }   // iguais: o envio vê que não há nada a mandar
     if (mesma && hashLa && (hashLa === s.hash || hashLa === s.emVoo)) { this.gravar({ revisao: nuvem.revisao, hash: hashLa }); this.pausado = false; return 'enviar'; }   // foi este aparelho que gravou
@@ -293,7 +297,7 @@ const Sincronia = {
   // A versão da nuvem que vai sair: fica nas versões anteriores dela e numa cópia neste aparelho.
   async guardarDaNuvem(remoto) {
     let texto = remoto.texto;
-    try { const o = JSON.parse(texto); if (o.ingles) { delete o.ingles; texto = JSON.stringify(o); } } catch { /* fica o texto como veio */ }   // o Inglês já foi juntado aqui
+    try { const o = JSON.parse(texto); if (o.ingles || o.cederj) { delete o.ingles; delete o.cederj; texto = JSON.stringify(o); } } catch { /* fica o texto como veio */ }   // o Inglês e o Cederj já foram juntados aqui
     this.guardarTexto('constante:nuvem-substituida', texto);
     await Nuvem.guardarVersaoAtual();   // sem a migração, responde "não existe" e vale só a cópia daqui
   },

@@ -36,21 +36,23 @@ function faixaModulos(curso) {
 
 /* ---------- o mapa ---------- */
 
+// Um cartão da trilha. Serve para os módulos dos cursos e para as fases do Cederj (js/telas-cederj.js).
 // As linhas vão e voltam: a primeira fila da esquerda para a direita, a segunda ao contrário.
-function noDoMapa(curso, m, i, escolhido) {
-  const pct = Progresso.percentualModulo(curso, m), situacao = Progresso.situacaoModulo(curso, m), fila = Math.floor(i / 3), volta = fila % 2;
-  const ultimo = i === curso.modulos.length - 1, sentido = i % 3 === 2 ? 'baixo' : volta ? 'esquerda' : 'direita';
-  return `<li class="no ${situacao} ${m === escolhido ? 'escolhido' : ''}" style="--coluna:${volta ? 3 - i % 3 : i % 3 + 1};--fila:${fila + 1}">
+function noDaTrilha({ i, total, situacao, escolhido, acao, id, icone: ic, nome, pct, chave, rodape = '' }) {
+  const fila = Math.floor(i / 3), volta = fila % 2, ultimo = i === total - 1, sentido = i % 3 === 2 ? 'baixo' : volta ? 'esquerda' : 'direita';
+  return `<li class="no ${situacao} ${escolhido ? 'escolhido' : ''}" style="--coluna:${volta ? 3 - i % 3 : i % 3 + 1};--fila:${fila + 1}">
     ${ultimo ? '' : `<span class="linha-mapa ${sentido} ${situacao === 'feito' ? 'cheia' : ''}" aria-hidden="true"><i></i></span>`}
     ${situacao === 'atual' ? '<span class="pulso" aria-hidden="true"></span>' : ''}
-    <button data-acao="escolherModulo" data-id="${m.id}" aria-pressed="${m === escolhido}">
-      <span class="no-topo"><span class="no-icone">${icone(situacao === 'feito' ? 'certo' : m.icone)}</span><span class="no-situacao">${NOMES_SITUACAO[situacao]}</span></span>
-      <strong>${i + 1}. ${esc(m.nome)}</strong>
-      <span class="no-numero">${contar(pct, 'porcento', `no-${curso.id}-${m.id}`)}</span>
-      ${barra(pct, `${m.nome} no mapa`, situacao === 'atual' ? 'viva' : '')}
-      <small>Parte do curso: ${decimal(Progresso.pesoModulo(curso, m))}%</small>${seloChefao(curso, m)}
+    <button data-acao="${acao}" data-id="${id}" aria-pressed="${escolhido}">
+      <span class="no-topo"><span class="no-icone">${icone(situacao === 'feito' ? 'certo' : ic)}</span><span class="no-situacao">${NOMES_SITUACAO[situacao]}</span></span>
+      <strong>${i + 1}. ${esc(nome)}</strong>
+      <span class="no-numero">${contar(pct, 'porcento', `no-${chave}`)}</span>
+      ${barra(pct, `${nome} no mapa`, situacao === 'atual' ? 'viva' : '')}
+      ${rodape}
     </button></li>`;
 }
+const noDoMapa = (curso, m, i, escolhido) => noDaTrilha({ i, total: curso.modulos.length, situacao: Progresso.situacaoModulo(curso, m), escolhido: m === escolhido, acao: 'escolherModulo', id: m.id, icone: m.icone, nome: m.nome, pct: Progresso.percentualModulo(curso, m), chave: `${curso.id}-${m.id}`,
+  rodape: `<small>Parte do curso: ${decimal(Progresso.pesoModulo(curso, m))}%</small>${seloChefao(curso, m)}` });
 
 const extrasDe = curso => Progresso.itensRoadmap(curso).filter(i => i.opcional);
 const nomesDosExtras = curso => extrasDe(curso).map(i => esc(i.nome.split(/[:,]/)[0])).join(', ');
@@ -85,6 +87,12 @@ function secoesNoMapa(curso, m) {
   }).join('')}</ul>`;
 }
 
+// Um bloco que abre e fecha embaixo da trilha: uma fase do módulo, ou uma semana do Cederj.
+function blocoDaFase({ chave, aberta, situacao, numero, titulo, legenda, conta, corpo }) {
+  return `<details class="fase ${situacao}" data-chave="${chave}" ${UI.aberto(chave, aberta)}>
+    <summary><span class="fase-numero">${situacao === 'feito' ? icone('certo') : numero}</span><div><h3>${esc(titulo)}</h3><p class="suave">${esc(legenda)}</p></div>${situacao === 'atual' ? `<span class="etiqueta alto">${NOMES_SITUACAO.atual}</span>` : ''}<em>${conta}</em>${icone('abrir', 'giro')}</summary>
+    <div class="fase-corpo">${corpo}</div></details>`;
+}
 // Uma fase dentro do módulo: itens para marcar e o mini-projeto que fecha.
 function faseDoMapa(curso, m, e, unica) {
   const itens = Progresso.itensDoModulo(m, [e.fase]), situacao = Progresso.situacaoFase(curso, m, e), chave = `fase-${curso.id}-${m.id}-${e.fase}`;
@@ -93,10 +101,9 @@ function faseDoMapa(curso, m, e, unica) {
   const trava = projeto && Recomendador.bloqueio(curso, projeto);   // só abre depois dos vídeos e itens que ele pede
   const abrir = !projeto ? '' : trava ? ` <span class="trava">${icone('cadeado')}${esc(trava.texto)}</span>` : ` <button class="link" data-acao="abrirProjeto" data-id="${projeto.id}">Abrir o projeto</button>`;
   const legenda = m.videos.length ? 'Para estudar junto com os vídeos. Conta na barra do mapa.' : dona ? e.quando : 'Prepara você para a busca por significado.';
-  return `<details class="fase ${situacao}" data-chave="${chave}" ${UI.aberto(chave, situacao === 'atual' || unica)}>
-    <summary><span class="fase-numero">${situacao === 'feito' ? icone('certo') : e.fase}</span><div><h3>Fase ${e.fase}: ${esc(e.nome)}</h3><p class="suave">${esc(legenda)}</p></div>${situacao === 'atual' ? `<span class="etiqueta alto">${NOMES_SITUACAO.atual}</span>` : ''}<em>${feitos}/${itens.length}</em>${icone('abrir', 'giro')}</summary>
-    <div class="fase-corpo"><div class="temas">${itens.map(i => itemDaRota(curso, i)).join('')}</div>
-      ${dona && e.meta ? `<p class="etapa-meta">${icone('bandeira')}<span><strong>${projeto ? 'Mini-projeto:' : 'Termine com:'}</strong> ${esc(e.meta)}${abrir}</span></p>` : ''}</div></details>`;
+  return blocoDaFase({ chave, aberta: situacao === 'atual' || unica, situacao, numero: e.fase, titulo: `Fase ${e.fase}: ${e.nome}`, legenda, conta: `${feitos}/${itens.length}`,
+    corpo: `<div class="temas">${itens.map(i => itemDaRota(curso, i)).join('')}</div>
+      ${dona && e.meta ? `<p class="etapa-meta">${icone('bandeira')}<span><strong>${projeto ? 'Mini-projeto:' : 'Termine com:'}</strong> ${esc(e.meta)}${abrir}</span></p>` : ''}` });
 }
 
 function linhaTopico(curso, p) {

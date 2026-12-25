@@ -115,9 +115,9 @@ const TAGS = [
 
 /* ---------- itens de cada curso: a tag e as 5 insígnias ---------- */
 // O progresso de verdade de um curso, em % (Inglês: cartões aprendidos pelas regras do curso).
-const pctDoCurso = curso => curso.id === CursoIngles.id ? DadosIngles.percentual() : Progresso.percentual(curso);
-// Os cursos que valem: os que têm conteúdo, e o Inglês.
-const cursosDosSelos = () => [...Object.values(Catalogo.cursos).filter(temConteudo), CursoIngles];
+const pctDoCurso = curso => curso.id === CursoIngles.id ? DadosIngles.percentual() : curso.id === CursoCederj.id ? DadosCederj.percentual() : Progresso.percentual(curso);
+// Os cursos que valem: os que têm conteúdo, o Inglês e o Cederj.
+const cursosDosSelos = () => [...Object.values(Catalogo.cursos).filter(temConteudo), CursoIngles, CursoCederj];
 // Nome curto do curso para a tag: o campo "sigla", ou o nome, se for curto, ou o id em maiúsculas.
 const siglaDoCurso = c => c.sigla || (c.nome.length <= 10 ? c.nome : c.id.toUpperCase());
 // A cor do curso na tag: o "acentoTexto" de cada tema, se for legível em todos os fundos; senão, um tom do catálogo.
@@ -166,13 +166,13 @@ const Selos = {
     for (const curso of cursosDosSelos()) {
       if (this.feitos.has(curso.id)) continue;
       this.feitos.add(curso.id);
-      const medida = `curso-${curso.id}`, ingles = curso.id === CursoIngles.id;
+      const medida = `curso-${curso.id}`, ingles = curso.id === CursoIngles.id, foraDoCatalogo = ingles || curso.id === CursoCederj.id;   // estes dois são privados: só vão ao perfil se você destacar
       MEDIDAS[medida] = [() => Math.floor(pctDoCurso(curso)), n => ingles ? `Aprenda ${n}% dos cartões do ${curso.nome}` : `Chegue a ${n}% do curso ${curso.nome}`];
-      const doCurso = ingles ? {} : { curso: curso.id };   // some da lista se o curso sair (a não ser que você já tenha)
+      const doCurso = foraDoCatalogo ? {} : { curso: curso.id };   // some da lista se o curso sair (a não ser que você já tenha)
       VISUAIS.push({ id: `curso-${curso.id}`, tipo: 'tag', nome: siglaDoCurso(curso), icone: simboloDoCurso(curso), tons: tonsDoCurso(curso), nivel: 1, quando: [medida, 10], cursoId: curso.id, ...doCurso });
       // As 5 insígnias do curso: ids "<curso>-<nível>" (ex.: ia-ouro). Inglês: privadas, a não ser que você destaque uma.
       NIVEIS_INSIGNIA.forEach((n, degrau) => VISUAIS.push({ id: `${curso.id}-${n.id}`, tipo: 'insignia', nome: `${curso.nome}: ${n.nome}`, curto: n.nome, nivel: n.raridade, degrau, quando: [medida, n.pct],
-        cursoId: curso.id, cursoNome: curso.nome, icone: simboloDoCurso(curso), cores: coresDaInsignia(curso), privada: ingles, ...doCurso }));
+        cursoId: curso.id, cursoNome: curso.nome, icone: simboloDoCurso(curso), cores: coresDaInsignia(curso), privada: foraDoCatalogo, ...doCurso }));
     }
     this.instalar(true);
   },

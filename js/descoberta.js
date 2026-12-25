@@ -111,6 +111,7 @@ function cartaoEstudarCartoes() {
 
 // O cartão grande do topo da tela inicial: o único botão principal da frente.
 function acaoPrincipal() {
+  if (principalEhCederj()) return cartaoPassoCederj();   // js/telas-cederj.js
   if (principalEhCartoes()) return cartaoEstudarCartoes();
   const h = cartoesDeHoje(), outra = h.total && (ultimoUsoIngles() || Modo.cfg().comeco === 'cartoes') ? `<p class="miudo">Prefere os cartões? <a class="link" href="#/ingles/estudar">Estudar cartões de Inglês</a></p>` : '';
   if (mostrarPasso() || Modo.cfg().comeco === 'aulas') return cartaoPasso(cursoDoPasso(), { inicio: true, extra: outra });
@@ -119,6 +120,11 @@ function acaoPrincipal() {
 
 // Os cartões de baixo, em ordem de importância: os 4 primeiros à vista, o resto em "Ver mais".
 function hojeOrganizado(itens, chave) {
-  const cheios = itens.filter(x => x && String(x).trim()), frente = cheios.slice(0, 4), resto = cheios.slice(4);
-  return `<div class="hoje-lista">${frente.join('')}${resto.length ? `<details class="ver-mais" data-chave="${chave}" ${UI.aberto(chave)}><summary><span>Ver mais</span><small>${plural(resto.length, 'cartão', 'cartões')}</small>${icone('abrir', 'giro')}</summary><div class="hoje-lista">${resto.join('')}</div></details>` : ''}</div>`;
+  const cheios = itens.filter(x => x && String(x).trim());
+  return `<div class="hoje-lista">${cheios.slice(0, 4).join('')}${verMais(cheios.slice(4), chave)}</div>`;
+}
+// O bloco fechado "Ver mais", com os cartões que não precisam ficar à vista.
+function verMais(itens, chave) {
+  const cheios = itens.filter(x => x && String(x).trim());
+  return cheios.length ? `<details class="ver-mais" data-chave="${chave}" ${UI.aberto(chave)}><summary><span>Ver mais</span><small>${plural(cheios.length, 'cartão', 'cartões')}</small>${icone('abrir', 'giro')}</summary><div class="hoje-lista">${cheios.join('')}</div></details>` : '';
 }

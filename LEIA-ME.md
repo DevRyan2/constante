@@ -342,6 +342,7 @@ A janela aparece **toda vez que a página é carregada no dia da novidade**, com
 | `cursos/ia/matematica-dados.js` | Matemática, NumPy e Pandas |
 | `cursos/ia/projetos.js` | Mini-projetos que fecham as fases |
 | `cursos/python.js` | Python: lê as aulas e os exercícios de Python do curso de IA, sem copiar |
+| `cursos/cederj/` | O Vestibular Cederj: `curso.js` (a ficha) e o conteúdo em `.json` (roadmap, aulas, exercícios, testes e vídeos) |
 | `cursos/ingles/deck/` | O deck público do Inglês: `indice.json` e um arquivo por nível do vocabulário, mais `colecoes.json`, `slang.json` e `phrasal.json` (gerados, não edite à mão) |
 | `cursos/LEIA-ME.md` | Os três jeitos de fazer um curso e como funciona o reaproveitamento |
 | `cursos/git.js` | Git e GitHub: os 13 vídeos em lista de texto, o que cada um ensina, missões e "Falta aprender" |
@@ -380,6 +381,7 @@ A janela aparece **toda vez que a página é carregada no dia da novidade**, com
 | `nuvem/esquema.sql`, `nuvem/migracao-perfil.sql`, `nuvem/migracao-visual.sql`, `nuvem/migracao-visual-2.sql`, `nuvem/migracao-exclusivos.sql`, `nuvem/conceder-exclusivo.sql`, `nuvem/PASSO-A-PASSO.md`, `nuvem/TESTE-COM-DUAS-CONTAS.md` | O banco (tabelas e regras), como ligar e como testar com um amigo |
 | `js/dono.js`, `js/boas-vindas.js` | Modo dono (com *Exportar alterações dos cursos*) e as boas-vindas de 3 passos (só no *Mostrar tudo*) |
 | `js/fsrs.js` | O algoritmo FSRS-6 (repetição espaçada) |
+| `js/cederj-dados.js`, `js/cederj-gerador.js`, `js/telas-cederj.js`, `css/cederj.css` | O curso Vestibular Cederj: datas e progresso, o treino infinito e as telas |
 | `js/ingles-deck.js`, `js/ingles-dados.js`, `js/voz-ingles.js`, `js/ingles-teste.js`, `js/telas-ingles.js`, `css/ingles.css` | O curso Inglês: o deck, o seu progresso, a voz, o teste de nível e as telas |
 | `js/caderno.js`, `js/mini-check.js` | Caderno de erros e a pergunta rápida depois do vídeo |
 | `js/previsao.js`, `js/melhor-horario.js`, `css/ritmo.css` | Previsão de término, melhor horário e o visual das quatro novidades |
@@ -482,6 +484,27 @@ Um curso de outro tipo: em vez de vídeos, **cartões de vocabulário com repeti
 **Atualizar o deck:** edite a fonte (`notas-privadas/deck-fonte/deck-ingles-fonte.json`, fora do GitHub) e rode `python ferramentas/gerar-deck.py`. A ferramenta confere a fonte e publica só os 22 campos permitidos. Quando algo muda, ela sobe a versão do deck. Cartão alterado mantém o ID e o histórico. Cartão que saiu fica oculto (o histórico continua guardado) e volta se voltar ao deck. Depois rode `python ferramentas/subir-versao.py`. Para só conferir a fonte: `--conferir`.
 
 **Atualizar Slang e Phrasal verbs:** edite as fontes (`deck-slang-fonte.json` e `deck-phrasal-fonte.json`, na mesma pasta particular) e rode `python ferramentas/gerar-colecoes.py`. Ela confere as fontes (IDs, Ranks, Tiers, níveis), gera `slang.json`, `phrasal.json` e `colecoes.json`, sobe a versão só da coleção que mudou e recusa publicar se algum arquivo citar a pasta particular. Cada coleção é baixada só quando está marcada e fica guardada para usar sem internet. Depois rode `python ferramentas/subir-versao.py`.
+
+## Curso Vestibular Cederj (plano por data)
+
+Um terceiro tipo de curso: um **plano de 24 semanas (168 dias)**, com as tarefas de cada dia em ordem. Fica fora da lista de cursos de vídeo, como o Inglês, e não muda nenhuma conta dos outros.
+
+- **Hoje** (`#/cederj`): o dia do plano sai da data de início. Um botão grande abre a próxima tarefa, e ao terminar uma ele já aponta para a seguinte. Uma tarefa feita já conta para a sequência.
+  - **Dia ruim:** troca o dia por 10 minutos de cards e 1 exercício. Conta como feito.
+  - **Atrasou?** Duas opções: "Continuar de onde parei" (as datas andam) ou "Pular para hoje". Nada se acumula.
+- **Roadmap:** as 3 fases na trilha do mapa, e as semanas embaixo, com a atual aberta.
+- **Aulas:** 55 mini-aulas com vídeos, exercícios em 3 níveis e, em 19 delas, o treino infinito (contas novas a cada vez).
+- **Vídeos e mini-aulas:** a mesma página de vídeo dos outros cursos (`js/player.js`): anel, *Foco*, *Anotações* (tecla `N`), *Modo cinema*, *Marcar como assistido* e *Próxima aula*. O curso só entrega textos e destinos (`Cederj.fichaDaPagina`).
+  - **Próxima aula** é a próxima tarefa do dia, a mesma do botão grande do Hoje; no fim, volta ao Hoje. Aberto pelas *Aulas*, segue os vídeos da mesma aula e depois a próxima aula da matéria.
+  - **Marcar** conclui também a tarefa do dia. Cada vídeo dá 5 XP, uma vez só.
+  - **Playlist, canal e busca** abrem em nova aba; a página fica com *Foco*, *Anotações* e *Marcar como assistido*.
+  - **Foco** aparece também parado, para começar por ele, e está no topo dos exercícios.
+- **Exercícios:** 3 XP na primeira vez que você acerta cada questão, e nunca de novo. O treino infinito não dá XP. Teclado: `A` a `D` respondem e as setas andam.
+- **Caderno de erros:** toda questão errada (ou "Não sei") entra nele e só sai depois de 2 acertos em dias diferentes. Os erros do treino infinito não entram.
+- **Ajustes do curso:** a data de início e a data da prova. Mudar o início move o plano inteiro.
+- **Ainda provisório:** cards, questões de prova, simulados e redação abrem uma tela simples, com "marcar como feito".
+- **Dados:** o progresso fica em `constante:cederj` e vai na cópia de segurança e na nuvem (dois aparelhos se juntam por união). A sessão no meio (`constante:cederj-andamento`) fica só no aparelho.
+- **Mudar o conteúdo:** edite o `.json` em `cursos/cederj/` sem mexer nos `id` e troque o resumo dele em `arquivos`, no `curso.js`. Sem isso, o navegador continua usando o arquivo antigo.
 
 ## Adicionar um curso
 

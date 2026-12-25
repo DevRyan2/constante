@@ -26,7 +26,7 @@ const diasDoPeriodo = (ini, fim) => Array.from({ length: diasEntre(ini, fim) + 1
 const somaDosDias = (ini, fim, conta) => diasDoPeriodo(ini, fim).reduce((t, d) => t + conta(d), 0);
 const focosDoPeriodo = (ini, fim) => Estado.dados.sessoes.filter(s => s.dia >= ini && s.dia <= fim);
 const praticasDoPeriodo = (tipo, ini, fim) => Pratica.feitos().filter(f => f.tipo === tipo && f.dia >= ini && f.dia <= fim).length;
-const todasAsNotas = () => Object.values(Estado.dados.cursos).flatMap(f => Object.values(f.videos)).filter(v => v.nota?.trim()).length;
+const todasAsNotas = () => Object.values(Estado.dados.cursos).flatMap(f => Object.values(f.videos)).filter(v => v.nota?.trim()).length + DadosCederj.notas();
 const faltamVideos = () => listaDeCursos().reduce((t, c) => t + c.videos.filter(v => !v.origem && !Progresso.visto(c, v)).length, 0);
 
 const TIPOS_MISSAO = {
@@ -58,7 +58,7 @@ const TIPOS_MISSAO = {
   revisao: { icone: 'trocar', padrao: 1, familia: 'revisao', texto: n => n === 1 ? 'Revisar 1 item' : `Revisar ${n} itens`, dica: 'Vídeos ou itens do caderno que voltaram.',
     conta: (a, b) => somaDosDias(a, b, d => Progresso.revisoesDoDia(d)), pode: (n, fim) => apoio().revisoes && Missoes.revisoesAte(fim) >= n },
   dominar: { icone: 'caderno', padrao: 1, familia: 'revisao', texto: () => 'Dominar 1 item do caderno de erros', dica: 'Um que já está na última volta.',
-    conta: (a, b) => Object.values(Estado.dados.caderno.dominados).filter(d => d >= a && d <= b).length, pode: (n, fim) => apoio().revisoes && Estado.dados.caderno.itens.some(i => !i.dominadoEm && i.passo === CADERNO.passos.length - 1 && i.proxima <= fim && !Estado.dados.caderno.dominados[Reuso.chaveCaderno(i.chave)] && Caderno.achar(i.chave).x) },
+    conta: (a, b) => Object.values(Estado.dados.caderno.dominados).filter(d => d >= a && d <= b).length, pode: (n, fim) => apoio().revisoes && Estado.dados.caderno.itens.some(i => !i.dominadoEm && !Caderno.ehQuestao(i) && i.passo === CADERNO.passos.length - 1 && i.proxima <= fim && !Estado.dados.caderno.dominados[Reuso.chaveCaderno(i.chave)] && Caderno.achar(i.chave).x) },
   topico: { icone: 'mapa', padrao: 1, texto: n => n === 1 ? 'Concluir 1 tópico do mapa' : `Concluir ${n} tópicos do mapa`, dica: 'Marque quando terminar de estudar.',
     conta: (a, b) => Reuso.temasFeitos().filter(q => noPeriodo(q, a, b)).length, pode: () => Boolean(Progresso.proximo(ultimoCurso())?.item) },
   terminar: { icone: 'iniciar', padrao: 1, texto: () => 'Terminar um vídeo que ficou no meio', dica: 'Ele continua de onde parou.',
@@ -94,7 +94,7 @@ const Missoes = {
   semanaAtual() { return inicioDaSemana(this.hoje()); },
   revisoesAte(fim) {
     const videos = Progresso.videosSalvos().filter(x => x.dados.visto && x.dados.rev?.proxima && x.dados.rev.proxima <= fim).length;
-    return videos + Estado.dados.caderno.itens.filter(i => !i.dominadoEm && i.proxima <= fim).length;
+    return videos + Estado.dados.caderno.itens.filter(i => !i.dominadoEm && i.proxima <= fim && !Caderno.ehQuestao(i)).length;
   },
 
   /* ---------- o seu ritmo ---------- */

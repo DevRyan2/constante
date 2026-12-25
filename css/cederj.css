@@ -1,0 +1,107 @@
+/* =====================================================================
+   VESTIBULAR CEDERJ: só o que é próprio dele (js/telas-cederj.js)
+   A trilha, as fases, o cartão do próximo passo, o "Ver mais" e a página
+   limpa são os mesmos dos outros cursos. Certo e errado têm ícone e texto.
+   ===================================================================== */
+
+.curso-plano .curso-atual b { color: inherit; }
+.cj-feito .passo-topo h2 { display: inline-flex; align-items: center; gap: 8px; }
+.cj-feito .passo-topo .icone, .cj-resultado .ic-linha, .cj-gabarito .certa .ic-linha { color: var(--certo); }
+.cj-extra .botao { min-height: 48px; }
+.cj-tarefas { margin-bottom: 0; }
+.cj-tarefas a { display: block; padding: 10px 0; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.cj-tarefas a:hover { text-decoration: underline; }
+.cj-tarefas small { white-space: nowrap; }
+.cj-prova { display: flex; align-items: center; gap: 10px; color: var(--suave); }
+.cj-prova b { color: var(--texto); }
+
+/* ---------- roadmap e aulas ---------- */
+
+.cj-resumo-plano { grid-template-columns: minmax(0, 1fr); }
+.fase-corpo > .cj-dias { display: grid; gap: 4px; }
+.cj-dias a { display: grid; grid-template-columns: 58px minmax(0, 1fr) 24px; align-items: center; gap: 12px; min-height: 56px; padding: 8px 10px; border-radius: var(--raio-p); color: inherit; text-decoration: none; }
+.cj-dias a:hover, .cj-aulas a:hover, .cj-videos a:hover { background: var(--cartao2); }
+.cj-dias .hoje a { background: color-mix(in oklab, var(--acento) 14%, var(--cartao)); }
+.cj-data { display: grid; font-size: .82rem; color: var(--suave); line-height: 1.3; }
+.cj-data b { font-size: .95rem; color: var(--texto); }
+.cj-dia-nome { min-width: 0; }
+.cj-dia-nome strong, .cj-aulas strong, .cj-videos strong { display: block; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.cj-dia-nome small, .cj-aulas small, .cj-videos small { color: var(--suave); font-size: .88rem; }
+.cj-dias .feito strong { color: var(--suave); }
+.cj-sinal { display: grid; color: var(--certo); }
+.cj-aulas { display: grid; gap: 2px; margin: 10px -10px 0; }
+.cj-aulas a, .cj-videos a { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 10px; border-radius: var(--raio-p); color: inherit; text-decoration: none; }
+.cj-aulas a > span { flex: 1; min-width: 0; }
+.cj-aulas a > .icone { color: var(--suave); }
+.cj-filtro .grupo button { min-height: 44px; }
+
+/* ---------- aula ---------- */
+
+.cj-topo-texto { flex: 1; min-width: 0; color: var(--suave); font-weight: 600; overflow-wrap: anywhere; }
+.cj-seguir { display: grid; gap: 10px; }
+.casca-estudo > .tela > .cj-seguir { padding-bottom: 24px; }
+.cj-seguir .botao { width: 100%; min-height: 56px; white-space: normal; text-align: center; }
+@media (hover: none) { .cj-seguir kbd { display: none; } }
+.cj-seguir .botao span { min-width: 0; overflow-wrap: anywhere; }
+/* Mini-aula, playlist, canal e busca: a página do vídeo (css/player.css), com um cartão no lugar do player. */
+.casca-assistir.cj-leitura { max-width: 1180px; }
+.cj-leitura .assistir-info { width: auto; margin-inline: 0; }
+.estudo-topo .pomo-chip, .cj-leitura .pomo-chip { flex: none; min-height: 44px; }
+@media (max-width: 760px) { .cj-leitura .palco { margin-inline: 12px; } }
+.cj-aula { display: grid; gap: 16px; }
+.cj-resumo, .cj-exemplo p { max-width: 72ch; }
+.cj-resumo, .cj-exemplo p { font-size: 1.06rem; line-height: 1.65; overflow-wrap: anywhere; }
+.cj-exemplo { display: grid; gap: 6px; padding: 14px 16px; border-left: 4px solid var(--acento); border-radius: var(--raio-p); background: var(--cartao2); }
+.cj-videos { display: grid; gap: 2px; margin: 8px -10px 0; }
+.cj-videos a > .icone { color: var(--acento-texto); }
+.cj-niveis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; }
+.cj-niveis .botao { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 8px; width: 100%; height: 100%; min-height: 64px; }
+.cj-niveis small { flex: 1 0 100%; text-align: center; color: var(--suave); font-weight: 500; }
+
+/* ---------- questão ---------- */
+
+.cj-questao { display: grid; gap: 16px; }
+.cj-conta { color: var(--suave); font-weight: 600; font-size: .92rem; }
+.cj-enunciado { font: 550 clamp(1.1rem, 1rem + .5vw, 1.3rem)/1.5 var(--corpo); letter-spacing: 0; text-wrap: pretty; overflow-wrap: anywhere; }
+.cj-alternativas { display: grid; gap: 10px; }
+.cj-alt { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 4px 12px; min-height: 56px; padding: 10px 14px; border: 2px solid var(--linha-forte); border-radius: 16px; background: var(--cartao2); text-align: left; overflow-wrap: anywhere; }
+.cj-alt:hover:not(:disabled) { border-color: var(--acento-texto); }
+.cj-alt:disabled { opacity: 1; cursor: default; }
+.cj-alt > b { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--cartao); color: var(--acento-texto); font-family: var(--titulo); }
+.cj-alt > small { grid-column: 2; display: inline-flex; align-items: center; gap: 6px; font-weight: 650; }
+.cj-alt.certa { border-color: var(--certo); } .cj-alt.certa > small { color: var(--certo); }
+.cj-alt.errada { border-color: var(--alerta); border-style: dashed; } .cj-alt.errada > small { color: var(--alerta); }
+.cj-alt.marcada { border-color: var(--acento-texto); } .cj-alt.marcada > small { color: var(--acento-texto); }
+.cj-nao-sei, .cj-parar { text-align: center; }
+.cj-nao-sei .link, .cj-parar .link, .cj-resultado p > button.link { min-height: 44px; padding-inline: 16px; }
+.cj-dica { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.cj-resposta { display: grid; gap: 8px; padding: 14px 16px; border-radius: 16px; background: var(--cartao2); border-left: 4px solid var(--alerta); overflow-wrap: anywhere; }
+.cj-resposta.certa { border-left-color: var(--certo); }
+.cj-resposta > strong { display: flex; align-items: center; gap: 8px; font-size: 1.08rem; color: var(--alerta); }
+.cj-resposta.certa > strong { color: var(--certo); }
+.cj-dupla { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.cj-dupla .botao { order: 1; }
+.cj-questao .ic-linha, .cj-resultado .ic-linha, .cj-gabarito .ic-linha { width: 18px; height: 18px; vertical-align: -4px; margin-right: 6px; }
+
+.cj-resultado { display: grid; gap: 14px; }
+.cj-resultado > h1 { font-size: clamp(1.8rem, 1.5rem + 1.6vw, 2.4rem); }
+.cj-gabarito { display: grid; gap: 18px; margin-top: 14px; }
+.cj-gabarito li { display: grid; gap: 6px; padding-left: 14px; border-left: 3px solid var(--alerta); overflow-wrap: anywhere; }
+.cj-gabarito li.certa { border-left-color: var(--certo); }
+.cj-gabarito .errada .ic-linha { color: var(--alerta); }
+
+/* ---------- escrever de cabeça, tarefas provisórias e ajustes ---------- */
+
+.casca-estudo.cj-larga { max-width: 1120px; }
+.cj-comparar { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.cj-comparar .cartao { display: grid; gap: 14px; }
+.cj-comparar h1 { font-size: 1.4rem; }
+.cj-comparar textarea { min-height: 220px; line-height: 1.6; }
+@media (min-width: 860px) { .cj-comparar.lado-a-lado { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cj-provisoria { display: grid; gap: 14px; }
+.cj-provisoria > .icone { width: 38px; height: 38px; color: var(--acento-texto); }
+.cj-provisoria h1 { font-size: clamp(1.35rem, 1.1rem + 1vw, 1.7rem); overflow-wrap: anywhere; }
+.cj-ajustes { display: grid; gap: 20px; max-width: 620px; }
+.cj-ajustes input[type='date'] { max-width: 240px; min-height: 46px; }
+[data-acao^='cederj'].botao, .titulo-tela > .botao[href='#/cederj/roadmap'] { min-height: 46px; }
+@media (max-width: 560px) { .estudo-topo .cj-topo-texto { font-size: .92rem; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } }

@@ -29,7 +29,7 @@ const MEDIDAS = {
   dias: [() => Object.values(Estado.dados.dias).filter(d => d.fechado).length, n => `Estude em ${n} dias, seguidos ou não`],
   nivel: [() => Progresso.nivel().n, n => `Chegue ao nível ${n}`],
   videos: [() => Progresso.datasDeVideos().length, n => `Assista a ${n} vídeos`],
-  notas: [() => Object.values(Estado.dados.cursos).flatMap(c => Object.values(c.videos)).filter(v => v.nota?.trim()).length, n => `Anote em ${n} vídeos`],
+  notas: [() => Object.values(Estado.dados.cursos).flatMap(c => Object.values(c.videos)).filter(v => v.nota?.trim()).length + DadosCederj.notas(), n => `Anote em ${n} vídeos`],
   revisoes: [() => Progresso.memoria().revisoes, n => `Faça ${n} revisões`],
   diario: [() => Progresso.diasAnotados().length, n => `Escreva no Diário em ${n} dias`],
   exercicios: [() => Pratica.feitos().filter(f => f.tipo === 'exercicio').length, n => `Faça ${n} exercícios da prática`],

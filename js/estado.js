@@ -215,6 +215,7 @@ const Estado = {
 
   salvar() {
     if (this.bloqueado) return;
+    if (typeof DadosCederj === 'object') DadosCederj.salvarSeMudou();   // a posição de um vídeo do Cederj
     try {
       localStorage.setItem(CHAVE, JSON.stringify(this.dados));
       this.falhou = false;
@@ -232,11 +233,13 @@ const Estado = {
   },
   // O que está salvo de um vídeo. Um vídeo que vem de outro curso (emprestado ou com "fonte") fica salvo lá, um registro só.
   verVideo(video) {
+    if (video.plano) return DadosCederj.verVideo(video.idDono);   // vídeo do Cederj: na gaveta dele
     const { dono, idDono } = video.origem || video;
     return this.curso(dono).videos[idDono] || {};
   },
   // Igual, mas cria o registro se não existir. Use para gravar. Para marcar e desmarcar: Reuso.marcar e Reuso.desmarcar.
   video(video) {
+    if (video.plano) return DadosCederj.video(video.idDono);
     const { dono, idDono } = video.origem || video;
     return this.curso(dono).videos[idDono] ??= {};
   },
@@ -281,7 +284,7 @@ const Estado = {
     this.salvar();
     let ingles = null;
     try { if (Object.keys(DadosIngles.dados().cartoes).length || DadosIngles.dados().revisoes.length) ingles = await DadosIngles.comprimido(); } catch (erro) { console.error('Inglês fora do backup:', erro); }
-    baixarTexto(JSON.stringify({ app: 'constante', ...this.dados, ...(ingles ? { ingles } : {}) }, null, 1), `constante-backup-${chaveDia()}.json`);
+    baixarTexto(JSON.stringify({ app: 'constante', ...this.dados, ...(ingles ? { ingles } : {}), ...(DadosCederj.usado() ? { cederj: DadosCederj.paraSair() } : {}) }, null, 1), `constante-backup-${chaveDia()}.json`);
   },
 
   // Recebe o texto do arquivo. Lança um erro claro se não for um backup válido.
@@ -298,6 +301,8 @@ const Estado = {
     delete novo.app;
     const blocoIngles = novo.ingles;
     delete novo.ingles;
+    const blocoCederj = novo.cederj;   // como o Inglês: fica na gaveta dele, e um arquivo sem Cederj não mexe no daqui
+    delete novo.cederj;
     const juntar = novo.versao < 13, limpo = this.ajeitar(Migracao.executar(novo));   // backup de uma versão anterior é convertido aqui
     // Só aceita o que tem o formato esperado, para um arquivo estranho não quebrar as telas.
     const diaOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d);
@@ -348,6 +353,7 @@ const Estado = {
     if (juntar) Reuso.darConquistas();
     this.bloqueado = '';
     this.salvar();
+    if (blocoCederj) DadosCederj.importar(blocoCederj, modoIngles);
     if (blocoIngles) this.inglesImportado = this.importarIngles(blocoIngles, modoIngles);
   },
   // Depois da troca (a descompressão é assíncrona). Erro aqui não desfaz o resto: só avisa.
