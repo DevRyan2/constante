@@ -442,6 +442,16 @@ const Progresso = {
       c('ingles-a1', 'Inglês', 'A1 Dominado', 'idioma', t.dominadas.A1 || 0, a1, '', 2, { texto: 'Dominar todos os cartões do nível A1 (lembrados com intervalo de 21 dias ou mais)' }),
     ];
   },
+  // Vestibular Cederj: as 11 da ficha do curso. Só aparecem para quem usa o curso, e também ficam só no seu Constante.
+  // Depois de ganha, a regra não é mais conferida (a conta das provas é a parte cara).
+  conquistasDoCederj() {
+    if (!DadosCederj.usado()) return [];
+    return CursoCederj.conquistas.map(x => {
+      const id = `${CursoCederj.id}-${x.id}`, { medida, numero } = RegrasCederj.ler(x.regra), pct = medida === 'aula' ? 100 : 1;
+      const { valor, cumpriu } = Estado.dados.conquistas[id] ? { valor: numero, cumpriu: true } : RegrasCederj.conferir(x.regra);
+      return { ...this.conquista(id, CursoCederj.nome, x.nome, 'capelo', valor * pct, numero * pct, pct > 1 ? '% de acerto' : '', x.nivel, { texto: x.texto, desenho: x.desenho }), atingiu: cumpriu };
+    });
+  },
   conquistasDeProjetos(c, unica) {
     const feitos = Pratica.feitos(), desafios = feitos.filter(f => f.tipo === 'desafio'), exercicios = feitos.filter(f => f.tipo === 'exercicio');
     const projetos = Projetos.lista(), dados = f => (Catalogo.praticos[f.curso] || []).find(x => x.id === f.id);
@@ -481,9 +491,9 @@ const Progresso = {
       ...(curso.fonte ? [] : [c(`${curso.id}-notas-10`, curso.nome, 'Caderno cheio', 'nota', notas, 10, 'vídeos com anotação')]),
     ];
   },
-  // Sem curso: a central completa. Com curso: as gerais mais as dele.
+  // Sem curso: a central completa. Com curso: as gerais mais as dele (as do Cederj só na central).
   listaConquistas(curso) {
-    return [...this.conquistasGerais(), ...(curso ? [curso] : Object.values(Catalogo.cursos)).flatMap(c => this.conquistasDoCurso(c))];
+    return [...this.conquistasGerais(), ...(curso ? [] : this.conquistasDoCederj()), ...(curso ? [curso] : Object.values(Catalogo.cursos)).flatMap(c => this.conquistasDoCurso(c))];
   },
   // As mais perto de sair. No empate, a mais comum vem antes.
   proximasConquistas(curso, quantas = 3) {

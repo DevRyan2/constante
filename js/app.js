@@ -52,6 +52,7 @@ function desenhar() {
   // Na página do vídeo, redesenhar não pode recriar o player: só as partes de volta dele mudam.
   const video = aba === 'assistir' && curso.porId[id];
   if (video && !trocou && Assistir.ativo(curso, video) && $('.assistir', app)) { aplicarTema(curso); Assistir.atualizar(); atualizarTitulo(); Pausa.sincronizar(); return; }
+  if (!trocou && Provas.noLugar()) { aplicarTema(curso); Provas.atualizar(); atualizarTitulo(); Pausa.sincronizar(); return; }   // prova do Cederj: o PDF não recarrega
   if (Assistir.video) Assistir.sair();   // saiu da página do vídeo (ou trocou de vídeo): guarda a posição
   if (trocou) Cederj.mudouDeTela();   // a sessão de questões terminada não reaparece, e o Pomodoro volta aos outros cursos
   if (trocou) UI.recorte = null;   // cada página abre com o filtro de curso dela
@@ -90,6 +91,8 @@ function desenhar() {
   }
   Efeitos.depoisDeDesenhar(trocou);
   if (video && $('#player-lugar', app)) Assistir.montar(curso, video);
+  Provas.montar();   // o relógio e o PDF da prova do Cederj
+  RedacaoCederj.montar();   // o relógio da redação
   Pausa.sincronizar();   // indicador "Pausa 03:12" do canto
   if ($('#sobre-cache', app)) Sobre.preencher();
   // "Continuar de onde parei" leva direto à linha da próxima aula.
@@ -767,7 +770,7 @@ document.addEventListener('change', e => {
   if (el.dataset.config) mudarConfig(el);
   else if (el.dataset.mudou) Mudancas[el.dataset.mudou]?.(el.value, el.dataset.id, el);
 });
-document.addEventListener('input', e => { if (e.target.dataset.digitou) Digitacao[e.target.dataset.digitou](e.target.value, e.target.dataset.id); });
+document.addEventListener('input', e => { if (e.target.dataset.digitou) Digitacao[e.target.dataset.digitou](e.target.value, e.target.dataset.id, e.target); });
 // Miniatura que não carregou (sem internet, por exemplo): esconde a imagem quebrada e mostra a reserva de mesmo tamanho.
 document.addEventListener('error', e => { if (e.target.matches?.('.mini img')) { e.target.classList.add('falhou'); e.target.closest('.mini').classList.add('sem-imagem'); } }, true);
 // Foto de perfil que não abriu: fica a reserva (as iniciais), que já está atrás dela.

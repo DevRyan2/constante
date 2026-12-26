@@ -33,6 +33,7 @@
 const NOVIDADES = [
   {
     dia: '2026-12-25', itens: [
+      { versao: 134, titulo: 'Provas e simulados do Cederj', destaque: 3, texto: '9 provas com cartão-resposta, relógio de 3 horas e resultado por matéria.', ir: '#/cederj/provas' },
       { versao: 133, titulo: 'Aulas do Cederj completas', destaque: 2, texto: 'Anotações, Foco, Modo cinema e Próxima aula, como nos outros cursos.', ir: '#/cederj/aulas' },
       { versao: 132, titulo: 'Vestibular Cederj', destaque: 1, texto: 'Um curso novo: 24 semanas de plano, uma tarefa de cada vez.', ir: '#/cederj' },
     ],

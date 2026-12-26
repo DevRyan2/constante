@@ -68,6 +68,19 @@ const DESENHOS = {
   cartas: '<rect x="4" y="9" width="15" height="19" rx="2" opacity=".55" transform="rotate(-12 11 18)"/><rect x="12" y="5" width="15" height="20" rx="2"/><path d="M16 11h7M16 15h5M16 19h6" opacity=".8"/>',
   balao: '<path d="M6 6h20a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H14l-6 5v-5H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M10 18l3.500-8 3.500 8M11.300 15h4.400"/><path d="M21 10v8M19 14h4" opacity=".8"/>',
   globo: '<circle cx="16" cy="16" r="12"/><path d="M4 16h24M16 4c4 4 4 20 0 24M16 4c-4 4-4 20 0 24"/><path d="M6.500 9.500h19M6.500 22.500h19" opacity=".7"/>',
+  // As 11 conquistas do Vestibular Cederj: alguém subindo o primeiro degrau, a semana com 7 marcas, uma fatia, tijolos, a folha com linhas,
+  // a curva do log, o cartão-resposta, meio círculo, a barra que passa da linha, o pico com bandeira e o capelo.
+  'cederj-passo': '<path d="M3 28h9v-6h9v-6h8"/><circle cx="9" cy="6" r="2.800"/><path d="M9 9v6l4.500 2.500V22M9 15l-3 6M9 11l5 2" opacity=".85"/>',
+  'cederj-semana': '<rect x="4" y="6" width="24" height="21" rx="3"/><path d="M10 3.500v5M22 3.500v5"/><path d="M9.500 15h.1M14 15h.1M18.500 15h.1M23 15h.1M9.500 20.500h.1M14 20.500h.1" stroke-width="3.400"/><path d="M18 20.500l2 2 4-4" opacity=".85"/>',
+  'cederj-fracao': '<path d="M14 6a11 11 0 1 0 11 11H14z"/><path d="M14 17L6.500 9.500M14 17v11M14 17l7.800 7.800" opacity=".6"/><path d="M18 3v10h10A10 10 0 0 0 18 3z"/>',
+  'cederj-base': '<path d="M3 28h26v-6H3zM7 22v-6h18v6M12 28v-6M20 28v-6M16 22v-6"/><path d="M11 9l3.500 3.500L21.500 5" opacity=".85"/>',
+  'cederj-linhas': '<path d="M20 28H5V4h16v7"/><path d="M9 9h8M9 13.500h7M9 18h5M9 22.500h4" opacity=".7"/><path d="M27.500 10.500l2 2L19 25l-3.500 1.500L17 23z"/>',
+  'cederj-log': '<path d="M5 3v25h24"/><path d="M8.500 27C9 14 15 8.500 28 7"/><path d="M14 27V14M21 27V9" opacity=".5" stroke-dasharray="1.500 3"/>',
+  'cederj-prova': '<rect x="5" y="3.500" width="22" height="25" rx="3"/><path d="M10 10h.1M10 16h.1M10 22h.1"/><circle cx="16" cy="10" r="1.700"/><circle cx="21.500" cy="10" r="1.700" fill="currentColor"/><circle cx="16" cy="16" r="1.700" fill="currentColor"/><circle cx="21.500" cy="16" r="1.700"/><circle cx="16" cy="22" r="1.700"/><circle cx="21.500" cy="22" r="1.700" fill="currentColor"/>',
+  'cederj-metade': '<circle cx="16" cy="16" r="12"/><path d="M16 4a12 12 0 0 0 0 24z" fill="currentColor" fill-opacity=".4"/><path d="M20.500 11.500h3M20.500 16h4M20.500 20.500h3" opacity=".7"/>',
+  'cederj-acima': '<path d="M3 28h26"/><path d="M6 28v-6h4v6M14 28V18h4v10M22 28V5h4v23"/><path d="M3 13h16" stroke-dasharray="2 3.500" opacity=".85"/>',
+  'cederj-pico': '<path d="M2.500 28L13 11l5.500 8.500L22 15l7.500 13z"/><path d="M13 11V3l7 2.600-7 2.600"/><path d="M9 17.500l2.500 2 2-2 2.700 2" opacity=".7"/>',
+  'cederj-fim': '<path d="M16 4L2.500 10 16 16l13.500-6z"/><path d="M8 12.800V19c4.500 3.500 11.500 3.500 16 0v-6.200M28 11v8"/><path d="M10.500 26l3.500 3 7.500-6" opacity=".85"/>',
   escada: '<path d="M4 27h6v-6h6v-6h6V9h6"/><path d="M22 5l4 0 0 4" opacity=".8"/><path d="M26 5l-5 5" opacity=".8"/>',
 };
 

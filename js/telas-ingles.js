@@ -286,9 +286,10 @@ function versoColecao(c, x, modo) {
     ${botaoOuvir(slang ? 'Ouvir a expressão e o exemplo' : 'Ouvir a frase', c.id)}
   </div>`;
 }
-function botoesResposta(id, modo) {
-  const previsao = DadosIngles.botoes(id, modo), sugerida = modo === 'p' ? Lacuna.sugestao[SessaoIngles.resultado?.resultado || 'errado'] : 0;
-  return `<div class="ci-respostas" role="group" aria-label="Como foi?">${previsao.map(({ nota, dias }) => `<button class="ci-nota nota-${nota} ${sugerida === nota ? 'sugerida' : ''}" data-acao="inglesResponder" data-id="${nota}" ${sugerida === nota ? 'aria-describedby="nota-sugerida"' : ''}><span class="ci-intervalo">${intervaloTexto(dias)}</span><b>${NOMES_NOTA[nota]}</b><kbd>${nota}</kbd></button>`).join('')}</div>${sugerida ? `<p id="nota-sugerida" class="ci-sugestao">Sugestão pelo resultado: <b>${NOMES_NOTA[sugerida]}</b>. Você escolhe.</p>` : ''}`;
+function botoesResposta(id, modo) { return botoesNota(DadosIngles.botoes(id, modo), 'inglesResponder', modo === 'p' ? Lacuna.sugestao[SessaoIngles.resultado?.resultado || 'errado'] : 0); }
+// Os 4 botões, com o intervalo de cada um. Também nos cards do Cederj (js/cederj-cards.js).
+function botoesNota(previsao, acao, sugerida = 0) {
+  return `<div class="ci-respostas" role="group" aria-label="Como foi?">${previsao.map(({ nota, dias }) => `<button class="ci-nota nota-${nota} ${sugerida === nota ? 'sugerida' : ''}" data-acao="${acao}" data-id="${nota}" ${sugerida === nota ? 'aria-describedby="nota-sugerida"' : ''}><span class="ci-intervalo">${intervaloTexto(dias)}</span><b>${NOMES_NOTA[nota]}</b><kbd>${nota}</kbd></button>`).join('')}</div>${sugerida ? `<p id="nota-sugerida" class="ci-sugestao">Sugestão pelo resultado: <b>${NOMES_NOTA[sugerida]}</b>. Você escolhe.</p>` : ''}`;
 }
 function resumoDoEstudo() {
   const dia = DadosIngles.doDia(), amanha = DadosIngles.previsao(2)[1], meta = DadosIngles.config().metaDia;
@@ -839,7 +840,7 @@ document.addEventListener('submit', e => {
 });
 // Toque no cartão (fora dos botões) também vira.
 document.addEventListener('click', e => {
-  if (e.target.closest('.cartao-ingles.modo-r:not(.virado) .ci-frente') && !e.target.closest('button, a') && !getSelection()?.toString()) AcoesIngles.inglesVirar();   // selecionar texto não vira
+  if (e.target.closest('.cartao-ingles.modo-r:not(.virado) .ci-frente') && !e.target.closest('button, a') && !getSelection()?.toString()) (ehCursoPlano(rota().curso) ? Acoes.cederjCardVirar : AcoesIngles.inglesVirar)();   // selecionar texto não vira
 });
 // Outra aba mudou o progresso de Inglês: recarrega daqui.
 addEventListener('storage', e => { if (e.key === CHAVE_INGLES) { DadosIngles.carregar(); if (ehCursoCartoes(rota().curso) && !$('#janela').open) desenhar(); } });

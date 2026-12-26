@@ -74,6 +74,7 @@ function cartaoSessoesHoje(cursoId) {
 const quantoFalta = c => c.meta === 1 ? 'Falta 1 passo' : `${decimal(c.valor)} de ${decimal(c.meta, 0)}`;
 
 function telaConquistas(curso) {
+  if (DadosCederj.usado() && !PlanoCederj.pronto && !PlanoCederj.erro) PlanoCederj.carregar().then(() => { if (rota().aba === 'conquistas' && !$('dialog[open]')) desenhar(); }).catch(() => {});   // sem o conteúdo, o "quanto falta" do Cederj ficaria em 0
   const so = recorte(curso), lista = Progresso.listaConquistas(so), ganhas = lista.filter(c => c.ganhou).length;
   const grupos = [...new Set(lista.map(c => c.grupo))], [proxima] = Progresso.proximasConquistas(so, 1);
   return `<div class="titulo-tela"><div><h1>Conquistas</h1><p class="suave">${ganhas} de ${lista.length} conquistadas. Uma conquista ganha é sua para sempre.</p></div>${filtroDeCurso(curso)}</div>
@@ -185,6 +186,7 @@ function telaAjustes(curso) {
         <p class="data-backup">${icone(Estado.dados.ultimoBackup ? 'certo' : 'alerta')}<span>${Estado.dados.ultimoBackup ? `Última cópia de segurança: <b>${dataDoBackup()}</b>.` : 'Você ainda não exportou nenhuma cópia de segurança.'}</span></p>
         <p class="suave">O arquivo leva todos os cursos, incluindo o seu progresso de Inglês (só o progresso: as palavras do curso não vão). Limpar os dados do navegador apaga o progresso, então guarde uma cópia fora dele.</p>
         <div class="acoes"><button class="botao principal" data-acao="exportar">${icone('baixar')}Exportar tudo</button><button class="botao" data-acao="importar">${icone('enviar')}Importar arquivo</button></div>
+        <p class="miudo">Se você usou um PDF do seu computador em uma prova do Cederj, ele não vai no arquivo.</p>
         ${copias.length ? `<h3>Cópias automáticas</h3><p class="miudo">O site guarda uma cópia por dia de uso e mantém as 5 últimas. Elas ficam neste mesmo navegador e não substituem o arquivo exportado.</p><ul class="copias">${copias.map(x => `<li><span>${dataCurta(x.dia)}${x.antiga ? ` <small class="suave">(${x.chave.startsWith('constante:antes-da-nuvem:') ? 'antes de trazer a da nuvem' : x.chave.startsWith(CHAVE_ANTES_DA_COPIA) ? 'antes de copiar o progresso de um curso' : 'cópia antes da atualização'})</small>` : ''}</span><button class="link" data-acao="restaurar" data-id="${x.chave}">Restaurar</button></li>`).join('')}</ul>` : ''}</section>`,
     conta: () => cartaoConta(),
     avancado: () => `${ajustesConstancia()}
