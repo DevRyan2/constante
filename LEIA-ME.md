@@ -499,6 +499,7 @@ Um terceiro tipo de curso: um **plano de 24 semanas (168 dias)**, com as tarefas
 - **Roadmap:** as 3 fases na trilha do mapa, e as semanas embaixo, com a atual aberta.
 - **Aulas:** 55 mini-aulas com vídeos, exercícios em 3 níveis e, em 19 delas, o treino infinito (contas novas a cada vez).
 - **Vídeos e mini-aulas:** a mesma página de vídeo dos outros cursos (`js/player.js`): anel, *Foco*, *Anotações* (tecla `N`), *Modo cinema*, *Marcar como assistido* e *Próxima aula*. O curso só entrega textos e destinos (`Cederj.fichaDaPagina`).
+  - **Grupos na aula:** *Vídeos*, *Ver mais no canal* (playlist, canal ou busca) e *Vídeos extras (opcional)*. O extra leva `"extra": true` em `videos.json`, fica no fim da lista `videos` da aula e nunca entra em tarefa do plano. `duracao` (`"27:34"`) aparece na lista, e `obs` é um aviso curto embaixo.
   - **Próxima aula** é a próxima tarefa do dia, a mesma do botão grande do Hoje; no fim, volta ao Hoje. Aberto pelas *Aulas*, segue os vídeos da mesma aula e depois a próxima aula da matéria.
   - **Marcar** conclui também a tarefa do dia. Cada vídeo dá 5 XP, uma vez só.
   - **Playlist, canal e busca** abrem em nova aba; a página fica com *Foco*, *Anotações* e *Marcar como assistido*.
@@ -521,6 +522,7 @@ Um terceiro tipo de curso: um **plano de 24 semanas (168 dias)**, com as tarefas
   - **Virar card:** depois de errar um exercício. A frente é o enunciado; o verso, a resposta certa e a explicação. Entra no dia seguinte, dentro dos 8. Erro de prova não vira card: fica no caderno, com as aulas para rever.
   - **XP:** 1 por card do deck, só na primeira vez. Card de erro não dá XP.
 - **Redação** (`#/cederj/redacao`): tema, as 4 partes, o texto com relógio, as linhas no papel (menos de 20 zera na prova) e uma lista para conferir.
+  - **Vídeos:** a lista da tela fica em `videos`, no `redacao.json`, na ordem de aprender. O campo `apoio` da tarefa de redação, no `roadmap.json`, é uma lista de ids: os *Vídeos de apoio* daquele domingo, na mesma ordem da lista geral. A lista abre em *Aulas > Redação* e no link *Ver todos os vídeos de redação*. O apoio não é tarefa e não muda os minutos do dia.
   - **Copiar para corrigir** põe o tema, o texto e os 3 critérios na área de transferência. O site não envia nada: você cola onde quiser e anota a nota.
   - A nota da redação de uma prova é a mesma do resultado dela.
 - **Conquistas:** 11, por progresso de verdade. As regras estão em `conquistas`, no `curso.js`, e quem confere é `RegrasCederj` (`js/cederj-dados.js`). Não dão XP, só aparecem para quem usa o curso e não vão para o perfil público.

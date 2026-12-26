@@ -113,12 +113,13 @@ function recadoDasLinhas(id, t) { const a = RedacaoCederj.avisoDasLinhas(id, t);
 function telaCederjRedacao() {
   const { id, tarefa } = rota(), t = Cederj.tarefaAberta(), tema = id && id !== '-' && RedacaoCederj.tema(id);
   if (!tema) return telaCederjRedacoes(t);
-  const x = RedacaoCederj.ver(id), papel = x.papel || {}, prova = RedacaoCederj.provaDe(id), daTarefa = PlanoCederj.tarefa(id), red = RedacaoCederj.red(id), r = PlanoCederj.redacao;
+  const x = RedacaoCederj.ver(id), papel = x.papel || {}, prova = RedacaoCederj.provaDe(id), daTarefa = PlanoCederj.tarefa(id), red = RedacaoCederj.red(id), r = PlanoCederj.redacao, apoio = (daTarefa?.apoio || []).map(v => PlanoCederj.videos[v]).filter(Boolean);
   const voltar = prova ? Cederj.base('resultado', prova, tarefa) : t?.id === id ? Cederj.voltar(t) : Cederj.base('redacao', '', t?.id);
   return `${topoLimpo(voltar, prova ? `Redação da prova ${DadosCederj.dados().provas[prova].p}` : daTarefa ? `Redação · ${daTarefa.minutos} min` : 'Redação', prova ? 'Voltar ao resultado' : 'Voltar')}
     <div class="cj-comparar lado-a-lado">
       <section class="cartao"><h1>${esc(tema)}</h1>${daTarefa ? `<p class="suave">${esc(daTarefa.texto)}</p>` : ''}
-        <ol class="cj-partes">${r.estrutura.map(p => `<li><strong>${esc(p.parte)}</strong><small>${esc(p.linhas)} linhas</small><span>${esc(p.oque)}</span></li>`).join('')}</ol></section>
+        <ol class="cj-partes">${r.estrutura.map(p => `<li><strong>${esc(p.parte)}</strong><small>${esc(p.linhas)} linhas</small><span>${esc(p.oque)}</span></li>`).join('')}</ol>
+        ${apoio.length ? `<div class="cj-grupos"><h2>${apoio.length > 1 ? 'Vídeos' : 'Vídeo'} de apoio</h2>${listaDeVideos(apoio, id)}<p><a class="link" href="${Cederj.base('redacao')}">Ver todos os vídeos de redação</a></p></div>` : ''}</section>
       <section class="cartao"><label class="campo"><span>Seu texto</span><textarea id="redacao-texto" rows="12" maxlength="${MAX_REDACAO}" data-digitou="cederjRedacaoTexto" data-id="${esc(id)}" placeholder="Escreva aqui ou no papel. Para corrigir, passe para cá.">${esc(x.texto || '')}</textarea><small class="suave"><span id="redacao-palavras">${palavras(x.texto)}</span>. Salva sozinho.</small></label>
         <div class="cj-tempo-redacao"><p class="cj-relogio" data-id="${esc(id)}" data-limite="${RedacaoCederj.limite(daTarefa)}"><b>0:00</b> <small class="suave"></small></p><button class="botao" data-acao="cederjRedacaoTempo" data-id="${esc(id)}"></button></div></section>
     </div>
@@ -137,8 +138,10 @@ function telaCederjRedacoes(t) {
   const link = id => Cederj.base('redacao', id, t?.id), quando = ([, x]) => Math.max(x.em || 0, x.papel?.em || 0, x.red?.em || 0);
   const lista = Object.entries(DadosCederj.dados().redacoes).filter(([, x]) => x.texto?.trim() || x.papel?.linhas || x.red).sort((a, b) => (t ? (RedacaoCederj.nota(b[0]) ?? -1) - (RedacaoCederj.nota(a[0]) ?? -1) : 0) || quando(b) - quando(a));
   const linha = ([id, x]) => { const n = RedacaoCederj.nota(id); return `<li><a href="${esc(link(id))}"><span><strong>${esc(RedacaoCederj.tema(id) || x.tema)}</strong><small>${[dataCurta(chaveDia(new Date(quando([id, x]) || Date.now()))), x.papel?.linhas && plural(x.papel.linhas, 'linha', 'linhas'), n == null ? 'sem nota' : `nota ${decimal(n)}`].filter(Boolean).join(' · ')}</small></span>${icone('abrir')}</a></li>`; };
+  const guardadas = `<section class="cartao cj-materia"><h2>${t ? 'As de maior nota primeiro' : 'Suas redações'}</h2>${lista.length ? `<ul class="cj-aulas">${lista.map(linha).join('')}</ul>` : '<p class="suave">Nenhuma guardada ainda.</p>'}</section>`;
+  const videos = t ? '' : `<section class="cartao"><h2>Vídeos de redação</h2><p class="suave">Na ordem de aprender. Comece pelo primeiro.</p>${listaDeVideos(PlanoCederj.redacao.videos.map(v => PlanoCederj.videos[v]).filter(Boolean), 'redacao')}</section>`;   // sem redação guardada, os vídeos vêm primeiro
   return `${topoLimpo(t ? Cederj.voltar(t) : Cederj.base('hoje'), t ? esc(t.texto) : 'Redações')}
-    <section class="cartao cj-materia"><h2>${t ? 'As de maior nota primeiro' : 'Suas redações'}</h2>${lista.length ? `<ul class="cj-aulas">${lista.map(linha).join('')}</ul>` : '<p class="suave">Nenhuma guardada ainda.</p>'}</section>
+    ${t || lista.length ? guardadas + videos : videos + guardadas}
     ${t ? `<div class="cj-seguir">${seguirCederj(t)}</div>` : `<section class="cartao cj-materia"><h2>Treinar um tema de prova</h2><ul class="cj-aulas">${PlanoCederj.redacao.temas.map(x => `<li><a href="${Cederj.base('redacao', `tema-${x.prova.replace('.', '-')}`)}"><span><strong>${esc(x.tema)}</strong><small>Prova ${x.prova}</small></span>${icone('abrir')}</a></li>`).join('')}</ul></section>`}`;
 }
 

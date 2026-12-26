@@ -286,7 +286,7 @@ const Assistir = {
       offline: `${icone('alerta')}<h2>Sem internet agora</h2><p>O vídeo precisa de internet para tocar. As anotações e o resto do site continuam funcionando.</p><div class="acoes"><button class="botao principal" data-acao="playerDeNovo">${icone('trocar')}Tentar de novo</button>${youtube}</div>`,
       erro: `${icone('alerta')}<h2>Este vídeo não toca aqui</h2><p>${esc(ERROS_PLAYER[codigo] || 'O player do YouTube não conseguiu abrir este vídeo.')}</p><div class="acoes">${youtube}<button class="botao" data-acao="playerDeNovo">${icone('trocar')}Tentar de novo</button></div>${codigo ? `<details class="detalhes-erro"><summary>Detalhes</summary><p>Código do erro do YouTube: ${esc(codigo)}</p></details>` : ''}`,
       // Cobre a tela final do player, que mostra outros vídeos.
-      fim: `${icone('certo')}<h2>Fim da aula</h2><p>${visto ? 'Aula marcada como assistida.' : `Você viu ${decimal(this.assistido(curso, v).pct, 0)}% de verdade.`}</p><div class="acoes">${proxima ? `<a class="botao principal" href="${esc(proxima.href)}" ${proxima.fora}>${icone('seta')}Próxima aula</a>` : ''}<button class="botao" data-acao="playerInicio">${icone('trocar')}Assistir de novo</button><a class="botao" href="${esc(voltar)}">${rotuloVoltar}</a></div>`,
+      fim: `${icone('certo')}<h2>Fim da aula</h2><p>${visto ? 'Aula marcada como assistida.' : `Você viu ${decimal(this.assistido(curso, v).pct, 0)}% de verdade.`}</p><div class="acoes">${proxima ? `<a class="botao principal" href="${esc(proxima.href)}" ${proxima.fora}>${icone('seta')}${proxima.rotulo || 'Próxima aula'}</a>` : ''}<button class="botao" data-acao="playerInicio">${icone('trocar')}Assistir de novo</button><a class="botao" href="${esc(voltar)}">${rotuloVoltar}</a></div>`,
     }[tipo];
     this.sobre = tipo;
     caixa.className = `palco-sobre ${tipo}`;
@@ -322,7 +322,7 @@ const Assistir = {
 /* ---------- a tela ---------- */
 
 // O que muda de um curso para outro na página do vídeo: textos e destinos. O desenho é um só, para todos.
-// pct: o anel. acima: a linha pequena em cima do título. proxima: { href, fora, dica }. No Cederj: js/telas-cederj.js.
+// pct: o anel. acima: a linha pequena em cima do título. proxima: { href, fora, dica, rotulo } (rotulo: no lugar de "Próxima aula"). No Cederj: js/telas-cederj.js.
 function fichaDaPagina(curso, v) {
   if (ehCursoPlano(curso)) return Cederj.fichaDaPagina(v);
   const proxima = curso.videos[v.ordem + 1];
@@ -356,7 +356,7 @@ function acoesAssistir(curso, v) {
   const { visto, proxima } = fichaDaPagina(curso, v);
   return `<div class="acoes">
       <button class="botao ${visto ? '' : 'principal'}" data-acao="video" data-id="${v.id}">${icone('certo')}${visto ? 'Desmarcar' : 'Marcar como assistido'}</button>
-      ${proxima ? `<a class="botao" href="${esc(proxima.href)}" ${proxima.fora}${proxima.dica ? ` data-dica="${esc(proxima.dica)}"` : ''}>Próxima aula${icone('seta')}</a>` : ''}
+      ${proxima ? `<a class="botao" href="${esc(proxima.href)}" ${proxima.fora}${proxima.dica ? ` data-dica="${esc(proxima.dica)}"` : ''}>${proxima.rotulo || 'Próxima aula'}${icone('seta')}</a>` : ''}
     </div>`;
 }
 function infoAssistir(curso, v) {

@@ -13,7 +13,7 @@
      cartoes, revisar: em js/cederj-cards.js     redacao: em js/cederj-redacao.js
    Com a TAREFA no fim (s01d1t4), a tela sabe o que marcar ao terminar e
    qual é a próxima: é assim que uma tarefa puxa a outra sozinha.
-   No vídeo aberto por uma aula, o último pedaço é a aula (assistir/ID/m01).
+   No vídeo aberto por uma aula, o último pedaço é a aula (assistir/ID/m01); pela lista da redação, é "redacao".
 
    Reaproveita: a trilha e as fases do mapa (js/telas-mapa.js), o cartão do
    próximo passo, o "Ver mais", a página do vídeo com as anotações
@@ -82,12 +82,18 @@ const Cederj = {
     const aula = ehAula ? v : PlanoCederj.porAula[t?.aula || rota().tarefa] || PlanoCederj.aulas.find(a => a.videos.includes(v.id));
     const ficha = { pct, visto: feita ? DadosCederj.tarefaFeita(feita.id) : Boolean(DadosCederj.verVideo(v.id).visto),
       acima: esc((ehAula ? [CursoCederj.materias[v.materia], `semana ${v.semana}`] : [v.canal, aula?.titulo]).filter(Boolean).join(' · ')) };
+    if (t?.apoio?.includes(v.id)) return { ...ficha, voltar: this.link(t), rotuloVoltar: 'Voltar à redação', proxima: { href: this.link(t), fora: '', rotulo: 'Escrever a redação', dica: t.texto } };   // vídeo de apoio: não é tarefa, volta para o texto
     if (t) {   // aberta pelo plano: segue a ordem do dia; no fim, volta ao dia fechado
       const prox = this.depoisDe(t), rotuloVoltar = this.ehHoje(t.doDia) ? 'Voltar ao Hoje' : 'Voltar ao dia';
       return { ...ficha, voltar: this.voltar(t), rotuloVoltar, proxima: { href: prox ? this.link(prox) : this.voltar(t), fora: '', dica: prox ? `A seguir: ${nomeDaTarefa(prox)}` : rotuloVoltar } };
     }
-    // Aberta pelas Aulas: o próximo vídeo da mesma aula; depois do último, a próxima aula da matéria.
-    const video = !ehAula && aula && PlanoCederj.videos[aula.videos[aula.videos.indexOf(v.id) + 1]], daMateria = aula ? PlanoCederj.aulas.filter(a => a.materia === aula.materia) : [], outra = daMateria[daMateria.indexOf(aula) + 1];
+    if (rota().tarefa === 'redacao' && PlanoCederj.redacao.videos.includes(v.id)) {   // aberta pela lista da redação: segue a lista
+      const prox = PlanoCederj.videos[PlanoCederj.redacao.videos[PlanoCederj.redacao.videos.indexOf(v.id) + 1]];
+      return { ...ficha, voltar: this.base('redacao'), rotuloVoltar: 'Voltar às redações', proxima: prox && { href: this.base('assistir', prox.id, 'redacao'), fora: '', dica: `A seguir: ${prox.titulo}` } };
+    }
+    // Aberta pelas Aulas: o próximo vídeo do mesmo grupo (principais, canal ou extras); depois do último, a próxima aula da matéria.
+    const grupo = aula ? aula.videos.filter(id => grupoDoVideo(PlanoCederj.videos[id]) === grupoDoVideo(v)) : [];
+    const video = !ehAula && PlanoCederj.videos[grupo[grupo.indexOf(v.id) + 1]], daMateria = aula ? PlanoCederj.aulas.filter(a => a.materia === aula.materia) : [], outra = daMateria[daMateria.indexOf(aula) + 1];
     return { ...ficha, voltar: !ehAula && aula ? this.base('aula', aula.id) : this.base('aulas'), rotuloVoltar: !ehAula && aula ? 'Voltar à aula' : 'Voltar às aulas',
       proxima: video ? { href: this.base('assistir', video.id, aula.id), fora: '', dica: `A seguir: ${video.titulo}` } : outra && { href: this.base('aula', outra.id), fora: '', dica: `A seguir: ${outra.titulo}` } };
   },
@@ -253,20 +259,29 @@ function semanaDaTrilha(s, atual) {
 const temNota = v => Estado.verVideo(v).nota?.trim() ? `<span class="tem-nota" data-dica="Tem anotação">${icone('nota')}</span>` : '';
 const pctTexto = n => n.pct == null ? '' : `${decimal(n.pct, 0)}% de acerto`;
 function telaCederjAulas() {
-  const materias = [...new Set(PlanoCederj.aulas.map(a => a.materia))], atual = materias.includes(UI.materiaCederj) ? UI.materiaCederj : 'todas';
+  const materias = [...new Set(PlanoCederj.aulas.map(a => a.materia))], atual = [...materias, 'redacao'].includes(UI.materiaCederj) ? UI.materiaCederj : 'todas';
+  const redacao = `<section class="cartao cj-materia"><h2>Redação</h2><ul class="cj-aulas"><li><a href="${Cederj.base('redacao')}"><span><strong>Vídeos de redação</strong><small>${PlanoCederj.redacao.videos.length} vídeos, do zero até a prova</small></span>${icone('abrir')}</a></li></ul></section>`;   // a redação não tem mini-aula: leva à tela dela
   const grupo = m => `<section class="cartao cj-materia"><h2>${esc(CursoCederj.materias[m])}</h2><ul class="cj-aulas">${PlanoCederj.aulas.filter(a => a.materia === m).map(a => { const n = PlanoCederj.numerosDaAula(a.id);
     return `<li><a href="${Cederj.base('aula', a.id)}"><span><strong>${esc(a.titulo)}</strong><small>Semana ${a.semana} · ${n.feitos} de ${plural(n.total, 'exercício', 'exercícios')}${n.pct == null ? '' : ` · ${pctTexto(n)}`}</small></span>${temNota(a)}${icone('abrir')}</a></li>`; }).join('')}</ul></section>`;
   return `${tituloCederj('Aulas', `${PlanoCederj.aulas.length} mini-aulas, com vídeos e exercícios.`, `<a class="botao" href="${Cederj.base('provas')}">${icone('nota')}Provas e simulados</a>`)}
-    <div class="cj-filtro"><div class="grupo" role="group" aria-label="Matéria">${[['todas', 'Todas'], ...materias.map(m => [m, CursoCederj.materias[m]])].map(([id, nome]) => `<button data-acao="cederjMateria" data-id="${id}" aria-pressed="${atual === id}">${esc(nome)}</button>`).join('')}</div></div>
-    ${(atual === 'todas' ? materias : [atual]).map(grupo).join('')}`;
+    <div class="cj-filtro"><div class="grupo" role="group" aria-label="Matéria">${[['todas', 'Todas'], ...[...materias, 'redacao'].map(m => [m, CursoCederj.materias[m]])].map(([id, nome]) => `<button data-acao="cederjMateria" data-id="${id}" aria-pressed="${atual === id}">${esc(nome)}</button>`).join('')}</div></div>
+    ${(atual === 'todas' ? materias : atual === 'redacao' ? [] : [atual]).map(grupo).join('')}${['todas', 'redacao'].includes(atual) ? redacao : ''}`;
 }
 const corpoDaAula = a => `<p class="cj-resumo">${linhas(a.resumo)}</p>${a.exemplo ? `<div class="cj-exemplo"><strong>Exemplo</strong><p>${linhas(a.exemplo)}</p></div>` : ''}`;
 
+// Uma lista de vídeos: a mesma na aula, na redação e no vídeo de apoio. contexto: o último pedaço do endereço (aula, tarefa ou "redacao").
+function listaDeVideos(videos, contexto) {
+  return `<ul class="cj-videos">${videos.map(v => {
+    const aqui = Cederj.tocaNoSite(v), visto = DadosCederj.verVideo(v.id).visto, tipo = { playlist: 'playlist', canal: 'canal', busca: 'busca no YouTube' }[v.tipo], min = segundosDe(v.duracao);
+    return `<li><a href="${Cederj.base('assistir', v.id, contexto)}">${icone(visto ? 'certo' : aqui ? 'play' : 'externo')}<span><strong>${esc(v.titulo)}</strong><small>${esc([v.canal, tipo, min && `${Math.max(1, Math.round(min / 60))} min`, visto && 'assistido'].filter(Boolean).join(' · '))}</small>${v.obs ? `<small class="cj-obs">${esc(v.obs)}</small>` : ''}</span>${temNota(v)}</a></li>`; }).join('')}</ul>`;
+}
+// Os principais; o canal, a playlist ou a busca do assunto; e os extras, que não entram no plano ("extra" em videos.json).
+const grupoDoVideo = v => v.extra ? 'extra' : v.tipo === 'video' ? 'video' : 'mais';
+const GRUPOS_DE_VIDEO = [['video', 'Vídeos'], ['mais', 'Ver mais no canal'], ['extra', 'Vídeos extras (opcional)']];
 function videosDaAula(a) {
   const videos = a.videos.map(id => PlanoCederj.videos[id]).filter(Boolean);
-  return !videos.length ? '' : `<section class="cartao"><h2>Vídeos</h2><ul class="cj-videos">${videos.map(v => {
-    const aqui = Cederj.tocaNoSite(v), visto = DadosCederj.verVideo(v.id).visto, tipo = { playlist: 'playlist', canal: 'canal', busca: 'busca no YouTube' }[v.tipo];
-    return `<li><a href="${Cederj.base('assistir', v.id, a.id)}">${icone(visto ? 'certo' : aqui ? 'play' : 'externo')}<span><strong>${esc(v.titulo)}</strong><small>${esc([v.canal, tipo, visto && 'assistido'].filter(Boolean).join(' · '))}</small></span>${temNota(v)}</a></li>`; }).join('')}</ul></section>`;
+  const grupos = GRUPOS_DE_VIDEO.map(([id, nome]) => [nome, videos.filter(v => grupoDoVideo(v) === id)]).filter(([, l]) => l.length);
+  return !grupos.length ? '' : `<section class="cartao cj-grupos">${grupos.map(([nome, l], i) => `${i ? `<h3>${nome}</h3>` : `<h2>${nome}</h2>`}${listaDeVideos(l, a.id)}`).join('')}</section>`;
 }
 function telaCederjAula() {
   const a = PlanoCederj.porAula[rota().id], t = Cederj.tarefaAberta();

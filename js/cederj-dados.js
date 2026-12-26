@@ -297,7 +297,7 @@ const AndamentoCederj = {
 
 const PlanoCederj = {
   pronto: false, erro: '', pedido: null,
-  semanas: [], dias: [], tarefas: {}, aulas: [], porAula: {}, questoes: {}, daAula: {}, testes: {}, videos: {}, provas: {}, cards: [], porCard: {}, redacao: { estrutura: [], checklist: [], temas: [] },
+  semanas: [], dias: [], tarefas: {}, aulas: [], porAula: {}, questoes: {}, daAula: {}, testes: {}, videos: {}, provas: {}, cards: [], porCard: {}, redacao: { estrutura: [], checklist: [], temas: [], videos: [] },
 
   // Carrega tudo de uma vez (uns 300 KB) na primeira tela do curso. O endereço leva o resumo do conteúdo,
   // e o service worker guarda numa caixa própria: depois da primeira vez, funciona sem internet.
