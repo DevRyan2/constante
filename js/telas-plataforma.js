@@ -73,14 +73,24 @@ function cartaoNivel() {
 
 /* ---------- painel da direita (só em telas largas) ---------- */
 
-function cartaoMeta() {
+// Dentro do Cederj, a meta é o plano do dia: os minutos das tarefas de hoje. A meta de foco dos outros cursos não muda.
+function metaDoPlano() {
+  const s = PlanoCederj.pronto && PlanoCederj.situacao(), dia = ['dia', 'atrasado'].includes(s?.tipo) && PlanoCederj.dias[s.tipo === 'dia' ? s.i : s.de];
+  if (!dia) return '';
+  const tarefas = PlanoCederj.tarefasDe(dia), soma = l => l.reduce((n, t) => n + t.minutos, 0), meta = soma(tarefas), feito = soma(tarefas.filter(t => DadosCederj.tarefaFeita(t.id)));
+  return `<section class="cartao meta-dia"><div class="titulo-secao"><h2>Meta do dia</h2><span class="suave">${meta} min</span></div>
+    <p class="numero">${contar(feito * 60, 'duracao', 'meta-cederj')}</p>${barra(feito / meta * 100, 'Meta do dia no plano')}
+    <p class="miudo">${feito < meta ? `Faltam ${duracao((meta - feito) * 60)} do plano ${s.tipo === 'dia' ? 'de hoje' : 'deste dia'}.` : 'O plano de hoje está pronto.'}</p></section>`;
+}
+function cartaoMeta(curso) {
+  if (ehCursoPlano(curso)) { const plano = metaDoPlano(); if (plano) return plano; }
   const t = Progresso.totais(), meta = Estado.dados.config.metaMinutos, falta = Math.max(0, meta * 60 - t.hoje);
   return `<section class="cartao meta-dia"><div class="titulo-secao"><h2>Meta do dia</h2><span class="suave">${meta} min</span></div>
     <p class="numero">${contar(t.hoje, 'duracao', 'meta-hoje')}</p>${barra(Math.min(100, t.hoje / 60 / meta * 100), 'Meta diária')}
     <p class="miudo">${falta ? `Faltam ${duracao(falta)} de foco, em qualquer curso.` : 'Meta batida. O que vier agora é lucro.'}</p></section>`;
 }
 // Na tela Hoje o Pomodoro grande já está no centro, então o painel não repete.
-const painel = (aba, curso) => `<aside class="painel" aria-label="Resumo do dia"><div class="painel-topo">${Perfil.botao('no-painel')}</div>${['hoje', 'inicio'].includes(aba) || ehCursoPlano(curso) || !mostrarPasso() ? '' : cartaoPassoCurto(curso && !ehCursoCartoes(curso) ? curso : cursoDoPasso())}${cartaoFoguinho()}${aba === 'hoje' ? '' : cartaoPomodoro({ local: 'painel' })}${cartaoMeta()}${aba === 'conquistas' ? '' : cartaoNivel()}</aside>`;
+const painel = (aba, curso) => `<aside class="painel" aria-label="Resumo do dia"><div class="painel-topo">${Perfil.botao('no-painel')}</div>${['hoje', 'inicio'].includes(aba) || ehCursoPlano(curso) || !mostrarPasso() ? '' : cartaoPassoCurto(curso && !ehCursoCartoes(curso) ? curso : cursoDoPasso())}${cartaoFoguinho()}${aba === 'hoje' ? '' : cartaoPomodoro({ local: 'painel' })}${cartaoMeta(curso)}${aba === 'conquistas' ? '' : cartaoNivel()}</aside>`;
 
 /* ---------- moldura: menu lateral, topo e menu do celular ---------- */
 

@@ -90,7 +90,7 @@ function estadoInicial() {
     praticaDesde: 0,    // os vídeos vistos antes disto não contam para a prática obrigatória
     refazer: [],        // "Estou travado" (js/travado.js): soluções vistas, para refazer depois: { chave, curso, tipo, id, dia }
     ambiente: {},       // "Preparar ambiente" (js/ambiente.js): id do item -> dia em que marcou "já instalei"
-    versaoVista: 0,     // a última versão do site cujas novidades você viu (js/novidades.js)
+    versaoVista: 0,     // o build do site (VERSAO.site) na primeira visita; não é a versão dos dados (js/novidades.js)
     boasVindas: null,   // boas-vindas de 3 passos (js/boas-vindas.js): 'pendente' na primeira visita, depois 'feito'
     escolhaEm: 0,       // quando você escolheu "Qual manter?" ou voltou a uma versão da nuvem: vale mais que a pontuação (js/sincronia.js)
     // Fogo, molduras e títulos (js/fogo.js e js/visual.js). Só enfeite: nada aqui entra em conta de XP ou sequência.

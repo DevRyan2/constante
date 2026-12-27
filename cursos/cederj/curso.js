@@ -44,7 +44,7 @@ const CursoCederj = {
     quimica: 'Química', ingles: 'Inglês', redacao: 'Redação', revisao: 'Revisão', simulado: 'Simulado', prova: 'Prova',
   },
   pasta: 'cursos/cederj/',
-  arquivos: { roadmap: '13450d5796', aulas: '6369a74b90', exercicios: '205bedbb83', testes: 'a5a1d82eee', videos: '220f0a53ea', provas: '035fca1b83', cards: '7ff5b32ce8', redacao: '86163a7515' },
+  arquivos: { roadmap: '6a9eebdbf5', aulas: 'c3b24e32c8', exercicios: 'c04c859d45', testes: 'a5a1d82eee', videos: '4a27f56157', provas: 'ec9a5fe60f', cards: '87905ae3fe', redacao: 'f1f8dff55e' },
 
   // Os cadernos de prova que já vêm no site: provas/2023.1.pdf... O valor é um resumo do arquivo (trocou o PDF? troque o resumo).
   // Para retirar as cópias do site: apague a pasta provas/ e deixe provasNoSite: {}. A tela volta sozinha ao link oficial e ao "Carregar PDF".
@@ -52,9 +52,19 @@ const CursoCederj = {
   fonteDasProvas: 'https://cecierj.edu.br/consorcio-cederj/vestibular/vestibulares-anteriores/',
 
   // As regras do vestibular: a conta fica em js/cederj-correcao.js.
+  // materiasEspecificas: as que valem 2,5 por questão. Todas as outras são gerais e valem 1.
+  // minimoParaRedacao: a redação só é corrigida com MAIS de 31 pontos na objetiva (a metade de 63 é 31,5; o edital escreve "superior a 31 pontos").
   regras: {
-    questoes: 45, duracaoMin: 180, maxObjetiva: 63, pesoGeral: 1, pesoEspecifica: 2.5, especificas: ['matematica', 'fisica'], fatorRedacao: 0.37, maxTotal: 100,
-    anuladaContaParaTodos: true, eliminaSeZerar: ['portugues', 'matematica', 'fisica', 'redacao'], redacaoMinLinhas: 20, redacaoMaxLinhas: 25,
+    questoes: 45, duracaoMin: 180, maxObjetiva: 63, pesoGeral: 1, pesoEspecifica: 2.5, materiasEspecificas: ['matematica', 'fisica'], fatorRedacao: 0.37, maxTotal: 100,
+    anuladaContaParaTodos: true, eliminaSeZerar: ['portugues', 'matematica', 'fisica', 'redacao'], minimoParaRedacao: 31, redacaoMinLinhas: 20, redacaoMaxLinhas: 25,
+  },
+  // A nota de corte ESTIMADA dos simulados. É uma aproximação para estudar, NÃO é dado oficial: a nota de corte de verdade muda a cada vestibular.
+  // A conta: corte = 45 + 9 × ln(candidatosPorVaga), entre 45 e 85, mais a margemDificuldade. Com 2.33 e 5, dá 57,6.
+  // Para ajustar, mude aqui e recarregue o site. Não há tela para isto.
+  corte: {
+    candidatosPorVaga: 2.33,   // quantas pessoas disputam cada vaga (no 2027.1, a média geral do vestibular foi 3.19)
+    margemDificuldade: 5,      // pontos a mais, de propósito: a estimativa fica um pouco mais dura que a prova
+    notaCorteManual: null,     // sabe a nota de corte de um ano? Escreva aqui (ex.: 52.4). Ela troca a conta, e a margem continua somada
   },
   criteriosRedacao: [
     { id: 'forma', nome: 'Aspectos formais', max: 30, ajuda: 'Ortografia, acento, vírgula e concordância.' },

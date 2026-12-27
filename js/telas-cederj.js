@@ -5,7 +5,7 @@
      hoje, roadmap, aulas, cartoes, configurar   as do menu
      dia/s02d3                          um dia do plano
      aula/m01                           a mini-aula
-     questoes/m01 (ou m01-n2, extra)    exercícios, uma questão por vez
+     questoes/m01 (ou m01-n2, i31-t05, extra)   exercícios, uma questão por vez
      assistir/ID                        um vídeo, playlist, canal ou busca
      treino/m01, recordar/m01, teste/teste1, erros, tarefa
      recordar/formulas                  as fórmulas de cabeça
@@ -17,7 +17,7 @@
 
    Reaproveita: a trilha e as fases do mapa (js/telas-mapa.js), o cartão do
    próximo passo, o "Ver mais", a página do vídeo com as anotações
-   (js/player.js, também na mini-aula), o Pomodoro e o Caderno de erros. As contas e as datas ficam em js/cederj-dados.js.
+   (js/player.js, também na mini-aula), o Pomodoro e o Caderno de erros. As partes da mini-aula ficam em js/cederj-aulas.js. As contas e as datas ficam em js/cederj-dados.js.
    ===================================================================== */
 
 const ABAS_CEDERJ = [['hoje', 'Hoje', 'hoje'], ['roadmap', 'Roadmap', 'mapa'], ['aulas', 'Aulas', 'livro'], ['cartoes', 'Cartões', 'cartas'], ['configurar', 'Ajustes', 'ajustes']];
@@ -45,7 +45,7 @@ const Cederj = {
       const prova = /^Corrigir no site/.test(t.texto) && PlanoCederj.porDia[t.doDia].tarefas.find(x => x.prova)?.prova, feita = prova && Provas.feitas().filter(f => f.p === prova).at(-1);
       if (feita) return ['nota', 'Ver o resultado', 'resultado', feita.chave];
     }
-    const [ic, botao, tela] = TIPOS_TAREFA[t.tipo] || TIPOS_TAREFA.lembrete;
+    const [ic, botao, tela] = t.mini ? ['nota', 'Fazer o mini-simulado', 'treinoprova'] : t.diagnostico ? ['relogio', 'Fazer o diagnóstico', 'prova'] : TIPOS_TAREFA[t.tipo] || TIPOS_TAREFA.lembrete;
     return [ic, botao, tela, { aula: t.aula, video: t.video, exercicios: t.aula, recordar: t.aula, teste: t.teste, simulado: t.prova, redacao: t.id }[t.tipo]];
   },
   // O dia que está valendo na tela Hoje. Fora dele, "voltar" leva para o dia aberto pelo roadmap.
@@ -75,7 +75,11 @@ const Cederj = {
     return [this.tarefaAberta(), PlanoCederj.tarefa(this.abriu), ...hoje].find(t => t?.video === v.id) || null;
   },
   // A tarefa que vem depois desta: a primeira do dia que ainda falta, a mesma do botão grande do Hoje.
-  depoisDe(t) { return PlanoCederj.tarefasDe(PlanoCederj.porDia[t.doDia]).find(x => x.id !== t.id && !DadosCederj.tarefaFeita(x.id)) || null; },
+  // Uma opcional segue só dentro do grupo dela.
+  depoisDe(t) {
+    if (t.opcional) return PlanoCederj.porDia[t.doDia].opcionais.find(o => o.tarefas.includes(t)).tarefas.find(x => x !== t && !DadosCederj.tarefaFeita(x.id)) || null;
+    return PlanoCederj.tarefasDe(PlanoCederj.porDia[t.doDia]).find(x => x.id !== t.id && !DadosCederj.tarefaFeita(x.id)) || null;
+  },
   // Textos e destinos da página (veja fichaDaPagina em js/player.js).
   fichaDaPagina(v) {
     const ehAula = v === PlanoCederj.porAula[v.id], t = this.tarefaAberta(), pct = DadosCederj.percentual(), feita = this.tarefaDoVideo(v);
@@ -120,7 +124,9 @@ function carregandoCederj() {
   return `<section class="cartao hist-vazio" role="status">${icone('capelo')}<h2>Abrindo o curso…</h2></section>`;
 }
 const tituloCederj = (titulo, texto = '', lado = '') => `<div class="titulo-tela"><div><h1>${esc(titulo)}</h1>${texto ? `<p class="suave">${texto}</p>` : ''}</div>${lado}</div>`;
-const topoLimpo = (voltar, texto = '', rotulo = 'Voltar') => `<header class="estudo-topo"><a class="botao-icone" href="${esc(voltar)}" aria-label="${rotulo}">${icone('voltar')}</a><p class="cj-topo-texto">${texto}</p>${chipDoPomodoro({ sempre: true })}</header>`;
+// tempo: false nas continhas da trilha, que são sem relógio (se o Pomodoro já estiver ligado, ele aparece).
+const topoLimpo = (voltar, texto = '', rotulo = 'Voltar', { tempo = true } = {}) => `<header class="estudo-topo"><a class="botao-icone" href="${esc(voltar)}" aria-label="${rotulo}">${icone('voltar')}</a><p class="cj-topo-texto">${texto}</p>${chipDoPomodoro({ sempre: tempo })}</header>`;
+const daTrilha = id => /^z\d\d$/.test(id || '');   // Matemática do zero
 // "Faltam 170 dias para a prova, em 13 de junho de 2027 (data estimada)"
 function contagemDaProva() {
   const { dataProva, estimada } = DadosCederj.dados().config, n = diasEntre(chaveDia(), dataProva), quando = `${diaPorExtenso(dataProva)}${estimada ? ' (data estimada)' : ''}`;
@@ -134,15 +140,16 @@ function seguirCederj(t) {
   const prox = Cederj.depoisDe(t);
   if (!DadosCederj.tarefaFeita(t.id)) return `<button class="botao principal grande" data-acao="cederjConcluir" data-id="${t.id}">${icone('certo')}${prox ? 'Concluir e ir para a próxima' : 'Concluir'}</button>`;
   return prox ? `<a class="botao principal grande" href="${esc(Cederj.link(prox))}">${icone('seta')}<span>Próxima: ${esc(nomeDaTarefa(prox))}</span></a>`
-    : `<a class="botao principal grande" href="${Cederj.voltar(t)}">${icone('certo')}Dia feito</a>`;
+    : `<a class="botao principal grande" href="${Cederj.voltar(t)}">${icone('certo')}${t.opcional ? 'Voltar ao dia' : 'Dia feito'}</a>`;
 }
 
 /* ---------- Hoje ---------- */
 
 function listaDoDia(dia) {
-  const tarefas = PlanoCederj.tarefasDe(dia), feitas = tarefas.filter(t => DadosCederj.tarefaFeita(t.id));
+  const tarefas = PlanoCederj.tarefasDe(dia), feitas = tarefas.filter(t => DadosCederj.tarefaFeita(t.id)), itens = l => `<ul class="tarefas cj-tarefas">${l.map(t => { const ok = DadosCederj.tarefaFeita(t.id); return `<li class="${ok ? 'ok' : ''}">${marcador('cederjMarcar', t.id, ok, nomeDaTarefa(t))}<span><a href="${esc(Cederj.link(t))}">${esc(nomeDaTarefa(t))}</a></span><small>${t.minutos} min</small></li>`; }).join('')}</ul>`;
+  const grupos = DadosCederj.diaRuim(dia.id) ? [] : dia.opcionais || [], chave = `cederj-opcional-${dia.id}`;
   return `<section class="cartao cj-dia"><div class="titulo-secao"><h2>${DadosCederj.diaRuim(dia.id) ? 'Versão curta do dia' : 'Tarefas do dia'}</h2><span class="suave">${feitas.length} de ${tarefas.length} · ${tarefas.reduce((s, t) => s + t.minutos, 0)} min</span></div>
-    <ul class="tarefas cj-tarefas">${tarefas.map(t => { const ok = DadosCederj.tarefaFeita(t.id); return `<li class="${ok ? 'ok' : ''}">${marcador('cederjMarcar', t.id, ok, nomeDaTarefa(t))}<span><a href="${esc(Cederj.link(t))}">${esc(nomeDaTarefa(t))}</a></span><small>${t.minutos} min</small></li>`; }).join('')}</ul></section>`;
+    ${itens(tarefas)}</section>${!grupos.length ? '' : `<details class="ver-mais cj-opcional" data-chave="${chave}" ${UI.aberto(chave)}><summary><span>Prática a mais (opcional)</span><small>${plural(grupos.length, 'item', 'itens')}</small>${icone('abrir', 'giro')}</summary><div class="hoje-lista"><p class="suave">Só se sobrar tempo e vontade. Não conta no dia, e pular não atrapalha o plano.</p>${grupos.map(o => `<section class="cartao cj-dia"><h2>${esc(o.titulo)}</h2>${itens(o.tarefas)}</section>`).join('')}</div></details>`}`;
 }
 // O cartão da próxima tarefa: um botão grande. Sem tarefa, o dia fecha como "dia feito".
 function cartaoDaTarefa(dia, { hoje = true } = {}) {
@@ -169,9 +176,9 @@ function errosDaProva() {
   if (dias < 1 || dias > 6) return '';
   const erradas = Provas.erradas(PlanoCederj.provas[f.p].questoes.map(q => idDaQuestao(f.p, q.numero)), y => f.r[y.q.numero]), hoje = Provas.errosParaHoje(), refazer = erradas.filter(x => hoje.includes(x.id)).length;
   if (!erradas.length || jaFoiAoCaderno(f.chave) && !refazer) return '';
-  const aulas = linksDasAulas(f.nota.revisar.slice(0, 3));
+  const aulas = linksDasAulas(Provas.aulasParaRever(f.nota).slice(0, 3)), perdeu = f.nota.maxGerais - f.nota.gerais;
   return `<section class="cartao cj-revisar-prova"><div class="titulo-secao"><h2>Revisar o que errou</h2><span class="suave">Prova ${f.p}</span></div>
-    ${aulas ? `<p>Aulas para rever: ${aulas}</p>` : ''}
+    ${aulas ? `<p>Aulas para rever: ${aulas}</p>` : ''}${perdeu ? `<p class="suave">Matemática e Física primeiro, porque valem mais. E você perdeu ${decimal(perdeu)} ${perdeu === 1 ? 'ponto' : 'pontos'} nas gerais, que somam ${decimal(f.nota.maxGerais)} dos ${f.nota.maxObjetiva}.</p>` : ''}
     <p><a class="botao" href="${refazer ? Cederj.base('treinoprova', 'erros') : Cederj.base('resultado', f.chave)}">${icone('caderno')}${refazer ? `Refazer ${plural(hoje.length, 'erro', 'erros')}` : `Ver ${plural(erradas.length, 'erro', 'erros')}`}</a></p></section>`;
 }
 // Os lembretes do curso (CursoCederj.datas), por ordem de data, os feitos no fim. A da prova segue os Ajustes.
@@ -200,6 +207,13 @@ function maisDoCederj(chave = 'ver-mais-cederj') {
   ], chave);
 }
 
+// Uma semana mais leve, para recuperar o que ficou (roadmap.json, "respiro").
+const recadoDoRespiro = texto => `<p class="recado">${icone('ideia')}<span>${texto}</span></p>`;
+function recadoDoAtraso(dia) {
+  const s = PlanoCederj.semanas.find(x => x.respiro && x.numero >= dia.semana);
+  return s ? recadoDoRespiro(`Atrasado? Tudo bem: recupere na próxima semana de respiro (${s.numero === dia.semana ? 'é esta' : `semana ${s.numero}`}).`) : '';
+}
+
 function telaCederjHoje() {
   const s = PlanoCederj.situacao(), prova = contagemDaProva();
   if (s.tipo === 'antes') return `${tituloCederj('Vestibular Cederj', prova)}
@@ -217,11 +231,11 @@ function telaCederjHoje() {
         <div class="passo-corpo"><div class="passo-texto"><h3>${comecou ? 'Você parou em' : 'O plano começa em'}: ${esc(dia.titulo)}</h3><p class="suave">Semana ${dia.semana}. As datas andam para hoje, e nada se acumula.</p></div>
           <div class="passo-botao"><button class="botao principal grande" data-acao="cederjContinuar">${icone('iniciar')}Continuar de onde parei</button></div></div>
         <div class="acoes"><button class="botao" data-acao="cederjPular">${icone('pular')}Pular para hoje</button></div>
-        <p class="miudo">Pular leva você para: ${esc(hoje.titulo)}. O que ficou para trás continua no roadmap, sem cobrança.</p></section>${errosDaProva()}${maisDoCederj()}`;
+        <p class="miudo">Pular leva você para: ${esc(hoje.titulo)}. O que ficou para trás continua no roadmap, sem cobrança.</p></section>${recadoDoAtraso(dia)}${errosDaProva()}${maisDoCederj()}`;
   }
   const dia = PlanoCederj.dias[s.i];
   return `${tituloCederj(dia.titulo, `${diaDaSemana(PlanoCederj.data(s.i))} · semana ${dia.semana} de ${CursoCederj.semanas} · ${esc(CursoCederj.materias[dia.materia] || '')}`)}
-    ${cartaoDaTarefa(dia)}${errosDaProva()}
+    ${cartaoDaTarefa(dia)}${PlanoCederj.semanas[dia.semana - 1].respiro ? recadoDoRespiro(`Semana de respiro: dias mais leves. Se algo ficou para trás, recupere agora pelo <a class="link" href="${Cederj.base('roadmap')}">roadmap</a>.`) : ''}${errosDaProva()}
     <div class="hoje-lista">${listaDoDia(dia)}<p class="cj-prova">${icone('agenda')}<span>${prova}</span></p></div>
     ${maisDoCederj()}`;
 }
@@ -261,13 +275,20 @@ const pctTexto = n => n.pct == null ? '' : `${decimal(n.pct, 0)}% de acerto`;
 function telaCederjAulas() {
   const materias = [...new Set(PlanoCederj.aulas.map(a => a.materia))], atual = [...materias, 'redacao'].includes(UI.materiaCederj) ? UI.materiaCederj : 'todas';
   const redacao = `<section class="cartao cj-materia"><h2>Redação</h2><ul class="cj-aulas"><li><a href="${Cederj.base('redacao')}"><span><strong>Vídeos de redação</strong><small>${PlanoCederj.redacao.videos.length} vídeos, do zero até a prova</small></span>${icone('abrir')}</a></li></ul></section>`;   // a redação não tem mini-aula: leva à tela dela
-  const grupo = m => `<section class="cartao cj-materia"><h2>${esc(CursoCederj.materias[m])}</h2><ul class="cj-aulas">${PlanoCederj.aulas.filter(a => a.materia === m).map(a => { const n = PlanoCederj.numerosDaAula(a.id);
-    return `<li><a href="${Cederj.base('aula', a.id)}"><span><strong>${esc(a.titulo)}</strong><small>Semana ${a.semana} · ${n.feitos} de ${plural(n.total, 'exercício', 'exercícios')}${n.pct == null ? '' : ` · ${pctTexto(n)}`}</small></span>${temNota(a)}${icone('abrir')}</a></li>`; }).join('')}</ul></section>`;
+  const lista = l => `<ul class="cj-aulas">${l.map(a => { const n = PlanoCederj.numerosDaAula(a.id);
+    return `<li><a href="${Cederj.base('aula', a.id)}"><span><strong>${esc(a.titulo)}</strong><small>Semana ${a.semana} · ${n.feitos} de ${plural(n.total, 'exercício', 'exercícios')}${n.pct == null ? '' : ` · ${pctTexto(n)}`}</small></span>${temNota(a)}${icone('abrir')}</a></li>`; }).join('')}</ul>`;
+  // Dentro da matéria: a trilha do zero, as do plano e, no fim, as avançadas.
+  const grupo = m => { const l = PlanoCederj.aulas.filter(a => a.materia === m), partes = [['Matemática do zero', l.filter(a => daTrilha(a.id))], ['Matemática da prova', l.filter(a => !daTrilha(a.id) && !a.opcional)], ['Avançado (opcional)', l.filter(a => a.opcional)]].filter(([, x]) => x.length);
+    return `<section class="cartao cj-materia"><h2>${esc(CursoCederj.materias[m])}</h2>${partes.length > 1 ? partes.map(([nome, x]) => `<h3>${nome}</h3>${lista(x)}`).join('') : lista(l)}</section>`; };
   return `${tituloCederj('Aulas', `${PlanoCederj.aulas.length} mini-aulas, com vídeos e exercícios.`, `<a class="botao" href="${Cederj.base('provas')}">${icone('nota')}Provas e simulados</a>`)}
     <div class="cj-filtro"><div class="grupo" role="group" aria-label="Matéria">${[['todas', 'Todas'], ...[...materias, 'redacao'].map(m => [m, CursoCederj.materias[m]])].map(([id, nome]) => `<button data-acao="cederjMateria" data-id="${id}" aria-pressed="${atual === id}">${esc(nome)}</button>`).join('')}</div></div>
     ${(atual === 'todas' ? materias : atual === 'redacao' ? [] : [atual]).map(grupo).join('')}${['todas', 'redacao'].includes(atual) ? redacao : ''}`;
 }
-const corpoDaAula = a => `<p class="cj-resumo">${linhas(a.resumo)}</p>${a.exemplo ? `<div class="cj-exemplo"><strong>Exemplo</strong><p>${linhas(a.exemplo)}</p></div>` : ''}`;
+// inteira: com as partes (js/cederj-aulas.js). No "Escrever de cabeça" vale só o resumo. Nas aulas com muitas partes, o exemplo fecha a leitura.
+function corpoDaAula(a, inteira = false) {
+  const exemplo = a.exemplo ? `<div class="cj-exemplo"><strong>${a.partes?.length > 2 && inteira ? 'Para fechar, um exemplo' : 'Exemplo'}</strong><p>${linhas(a.exemplo)}</p></div>` : '', partes = inteira ? partesDaAula(a) : '';
+  return `${inteira && a.precisa ? `<p class="miudo cj-precisa">${icone('ideia', 'ic-linha')}${esc(a.precisa)}.</p>` : ''}<p class="cj-resumo">${linhas(a.resumo)}</p>${a.partes?.length > 2 ? partes + exemplo : exemplo + partes}`;
+}
 
 // Uma lista de vídeos: a mesma na aula, na redação e no vídeo de apoio. contexto: o último pedaço do endereço (aula, tarefa ou "redacao").
 function listaDeVideos(videos, contexto) {
@@ -288,10 +309,11 @@ function telaCederjAula() {
   if (!a) return vazioCederj('Aula não encontrada');
   const n = PlanoCederj.numerosDaAula(a.id), qs = PlanoCederj.daAula[a.id] || [];
   const nivel = k => { const l = qs.filter(q => q.nivel === k), certos = l.filter(q => DadosCederj.ultima(q.id)?.[2]).length; return l.length ? `<li><a class="botao" href="${Cederj.base('questoes', `${a.id}-n${k}`)}">Nível ${k}<small>${certos} de ${l.length} certos</small></a></li>` : ''; };
-  return paginaDaAula(CursoCederj, a, `<article class="cartao cj-aula">${corpoDaAula(a)}
+  const textos = (a.textos || []).map(x => { const l = qs.filter(q => q.texto === x.id), certos = l.filter(q => DadosCederj.ultima(q.id)?.[2]).length; return `<li><a href="${Cederj.base('questoes', `${a.id}-${x.id}`)}"><span><strong lang="en">${esc(x.titulo)}</strong><small>Semana ${x.semana} · ${certos} de ${l.length} certas</small></span>${icone('abrir')}</a></li>`; }).join('');
+  return paginaDaAula(CursoCederj, a, `<article class="cartao cj-aula">${corpoDaAula(a, true)}
       ${t ? '' : `<div class="acoes"><a class="botao principal grande" href="${Cederj.base('questoes', a.id)}">${icone('alvo')}Fazer os exercícios</a></div>`}</article>
     ${videosDaAula(a)}
-    <section class="cartao"><div class="titulo-secao"><h2>Exercícios</h2><span class="suave">${pctTexto(n)}</span></div><ul class="cj-niveis">${[1, 2, 3].map(nivel).join('')}${a.temTreinoInfinito ? `<li><a class="botao" href="${Cederj.base('treino', a.id)}">${icone('trocar')}Treinar<small>contas novas, sem fim</small></a></li>` : ''}</ul></section>
+    ${textos ? `<section class="cartao cj-materia"><div class="titulo-secao"><h2>Os textos</h2><span class="suave">${pctTexto(n)}</span></div><ul class="cj-aulas">${textos}</ul></section>` : `<section class="cartao"><div class="titulo-secao"><h2>Exercícios</h2><span class="suave">${pctTexto(n)}</span></div><ul class="cj-niveis">${[0, 1, 2, 3].map(nivel).join('')}${a.temTreinoInfinito ? `<li><a class="botao" href="${Cederj.base('treino', a.id)}">${icone('trocar')}Treinar<small>contas novas, sem fim</small></a></li>` : ''}</ul></section>`}
     ${t ? `<div class="cj-seguir">${seguirCederj(t)}</div>` : ''}`);
 }
 const vazioCederj = titulo => `<section class="cartao assistir-vazio"><h1>${titulo}</h1><a class="botao" href="${Cederj.base('aulas')}">${icone('voltar')}Voltar às aulas</a></section>`;
@@ -327,24 +349,27 @@ function alternativasHtml(q, r, { esconder = false } = {}) {
 // card: oferece "Virar card" mesmo quando acertou (quem está no caderno já errou uma vez).
 function questaoHtml(x, { titulo = '', treino = false, dica = '', card = false } = {}) {
   const q = x.lista[x.i], r = x.respostas[x.i], certo = r === q.correta, ultima = !treino && x.i === x.lista.length - 1;
-  return `<article class="cartao cj-questao"><p class="cj-conta">${titulo}${q.nivel ? ` · nível ${q.nivel}` : ''}</p>
+  return `<article class="cartao cj-questao"><p class="cj-conta">${titulo}${q.nivel != null ? ` · nível ${q.nivel}` : ''}</p>
+    ${textoCurto(textoDaQuestao(q))}
     <h1 class="cj-enunciado">${linhas(q.enunciado)}</h1>
-    ${alternativasHtml(q, r)}
+    ${alternativasHtml(q, r)}${palavrasDoTexto(textoDaQuestao(q))}
     ${r ? `<div class="cj-resposta ${certo ? 'certa' : 'errada'}" role="status"><strong>${icone(certo ? 'certo' : r === 'N' ? 'ideia' : 'fechar')}${certo ? `Certo!${x.xp?.[x.i] ? ` +${x.xp[x.i]} XP` : ''}` : r === 'N' ? 'Tudo bem. Agora você vai saber' : 'Ainda não'}</strong><p>${linhas(q.explicacao)}</p>${certo || treino ? '' : '<p class="miudo">Foi para o seu Caderno de erros. Sai depois de 2 acertos em dias diferentes.</p>'}${!treino && (card || !certo) ? `<p>${botaoVirarCard(q.id)}</p>` : ''}</div>
       <div class="cj-seguir"><button class="botao principal grande" data-acao="cederjProxima">${ultima ? 'Ver o resultado' : 'Próxima questão'} <kbd>→</kbd></button></div>`
       : `<p class="cj-nao-sei"><button class="link" data-acao="cederjResponder" data-id="N">Não sei</button></p>${dica ? `<p class="miudo cj-dica">${icone('lapis')}${dica}</p>` : ''}`}
   </article>`;
 }
-const dicaDoPapel = q => { const m = q.materia || PlanoCederj.porAula[q.aula]?.materia || 'matematica'; return CONTAS_NO_PAPEL.includes(m) ? 'Faça as contas no papel.' : ''; };
+const dicaDoPapel = q => { if (daTrilha(q.aula)) return DICA_DA_TRILHA(q.aula); const m = q.materia || PlanoCederj.porAula[q.aula]?.materia || 'matematica'; return CONTAS_NO_PAPEL.includes(m) ? 'Faça as contas no papel.' : ''; };
+
+const DICA_DA_TRILHA = aula => `<span>Sem pressa.${aula >= 'z03' && aula !== 'z07' && aula !== 'z09' ? ` Esqueceu a tabuada? <a class="link" href="${Cederj.base('aula', 'z03')}">Ver a tabela</a>` : ' Pode fazer no papel ou contar nos dedos'}.</span>`;
 
 function telaCederjQuestoes() {
-  const { id } = rota(), t = Cederj.tarefaAberta(), [, aulaId, nv] = /^([a-z]\d\d)(?:-n([123]))?$/.exec(id || '') || [], aula = PlanoCederj.porAula[t?.aula || aulaId];
+  const { id } = rota(), t = Cederj.tarefaAberta(), [, aulaId, nv, txt] = /^([a-z]\d\d)(?:-n([0-3])|-(t\d\d))?$/.exec(id || '') || [], aula = PlanoCederj.porAula[t?.aula || aulaId];
   const voltar = t ? Cederj.voltar(t) : aula ? Cederj.base('aula', aula.id) : Cederj.base('hoje');
-  const x = SessaoCederj.abrir(t?.id || `questoes:${id}`, () => ({ lista: t ? PlanoCederj.questoesDa(t) : id === 'extra' ? PlanoCederj.extra() : (PlanoCederj.daAula[aulaId] || []).filter(q => !nv || q.nivel === Number(nv)) }));
+  const x = SessaoCederj.abrir(t?.id || `questoes:${id}`, () => ({ lista: t ? PlanoCederj.questoesDa(t) : id === 'extra' ? PlanoCederj.extra() : (PlanoCederj.daAula[aulaId] || []).filter(q => (!nv || q.nivel === Number(nv)) && (!txt || q.texto === txt)) }));
   const nome = t?.ruim ? 'Um exercício e pronto' : aula?.titulo || (id === 'extra' ? 'Extra opcional' : t?.texto || 'Exercícios');
   if (!x.lista.length) { SessaoCederj.limpar(); return `${topoLimpo(voltar, esc(nome))}<section class="cartao hist-vazio">${icone('alvo')}<h2>Nada para fazer aqui</h2><p class="suave">Não há exercícios nesta lista.</p>${t ? seguirCederj(t) : ''}</section>`; }
   if (x.fim) return telaResultado(x, { t, voltar, nome, aulas: t?.ruim || id === 'extra' ? [] : [...new Set(x.lista.map(q => q.aula))] });
-  return `${topoLimpo(voltar, esc(nome), 'Sair dos exercícios')}${questaoHtml(x, { titulo: `Questão ${x.i + 1} de ${x.lista.length}`, dica: dicaDoPapel(x.lista[x.i]) })}`;
+  return `${topoLimpo(voltar, esc(nome), 'Sair dos exercícios', { tempo: !daTrilha(x.lista[x.i].aula) })}${questaoHtml(x, { titulo: `Questão ${x.i + 1} de ${x.lista.length}`, dica: dicaDoPapel(x.lista[x.i]) })}`;
 }
 // O resumo no fim. Um botão: a próxima tarefa (ou voltar para a aula).
 const errosDaSessao = x => botaoVirarTodos(x.lista.filter((q, i) => x.respostas[i] !== q.correta).map(q => q.id));
@@ -361,24 +386,26 @@ function telaResultado(x, { t, voltar, nome, aulas }) {
 
 /* ---------- treino infinito ---------- */
 
-const treinoNovo = aulas => { const lista = aulas.filter(a => GeradorCederj.AULAS_COM_GERADOR.includes(a)); return () => GeradorCederj.gerarExercicio(lista[Math.floor(Math.random() * lista.length)]); };
+// Na trilha do zero os números crescem: a cada 3 certas sobe um nível (0 a 4). Quem já acertou bastante antes começa um pouco acima.
+const nivelDoTreino = (aula, certas = 0) => Math.min(4, Math.min(2, Math.floor(PlanoCederj.numerosDaAula(aula).treinoCerto / 12)) + Math.floor(certas / 3));
+const treinoNovo = (aulas, certas = 0) => { const lista = aulas.filter(a => GeradorCederj.AULAS_COM_GERADOR.includes(a)), a = lista[Math.floor(Math.random() * lista.length)]; return GeradorCederj.gerarExercicio(a, Math.random, daTrilha(a) ? nivelDoTreino(a, lista.length > 1 ? Math.floor(certas / 2) : certas) : 0); };
 const aulasDoTreino = (t, id) => t?.gerador || (PlanoCederj.porAula[id]?.temTreinoInfinito ? [id] : []);
 function telaCederjTreino() {
   const { id } = rota(), t = Cederj.tarefaAberta(), aulas = aulasDoTreino(t, id), aula = PlanoCederj.porAula[id] || (aulas.length === 1 ? PlanoCederj.porAula[aulas[0]] : null);
   const voltar = t ? Cederj.voltar(t) : aula ? Cederj.base('aula', aula.id) : Cederj.base('aulas'), nome = aulas.length > 1 ? 'Treino misturado' : `Treino: ${aula?.titulo || ''}`;
   if (!aulas.length) return `${topoLimpo(voltar, 'Treino')}<section class="cartao hist-vazio">${icone('trocar')}<h2>Esta aula não tem treino infinito</h2></section>`;
-  const x = SessaoCederj.abrir(t?.id || `treino:${id}`, () => ({ lista: [treinoNovo(aulas)()], feitas: 0, certas: 0, meta: t?.quantidade || 0 }));
+  const x = SessaoCederj.abrir(t?.id || `treino:${id}`, () => ({ lista: [treinoNovo(aulas)], feitas: 0, certas: 0, meta: t?.quantidade || 0 }));
   if (x.fim) return `${topoLimpo(voltar, esc(nome))}<section class="cartao cj-resultado" role="status"><h1>${x.certas} de ${x.feitas} certas</h1>${barra(x.certas / x.feitas * 100, 'Acertos')}<p class="suave">Conta na porcentagem da aula. Treino não vai para o caderno e não dá XP.</p>
     <div class="cj-seguir">${t ? seguirCederj(t) : `<a class="botao principal grande" href="${voltar}">${icone('certo')}Pronto</a>`}</div><p><button class="link" data-acao="cederjTreinarMais">Treinar mais</button></p></section>`;
   const conta = `${x.meta ? `Conta ${Math.min(x.feitas + (x.respostas[0] ? 0 : 1), x.meta)} de ${x.meta}` : `${plural(x.feitas, 'feita', 'feitas')}`} · ${plural(x.certas, 'certa', 'certas')}`;
-  return `${topoLimpo(voltar, esc(nome), 'Sair do treino')}${questaoHtml(x, { titulo: conta, treino: true, dica: 'Faça as contas no papel.' })}${x.meta || !x.feitas ? '' : `<p class="cj-parar"><button class="link" data-acao="cederjPararTreino">Parar por aqui</button></p>`}`;
+  return `${topoLimpo(voltar, esc(nome), 'Sair do treino', { tempo: !daTrilha(x.lista[0].aula) })}${questaoHtml(x, { titulo: conta, treino: true, dica: dicaDoPapel(x.lista[0]) })}${x.meta || !x.feitas ? '' : `<p class="cj-parar"><button class="link" data-acao="cederjPararTreino">Parar por aqui</button></p>`}`;
 }
 
 /* ---------- recordar: escrever de cabeça e comparar ---------- */
 
-// Os cards de Matemática e Física, por aula.
+// Os cards de Matemática e Física, por aula. As continhas da trilha não são fórmulas, e as avançadas só entram depois de começadas.
 function formulasDosCards() {
-  return PlanoCederj.aulas.filter(a => ['matematica', 'fisica'].includes(a.materia)).map(a => { const l = PlanoCederj.cards.filter(c => c.aula === a.id);
+  return PlanoCederj.aulas.filter(a => ['matematica', 'fisica'].includes(a.materia) && !daTrilha(a.id) && (!a.opcional || PlanoCederj.comecou(a.id))).map(a => { const l = PlanoCederj.cards.filter(c => c.aula === a.id);
     return l.length ? `<h3>${esc(a.titulo)}</h3><dl class="cj-formulas">${l.map(c => `<div><dt>${esc(c.frente)}</dt><dd>${esc(c.verso)}</dd></div>`).join('')}</dl>` : ''; }).join('');
 }
 function telaCederjRecordar() {
@@ -537,7 +564,7 @@ const AcoesCederj = {
     const t = PlanoCederj.tarefa(id);
     if (!t) return;
     Cederj.concluir(id);
-    const prox = PlanoCederj.proxima(PlanoCederj.porDia[t.doDia]), eventos = Progresso.verificar();
+    const prox = Cederj.depoisDe(t), eventos = Progresso.verificar();
     sugerirAssunto();
     irPara(prox ? Cederj.link(prox) : Cederj.voltar(t));
     if (eventos.length) Interface.comemorar(eventos);
@@ -559,7 +586,7 @@ const AcoesCederj = {
     if (aba !== 'teste' && !x.respostas[x.i]) return;
     if (aba === 'treino') {
       if (x.meta && x.feitas >= x.meta) return this.cederjTerminar(t);
-      Object.assign(x, { lista: [treinoNovo(aulasDoTreino(t, rota().id))()], respostas: [], i: 0 });
+      Object.assign(x, { lista: [treinoNovo(aulasDoTreino(t, rota().id), x.certas)], respostas: [], i: 0 });
     } else if (x.i < x.lista.length - 1) x.i++;
     else if (aba === 'teste') return;
     else return this.cederjTerminar(t);
@@ -586,7 +613,7 @@ const AcoesCederj = {
     this.cederjTerminar();
   },
   cederjPararTreino() { this.cederjTerminar(null); },
-  cederjTreinarMais() { const t = Cederj.tarefaAberta(); Object.assign(SessaoCederj.x, { fim: false, lista: [treinoNovo(aulasDoTreino(t, rota().id))()], respostas: [], i: 0, meta: 0 }); desenhar(); },
+  cederjTreinarMais() { const t = Cederj.tarefaAberta(); Object.assign(SessaoCederj.x, { fim: false, lista: [treinoNovo(aulasDoTreino(t, rota().id), SessaoCederj.x.certas)], respostas: [], i: 0, meta: 0 }); desenhar(); },
   cederjComparar(id) { UI.recordarCederj = id; DadosCederj.salvar(); desenhar(); },
 };
 const MudancasDoCederj = {

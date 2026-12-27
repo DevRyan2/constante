@@ -5,6 +5,8 @@
      GeradorCederj.gerarExercicio('m01') -> { aula, enunciado, alternativas: { A, B, C, D }, correta, explicacao }
    Para repetir a mesma lista, passe um sorteador: gerarExercicio('m01', GeradorCederj.semente(42)).
    É o mesmo motor da referência do curso: não mude os sorteios, senão a mesma semente dá outra lista.
+   As continhas da trilha "Matemática do zero" (z01 a z09) têm 5 níveis, de 0 (bem fácil) a 4: gerarExercicio('z04', sorteio, 2).
+   A resposta é sempre calculada aqui, nunca escrita à mão.
    ===================================================================== */
 
 const GeradorCederj = (() => {
@@ -22,12 +24,70 @@ const soma = (n) => (n < 0 ? `− ${nt(-n)}` : `+ ${nt(n)}`);
 const mdc = (a, b) => (b ? mdc(b, a % b) : Math.abs(a));
 const fr = (a, b) => { const g = mdc(a, b); a /= g; b /= g; return b === 1 ? nt(a) : `${nt(a)}/${b}`; };
 
-function modelos(r) {
+// Os erros mais comuns de quem está aprendendo: esquecer o "vai um", tirar o menor do maior em cada coluna e esquecer de deslocar.
+const algarismos = (n, k = 0) => Math.floor(n / 10 ** k) % 10;
+const somaSemVaiUm = (l) => { let t = 0; for (let k = 0; k < 6; k++) t += (l.reduce((s, n) => s + algarismos(n, k), 0) % 10) * 10 ** k; return t; };
+const subtraiTrocado = (a, b) => { let t = 0; for (let k = 0; k < 6; k++) t += Math.abs(algarismos(a, k) - algarismos(b, k)) * 10 ** k; return t; };
+const reais = (c) => `R$ ${nt(Math.floor(c / 100))},${String(c % 100).padStart(2, "0")}`; // em centavos, para não errar na vírgula
+
+function modelos(r, nivel = 1) {
   const i = (a, b) => a + Math.floor(r() * (b - a + 1));
   const um = (l) => l[i(0, l.length - 1)];
   const nz = (a, b) => { let n; do n = i(a, b); while (n === 0); return n; };
+  const doNivel = (l) => l[Math.min(nivel, l.length - 1)]();
+  // Várias parcelas: a explicação junta de duas em duas, como na aula.
+  const somar = (q, min, max) => { const l = Array.from({ length: q }, () => i(min, max)), t = l.reduce((s, n) => s + n, 0); let ac = l[0];
+    return [`Quanto é ${l.map(nt).join(" + ")}?`, t, [somaSemVaiUm(l), t + 10, t - 10, t + 1], q === 2 ? `${max < 10 ? "Parta do maior e conte para a frente" : max < 100 ? "Some as unidades, depois as dezenas" : "Some as unidades, as dezenas e as centenas"}. ${l.map(nt).join(" + ")} = ${nt(t)}.` : `Junte um de cada vez: ${l.slice(1).map((n) => `${nt(ac)} + ${nt(n)} = ${nt(ac += n)}`).join("; ")}.`]; };
+  const tirar = (a, b) => [`Quanto é ${nt(a)} − ${nt(b)}?`, a - b, [subtraiTrocado(a, b), a - b + 10, a - b - 1, a - b + 1], `Para conferir, some de volta: ${nt(a - b)} + ${nt(b)} = ${nt(a)}.`];
+  const vezes = (a, b) => [`Quanto é ${a} × ${b}?`, a * b, [a * b + a, a * b - b, a + b, a * b + 1], `${a} × ${b} é ${a === 1 ? "1 vez" : `${a} vezes`} o ${b}: ${nt(a * b)}. Na ordem trocada dá o mesmo: ${b} × ${a} = ${nt(a * b)}.`];
+  const armar = (a, b) => { const u = b % 10, d = b - u, t = a * b;
+    return [`Quanto é ${nt(a)} × ${b}?`, t, [b > 9 ? a * u + (a * d) / 10 : t - 10, t + 10, t + a, t + 100], b > 9 ? `${nt(a)} × ${u} = ${nt(a * u)}. ${nt(a)} × ${d} = ${nt(a * d)}. Somando: ${nt(t)}.` : `Separe: ${[100, 10, 1].map((p) => (Math.floor(a / p) % 10) * p).filter(Boolean).map((p) => `${p} × ${b} = ${nt(p * b)}`).join("; ")}. Total: ${nt(t)}.`]; };
+  const repartir = (d, q) => [`Quanto é ${d * q} ÷ ${d}?`, q, [q + 1, q - 1, d * q - d, q + 2], `Pergunte: ${d} vezes quanto dá ${d * q}? ${d} × ${q} = ${d * q}.`];
+  const comResto = (n, d) => { const q = Math.floor(n / d), t = n % d; return [`Quanto é ${nt(n)} ÷ ${d}?`, `${nt(q)} e resto ${t}`, [`${nt(q + 1)} e resto ${t}`, `${nt(q - 1)} e resto ${t}`, `${nt(q)} e resto ${t + 1}`, `${nt(q + 10)} e resto ${t}`], `Confira: ${nt(q)} × ${d} = ${nt(q * d)}${t ? `, e ${nt(q * d)} + ${t} = ${nt(n)}` : ""}.`]; };
+  const dinheiro = (c, erros, enunciado, explicacao) => [enunciado, reais(c), erros.filter((e) => e > 0).map(reais), explicacao];
   // [enunciado, resposta, erros comuns, explicação, unidade]
   return {
+    z01: () => doNivel([
+      () => um([() => somar(2, 1, 9), () => { const a = i(1, 6) * 10, b = i(1, 3) * 10; return [`Quanto é ${a} + ${b}?`, a + b, [a + b + 10, a + b - 10, (a + b) / 10], `${a / 10} ${a > 10 ? "dezenas" : "dezena"} mais ${b / 10} ${b > 10 ? "dezenas" : "dezena"} são ${(a + b) / 10} dezenas: ${a + b}.`]; }])(),
+      () => somar(2, 11, 69), () => somar(2, 105, 899), () => somar(4, 11, 60), () => somar(7, 12, 150)]),
+    z02: () => doNivel([
+      () => { const a = i(5, 18); return tirar(a, i(1, Math.min(9, a - 1))); },
+      () => { const a = i(40, 99); return tirar(a, i(11, a - 5)); },
+      () => { const a = i(300, 999); return tirar(a, i(105, a - 20)); },
+      () => { const a = i(2, 9) * 100 + i(0, 9); return tirar(a, i(25, a - 30)); },
+      () => { const a = i(2, 9) * 1000 + i(0, 99); return tirar(a, i(350, a - 100)); }]),
+    z03: () => doNivel([
+      () => vezes(um([1, 2, 10]), i(2, 10)), () => vezes(um([2, 5, 10]), i(3, 10)), () => vezes(um([3, 4, 9]), i(2, 10)), () => vezes(i(6, 8), i(3, 9)),
+      () => { const a = i(3, 9), b = i(3, 9); return [`Que número falta? ${a} × ? = ${a * b}`, b, [b + 1, b - 1, a * b - a], `${a} × ${b} = ${a * b}.`]; }]),
+    z04: () => doNivel([
+      () => { const b = i(2, 4), m = Math.floor(9 / b); return armar(i(1, m) * 10 + i(0, m), b); },
+      () => armar(i(13, 99), i(3, 9)), () => armar(i(112, 899), i(3, 9)), () => armar(i(12, 49), i(12, 39)), () => armar(i(105, 499), i(12, 79))]),
+    z05: () => doNivel([
+      () => repartir(um([2, 10]), i(2, 9)), () => repartir(um([2, 3, 5, 10]), i(2, 10)), () => repartir(i(3, 6), i(3, 10)), () => repartir(i(6, 9), i(3, 10)),
+      () => { const d = i(3, 9), q = i(4, 10); return [`${d * q} balas são repartidas igualmente entre ${d} crianças. Quantas balas cada uma recebe?`, q, [q + 1, q - 1, d * q - d], `${d * q} ÷ ${d} = ${q}, porque ${d} × ${q} = ${d * q}.`]; }]),
+    z06: () => doNivel([
+      () => { const d = i(2, 4), m = Math.floor(9 / d), q = i(1, m) * 10 + i(0, m); return [`Quanto é ${d * q} ÷ ${d}?`, q, [q + 1, q + 10, q > 11 ? q - 10 : q + 2], `Confira: ${q} × ${d} = ${d * q}.`]; },
+      () => comResto(i(25, 99), i(2, 5)), () => comResto(i(125, 899), i(3, 9)), () => comResto(i(1050, 8999), i(3, 9)), () => comResto(i(150, 2400), i(11, 25))]),
+    z07: () => doNivel([
+      () => { const a = i(1, 9) * 100 + um([0, 50]), b = i(1, 9) * 100 + um([0, 50]); return dinheiro(a + b, [a + b + 100, a + b - 50, a + b + 50], `Quanto é ${reais(a)} + ${reais(b)}?`, `Vírgula embaixo de vírgula. O total é ${reais(a + b)}.`); },
+      () => { const a = i(105, 1990), b = i(105, 1990); return dinheiro(a + b, [somaSemVaiUm([a, b]), a + b + 100, a + b + 10, a + b - 10], `Quanto é ${reais(a)} + ${reais(b)}?`, `Vírgula embaixo de vírgula. O total é ${reais(a + b)}.`); },
+      () => { const n = um([10, 20, 50]) * 100, p = i(115, n - 105); return dinheiro(n - p, [n - p + 100, n - p + 10, n - p - 10], `Uma compra custa ${reais(p)}. Você paga com ${reais(n)}. Quanto recebe de troco?`, `${reais(n)} − ${reais(p)} = ${reais(n - p)}.`); },
+      () => { const p = i(115, 990), q = i(3, 9); return dinheiro(p * q, [p * q + 100, p * q - 100, p + q * 100], `Um item custa ${reais(p)}. Quanto custam ${q} iguais?`, `Multiplique sem a vírgula, ${p} × ${q} = ${nt(p * q)}, e devolva 2 casas: ${reais(p * q)}.`); },
+      () => { const q = i(3, 9), p = i(115, 990); return dinheiro(p, [p + 100, p + 10, p * 10], `${q} pessoas dividem igualmente uma conta de ${reais(p * q)}. Quanto cada uma paga?`, `${reais(p * q)} ÷ ${q} = ${reais(p)}. Confira multiplicando de volta.`); }]),
+    z08: () => { const mmc = (a, b) => (a * b) / mdc(a, b); return doNivel([
+      () => { const a = i(2, 9), q = i(2, 9), t = a * q; return [`Qual destes números é múltiplo de ${a}?`, t, [t + 1, t - 1, a > 2 ? t + 2 : t + 3], `${a} × ${q} = ${t}. Os múltiplos de ${a} são os resultados da tabuada dele.`]; },
+      () => { const a = i(3, 9), q = i(3, 9), t = a * q, nao = Array.from({ length: t - 2 }, (_, k) => k + 2).filter((k) => t % k); return [`Qual destes números é divisor de ${t}?`, a, [a + 1, a - 1, a + 2, a + 3, ...nao].filter((k) => k > 1 && t % k), `${t} ÷ ${a} = ${q}, sem resto.`]; },
+      () => { let a, b; do { a = i(2, 10); b = i(2, 12); } while (a >= b); const m = mmc(a, b); return [`Qual é o MMC de ${a} e ${b}?`, m, [m * 2, m + a, m + b], `É o primeiro número que aparece na tabuada do ${a} e na do ${b}: ${m} ÷ ${a} = ${m / a} e ${m} ÷ ${b} = ${m / b}.`]; },
+      () => { const g = i(2, 9); let p, q; do { p = i(2, 7); q = i(2, 7); } while (p === q || mdc(p, q) > 1); return [`Qual é o MDC de ${g * p} e ${g * q}?`, g, [g * p * q, g + 1, g > 2 ? 1 : 3, g * 2], `É o maior número que divide os dois sem resto: ${g * p} ÷ ${g} = ${p} e ${g * q} ÷ ${g} = ${q}.`]; },
+      () => { let a, b; do { a = i(4, 15); b = i(6, 20); } while (a >= b || b % a === 0); const m = mmc(a, b); return [`Um ônibus passa a cada ${a} minutos e outro a cada ${b} minutos. Passaram juntos agora. Daqui a quantos minutos passam juntos de novo?`, m, [a + b, m * 2, m + a], `É o MMC de ${a} e ${b}: ${m}.`]; }]); },
+    z09: () => doNivel([
+      () => um([() => { const a = i(3, 9), b = i(2, 9); return [`Você tem ${a} figurinhas e ganha ${b}. Com quantas fica?`, a + b, [a, a * b, a + b + 1, a + b - 2], `Ganhar é juntar: ${a} + ${b} = ${a + b}.`]; },
+        () => { const a = i(9, 18), b = i(2, 8); return [`Havia ${a} pães e ${b} foram comidos. Quantos sobraram?`, a - b, [a + b, a - b + 1, b], `Sobrar é tirar: ${a} − ${b} = ${a - b}.`]; }])(),
+      () => um([() => { const a = i(4, 9), b = i(3, 9); return [`Uma caixa tem ${b} ovos. Quantos ovos há em ${a} caixas iguais?`, a * b, [a + b, a * b + b, a * b - a], `Grupos iguais pedem vezes: ${a} × ${b} = ${a * b}.`]; },
+        () => { const d = i(3, 8), q = i(4, 9); return [`${d * q} alunos formam equipes de ${d}. Quantas equipes dá para formar?`, q, [d * q - d, q + 1, d], `Quantas vezes ${d} cabe em ${d * q}: ${d * q} ÷ ${d} = ${q}.`]; }])(),
+      () => { const a = i(12, 60), b = i(12, 60), c = i(5, 20); return [`Um ônibus sai com ${a} passageiros. No ponto, sobem ${b} e descem ${c}. Quantos ficam?`, a + b - c, [a + b + c, a + b, a - b + c > 0 ? a - b + c : a + c], `Subir soma, descer tira: ${a} + ${b} − ${c} = ${a + b - c}.`]; },
+      () => { const q = i(3, 9), p = i(4, 15), n = Math.ceil((q * p + 1) / 50) * 50; return [`Você compra ${q} cadernos de R$ ${p} cada e paga com R$ ${n}. Quanto recebe de troco?`, n - q * p, [q * p, n - p, n - q - p, n + q * p], `Primeiro o total: ${q} × ${p} = ${q * p}. Depois o troco: ${n} − ${q * p} = ${n - q * p}.`, "R$"]; },
+      () => { const d = i(3, 9), q = i(12, 45), g = i(10, 90); return [`Uma turma juntou R$ ${nt(d * q + g)}, gastou R$ ${g} e dividiu o resto igualmente entre ${d} pessoas. Quanto cada uma recebeu?`, q, [q + 1, d * q, q + d, q + 10], `Primeiro tire o gasto: ${nt(d * q + g)} − ${g} = ${nt(d * q)}. Depois divida: ${nt(d * q)} ÷ ${d} = ${q}.`, "R$"]; }]),
     m01: () => um([
       () => { const a = nz(-12, 12), b = nz(-12, 12); return [`Quanto é ${nt(a)} ${soma(b)}?`, a + b, [a - b, -(a + b), b - a], `Junte ganhos e dívidas: ${nt(a)} ${soma(b)} = ${nt(a + b)}.`]; },
       () => { const a = nz(-9, 9), b = nz(-9, -2); return [`Quanto é ${nt(a)} − ${par(b)}?`, a - b, [a + b, b - a, -(a + b)], `Menos com menos vira mais: ${nt(a)} + ${nt(-b)} = ${nt(a - b)}.`]; },
@@ -128,23 +188,24 @@ function modelos(r) {
 }
 const AULAS_COM_GERADOR = Object.keys(modelos(Math.random));
 
-function gerarExercicio(aula, sorteio = Math.random) {
-  const m = modelos(sorteio)[aula];
+// nivel: só a trilha do zero usa. As outras aulas ignoram.
+function gerarExercicio(aula, sorteio = Math.random, nivel = 0) {
+  const m = modelos(sorteio, nivel)[aula];
   if (!m) throw new Error("Aula sem gerador: " + aula);
   const [enunciado, resp, erros, explicacao, un = ""] = m();
   const txt = (v) => (typeof v === "string" ? v : un === "R$" ? `R$ ${nt(v)}` : nt(v) + (un ? " " + un : ""));
   const certa = txt(resp), alts = [certa];
-  for (const e of erros) { const t = txt(e); if (alts.length < 4 && !alts.includes(t) && !/NaN|Infinity/.test(t)) alts.push(t); }
+  for (const e of erros) { if (aula[0] === "z" && typeof e === "number" && e < 0) continue; const t = txt(e); if (alts.length < 4 && !alts.includes(t) && !/NaN|Infinity/.test(t)) alts.push(t); }
   // completa quando dois erros comuns dão o mesmo número
   for (let k = 1; alts.length < 4; k++) {
     let t;
     if (typeof resp === "number") t = txt(resp + (k % 2 ? k : -k));
     else if (/^−?\d+\/\d+$/.test(resp)) { const [a, b] = resp.replace("−", "-").split("/").map(Number); t = fr(a + k, b + (k % 2)); }
     else t = resp.replace(/\d+/, (n) => +n + k);
-    if (!alts.includes(t)) alts.push(t);
+    if (!alts.includes(t) && !(aula[0] === "z" && /^−/.test(t))) alts.push(t);
   }
   for (let j = 3; j > 0; j--) { const k = Math.floor(sorteio() * (j + 1)); [alts[j], alts[k]] = [alts[k], alts[j]]; }
-  return { aula, enunciado, alternativas: Object.fromEntries(alts.map((a, j) => ["ABCD"[j], a])), correta: "ABCD"[alts.indexOf(certa)], explicacao };
+  return { aula, ...(aula[0] === "z" ? { nivel } : {}), enunciado, alternativas: Object.fromEntries(alts.map((a, j) => ["ABCD"[j], a])), correta: "ABCD"[alts.indexOf(certa)], explicacao };
 }
 
 function gerarLista(aula, quantidade, sorteio = Math.random) {

@@ -9,7 +9,9 @@
 
    De onde vêm os cards:
      'c-m01-01'  o deck do curso (cursos/cederj/cards.json). Cada um só entra
-                 quando o plano chega na semana dele.
+                 quando o plano chega na semana dele. Os da tabuada têm também
+                 o dia (campo "dia"): 2 por dia, desde o primeiro. Os de uma aula
+                 avançada (opcional), só depois que você começa a aula.
      'e-m01-03'  um exercício que você errou e virou card: a frente é o
                  enunciado, o verso é a resposta certa e a explicação. Entra no
                  dia seguinte, antes dos do deck. Erro de prova não vira card: o
@@ -31,7 +33,8 @@ const CardsCederj = {
     if (!q || !this.virou(q.id)) return null;
     // "Qual frase...": sem as opções, a pergunta não tem resposta.
     const opcoes = /\bqual (d?as )?(frase|palavra|opç)/i.test(q.enunciado) ? `\n\n${Object.values(q.alternativas).join('\n')}` : '';
-    return { id, aula: q.aula, materia: q.materia || PlanoCederj.porAula[q.aula]?.materia || 'matematica', frente: q.enunciado + opcoes, verso: q.alternativas[q.correta], explicacao: q.explicacao, erro: true, detalhe: 'erro seu' };
+    const texto = textoDaQuestao(q);   // inglês: sem o texto, a pergunta não tem resposta
+    return { id, aula: q.aula, materia: q.materia || PlanoCederj.porAula[q.aula]?.materia || 'matematica', frente: (texto ? `${texto.texto}\n\n` : '') + q.enunciado + opcoes, verso: q.alternativas[q.correta], explicacao: q.explicacao, erro: true, detalhe: 'erro seu' };
   },
   virar(id, ligar = true) {
     if (!PlanoCederj.questoes[id]) return;
@@ -42,18 +45,26 @@ const CardsCederj = {
   },
   deErros() { return Object.keys(this.todos()).filter(id => id.startsWith('e-') && this.get(id)); },
 
+  // Quais do deck já podem aparecer.
+  liberados() {
+    const s = PlanoCederj.situacao(), semana = PlanoCederj.semanaAtual(), dia = s.tipo === 'antes' ? -1 : s.tipo === 'atrasado' ? s.de : s.i, aberta = {};
+    return PlanoCederj.cards.filter(c => c.semana <= semana && (c.dia ?? 0) <= dia && (!PlanoCederj.porAula[c.aula]?.opcional || (aberta[c.aula] ??= PlanoCederj.comecou(c.aula))));
+  },
+
   /* ---------- a fila de hoje ---------- */
 
   dia: ms => chaveDia(new Date(ms)),
   novosHoje() { const hoje = chaveDia(); return Object.values(this.todos()).filter(x => x.r && this.dia(x.inicio) === hoje).length; },
-  fila(semana = PlanoCederj.semanaAtual()) {
+  fila() {
     const hoje = chaveDia(), fim = dataDaChave(somarDias(hoje, 1)).setHours(0, 0, 0, 0), aprendendo = [], revisoes = [], x = this.todos();
     for (const [id, { r }] of Object.entries(x)) {
       if (!r || !this.get(id)) continue;
       if (r.e !== 'revisao') aprendendo.push({ id, vence: r.vence }); else if (r.vence < fim) revisoes.push({ id, vence: r.vence });
     }
     const erros = this.deErros().filter(id => !x[id].r && this.dia(x[id].criado) < hoje).sort((a, b) => x[a].criado - x[b].criado);
-    const deck = PlanoCederj.cards.filter(c => c.semana <= semana && !x[c.id]?.r).sort((a, b) => a.semana - b.semana).map(c => c.id);
+    // Os da tabuada (com "dia") vêm primeiro, no máximo 2 por dia, mesmo com atraso.
+    const livres = this.liberados().filter(c => !x[c.id]?.r), daTabuada = PlanoCederj.cards.filter(c => c.dia != null && x[c.id]?.r && this.dia(x[c.id].inicio) === hoje).length;
+    const deck = [...livres.filter(c => c.dia != null).slice(0, Math.max(0, 2 - daTabuada)), ...livres.filter(c => c.dia == null).sort((a, b) => a.semana - b.semana)].map(c => c.id);
     const cedo = (a, b) => a.vence - b.vence, esperando = [...erros, ...deck];
     return { aprendendo: aprendendo.sort(cedo), revisoes: revisoes.sort(cedo), novos: esperando.slice(0, Math.max(0, CursoCederj.cardsNovosPorDia - this.novosHoje())).map(id => ({ id })), esperando: esperando.length };
   },
@@ -71,7 +82,7 @@ const CardsCederj = {
   // Quantos vencem amanhã.
   amanha() { const dia = somarDias(chaveDia(), 1); return Object.entries(this.todos()).filter(([id, x]) => x.r && this.dia(x.r.vence) === dia && this.get(id)).length; },
   numeros() {
-    const semana = PlanoCederj.semanaAtual(), x = this.todos(), firme = id => ['revisao', 'reaprendendo'].includes(x[id]?.r?.e), liberados = PlanoCederj.cards.filter(c => c.semana <= semana || x[c.id]?.r);
+    const x = this.todos(), livres = new Set(this.liberados()), firme = id => ['revisao', 'reaprendendo'].includes(x[id]?.r?.e), liberados = PlanoCederj.cards.filter(c => livres.has(c) || x[c.id]?.r);
     const materias = [...new Set(liberados.map(c => c.materia))].map(m => { const l = liberados.filter(c => c.materia === m); return { nome: CursoCederj.materias[m], total: l.length, firmes: l.filter(c => firme(c.id)).length }; });
     return { total: PlanoCederj.cards.length, liberados: liberados.length, materias };
   },

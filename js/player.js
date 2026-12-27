@@ -343,7 +343,7 @@ function topoAssistir(curso, v) {
   return `<a class="botao-icone" href="${esc(voltar)}" aria-label="${rotuloVoltar}" data-dica="${rotuloVoltar}">${icone('voltar')}</a>
     <div class="assistir-titulo"><small>${acima}</small><h1>${esc(v.titulo)}</h1></div>
     <div class="assistir-anel" data-dica="Progresso em ${esc(curso.nome)}">${anel(pct, { tamanho: 52, traco: 5, dentro: `<b>${decimal(pct, pct < 10 ? 1 : 0)}%</b>` })}</div>
-    ${chipDoPomodoro({ sempre: ehCursoPlano(curso) })}
+    ${chipDoPomodoro({ sempre: ehCursoPlano(curso) && !daTrilha(v.id) })}
     <div class="assistir-botoes">
       <button class="botao" data-acao="gaveta" aria-pressed="${UI.gaveta}">${icone('nota')}Anotações</button>
       ${temPlayer(curso, v) ? `<button class="botao so-grande" data-acao="cinema" aria-pressed="${cfg.cinema}" data-dica="Player maior">${icone('play')}Modo cinema</button>` : ''}

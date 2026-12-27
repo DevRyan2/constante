@@ -32,6 +32,13 @@
 
 const NOVIDADES = [
   {
+    dia: '2026-12-27', itens: [
+      { versao: 145, titulo: 'Meu caminho no Cederj', destaque: 1, texto: 'Sua média nos simulados e quanto falta para o corte estimado.', ir: '#/cederj/provas' },
+      { versao: 144, titulo: 'Nota final no simulado', destaque: 2, texto: 'O simulado do Cederj tem redação e nota final estimada.', ir: '#/cederj/provas' },
+      { versao: 143, titulo: 'Matemática do zero no Cederj', destaque: 3, texto: '9 aulas passo a passo, da soma até os problemas.', ir: '#/cederj/aulas' },
+    ],
+  },
+  {
     dia: '2026-12-25', itens: [
       { versao: 134, titulo: 'Provas e simulados do Cederj', destaque: 3, texto: '9 provas com cartão-resposta, relógio de 3 horas e resultado por matéria.', ir: '#/cederj/provas' },
       { versao: 133, titulo: 'Aulas do Cederj completas', destaque: 2, texto: 'Anotações, Foco, Modo cinema e Próxima aula, como nos outros cursos.', ir: '#/cederj/aulas' },
@@ -136,7 +143,17 @@ const Novidades = {
     if (this.diaFixo) return this.diaFixo;
     try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); } catch { return chaveDia(); }
   },
-  ler() { try { return JSON.parse(localStorage.getItem(CHAVE_NOVIDADES) || '{}'); } catch { return {}; } },
+  // O que fica guardado é sempre o build (147, 148...). Se vier escrito como a versão ('2.0'), vira o build dela:
+  // na série 2.x os dois sobem juntos, a partir do 2.0 = build 148.
+  build(v) { const m = /^(\d+)\.(\d+)$/.exec(v); return !m ? Number(v) || 0 : m[1] === '2' ? 148 + Number(m[2]) : VERSAO.site; },
+  ler() {
+    try {
+      const s = JSON.parse(localStorage.getItem(CHAVE_NOVIDADES) || '{}') || {};
+      if (s.vistoVersao != null) s.vistoVersao = this.build(s.vistoVersao);
+      if (s.escondido) s.escondido = { ...s.escondido, versao: this.build(s.escondido.versao) };
+      return s;
+    } catch { return {}; }
+  },
   gravar(mais) { try { localStorage.setItem(CHAVE_NOVIDADES, JSON.stringify({ ...this.ler(), ...mais })); } catch { /* sem espaço */ } },
 
   // Os dias com as novidades que valem aqui (sem as de nuvem, se ela não estiver configurada).

@@ -128,7 +128,10 @@ const Provas = {
       ids: uma.p.questoes.filter(q => q.numero === uma.q.numero || q.materia === uma.q.materia && q.assunto === uma.q.assunto && Caderno.questaoAberta(idDaQuestao(uma.p.id, q.numero))).map(q => idDaQuestao(uma.p.id, q.numero)) };
   },
   // Os erros de prova do caderno que já podem voltar, juntos por prova (um PDF de cada vez).
-  errosParaHoje() { return Caderno.questoesParaHoje().map(i => i.chave.split('|')[2]).filter(questaoDeProva).sort((a, b) => a.localeCompare(b, 'pt', { numeric: true })); },
+  // Em cada prova, Matemática e Física primeiro: valem mais.
+  errosParaHoje() { const geral = x => this.ehEspecifica(x.q.materia) ? 0 : 1; return Caderno.questoesParaHoje().map(i => questaoDeProva(i.chave.split('|')[2])).filter(Boolean).sort((a, b) => a.p.id.localeCompare(b.p.id) || geral(a) - geral(b) || a.q.numero - b.q.numero).map(x => x.id); },
+  // As aulas para rever, com as de Matemática e Física na frente.
+  aulasParaRever(nota) { return [...nota.revisar].sort((a, b) => this.ehEspecifica(PlanoCederj.porAula[b]?.materia) - this.ehEspecifica(PlanoCederj.porAula[a]?.materia)); },
   errosAbertos() { return Caderno.questoesAbertas().map(i => i.chave.split('|')[2]).filter(ehDeProva); },
   nova(c) { return { modo: c.modo, tarefa: c.t?.id || '', ids: c.ids, ini: Date.now(), base: 0, desde: Date.now(), r: {}, rever: [], q: c.ids[0] }; },
   // A sessão aberta. Prova completa só existe depois de "Começar"; treino existe desde a primeira marcação.
@@ -139,9 +142,55 @@ const Provas = {
   // Um resultado guardado -> a correção inteira.
   notaRedacao(red) { const { criteriosRedacao: l } = CursoCederj; return !red ? null : red.curta ? 0 : l.every(k => Number.isFinite(red[k.id])) ? l.reduce((s, k) => s + red[k.id], 0) : null; },
   corrigir(res) { return CorrecaoCederj.corrigirProva(PlanoCederj.provas[res.p], res.r, CursoCederj.regras, this.notaRedacao(res.red)); },
-  feitas() { return Object.entries(DadosCederj.dados().provas).filter(([, r]) => PlanoCederj.provas[r.p]).map(([chave, r]) => ({ chave, ...r, nota: this.corrigir(r) })).sort((a, b) => a.em - b.em); },
-  // Para as conquistas do curso (RegrasCederj, js/cederj-dados.js).
-  medidas() { const l = this.feitas(); return { simulados: l.length, objetiva: Math.max(0, ...l.map(x => x.nota.objetiva)), total: Math.max(0, ...l.map(x => x.nota.total || 0)) }; },
+  // A nota final estimada e o veredito (js/cederj-correcao.js): só nas provas completas, nunca em mini-simulado nem em treino.
+  avaliar(nota) { return CorrecaoCederj.avaliar(nota, CursoCederj.regras, CursoCederj.corte); },
+  // A situação estimada: só a primeira vez de cada prova completa. As refeitas e os mini-simulados ficam de fora.
+  caminho(feitas) { return CorrecaoCederj.caminho(this.primeiras(feitas).map(f => f.nota), CursoCederj.regras, CursoCederj.corte); },
+  // O resumo que fica guardado com cada prova (provas[CHAVE].est). A tela sempre refaz a conta: isto é só o registro.
+  resumo(res) {
+    const n = this.corrigir(res), v = this.avaliar(n);
+    return { n1: n.objetiva, ger: n.gerais, esp: n.especificas, ...(n.notaRedacao == null ? {} : { n2: n.notaRedacao }), ...(v.nf == null ? {} : { nf: v.nf }), ...(v.faixa ? { faixa: v.faixa } : {}), ver: v.tipo };
+  },
+  // Chamado por DadosCederj.salvar(): as provas de antes da versão 18 também ganham o resumo.
+  anotarResumos(d) { for (const r of Object.values(d.provas)) if (PlanoCederj.provas[r.p]) r.est = this.resumo(r); },
+  ehEspecifica: m => CursoCederj.regras.materiasEspecificas.includes(m),
+  // A tarefa "Redação do simulado" do plano, que vem logo depois desta prova.
+  tarefaDaRedacao(prova) { return Object.values(PlanoCederj.tarefas).find(t => t.doSimulado === prova) || null; },
+  // Prova finalizada: a redação do plano passa a ser a deste resultado. Se ela já é de outro e foi escrita, fica onde está,
+  // e este resultado usa a redação avulsa dele ('prova-CHAVE'). Escreveu antes de finalizar? A nota vem junto.
+  ligarRedacao(prova, chave) {
+    const t = this.tarefaDaRedacao(prova), { redacoes, provas } = DadosCederj.dados(), x = t && redacoes[t.id];
+    if (!t || x?.prova && provas[x.prova] && (RedacaoCederj.comecada(t.id) || provas[x.prova].red)) return;
+    const y = redacoes[t.id] ||= { tema: t.tema }, linhas = y.papel?.linhas, curta = linhas != null && linhas < CursoCederj.regras.redacaoMinLinhas;
+    y.prova = chave;
+    if (y.red || curta) provas[chave].red = { ...y.red, ...(curta ? { curta } : {}), em: y.red?.em || y.papel.em };
+  },
+  // O endereço da redação de um resultado.
+  linkDaRedacao(chave, tarefa) {
+    const t = this.tarefaDaRedacao(DadosCederj.dados().provas[chave].p), doPlano = t && DadosCederj.dados().redacoes[t.id]?.prova === chave;
+    return Cederj.base('redacao', doPlano ? t.id : `prova-${chave}`, doPlano && !tarefa ? t.id : tarefa);
+  },
+  // Todas as provas completas, por data (sem data vem antes, na ordem em que está salva). refeita: aquela prova já tinha sido feita.
+  feitas() { const vistas = new Set(); return Object.entries(DadosCederj.dados().provas).filter(([, r]) => PlanoCederj.provas[r.p]).map(([chave, r]) => ({ chave, ...r, nota: this.corrigir(r) })).sort((a, b) => a.em - b.em).map(f => { const refeita = vistas.has(f.p); vistas.add(f.p); return { ...f, refeita }; }); },
+  primeiras: feitas => feitas.filter(f => !f.refeita),
+  // Para as conquistas do curso (RegrasCederj, js/cederj-dados.js). O diagnóstico não é um simulado.
+  medidas() { const l = this.feitas(); return { simulados: l.filter(x => !this.ehDiagnostico(x.chave)).length, objetiva: Math.max(0, ...l.map(x => x.nota.objetiva)), total: Math.max(0, ...l.map(x => x.nota.total || 0)) }; },
+  // O diagnóstico: a primeira vez que a prova dele é feita. Mede o ponto de partida e não conta como simulado nas conquistas.
+  provaDoDiagnostico() { return Object.values(PlanoCederj.tarefas).find(t => t.diagnostico)?.prova || ''; },
+  ehDiagnostico(chave) { const p = this.provaDoDiagnostico(), l = Object.entries(DadosCederj.dados().provas).filter(([, r]) => r.p === p).sort((a, b) => a[1].em - b[1].em); return Boolean(p) && l[0]?.[0] === chave; },
+  // Os mini-simulados já feitos: { nome, em, materias }, sem nota final e sem veredito. Vale a resposta da hora em que o mini foi finalizado. Em branco conta como erro.
+  minis() {
+    return Object.values(PlanoCederj.tarefas).filter(t => t.mini && DadosCederj.tarefaFeita(t.id)).map(t => {
+      const em = DadosCederj.dados().tarefas[t.id].em, materias = {};
+      for (const { id, q } of t.questoes.flatMap(g => g.questoes.map(n => questaoDeProva(idDaQuestao(g.prova, n)))).filter(Boolean)) {
+        const m = materias[q.materia] ||= { acertos: 0, total: 0 };
+        m.total++; if (q.anulada || DadosCederj.dados().ex[id]?.t.filter(l => l[0] <= em + 5000).at(-1)?.[2]) m.acertos++;
+      }
+      return { nome: `Mini ${t.mini}`, em, materias };
+    });
+  },
+  // Diagnóstico, minis e simulados, em ordem de data.
+  medicoes() { return [...this.feitas().map(f => ({ nome: this.ehDiagnostico(f.chave) ? 'Diagnóstico' : `Prova ${f.p}`, em: f.em, materias: f.nota.materias })), ...this.minis()].sort((a, b) => a.em - b.em); },
   // O que não valeu ponto, em qualquer modo: [{ p, q, id, marcada }]
   erradas: (ids, resposta) => ids.map(questaoDeProva).filter(Boolean).map(x => ({ ...x, marcada: resposta(x) || '' })).filter(x => !x.q.anulada && x.marcada !== x.q.correta),
 
@@ -179,6 +228,7 @@ const Provas = {
       DadosCederj.salvar();
       if (!(localStorage.getItem(CHAVE_CEDERJ) || '').includes(chave)) { delete DadosCederj.dados().provas[chave]; return; }   // não gravou (sem espaço): a prova continua aberta, com as respostas
       ProvasAbertas.tirar(c.chave);
+      this.ligarRedacao(c.p.id, chave);
       this.registrar(x.ids, q => x.r[q.id]);
       DadosCederj.salvar();
       destino = Cederj.base('resultado', chave, c.t?.id);
@@ -257,6 +307,12 @@ const Provas = {
     $('.cj-corpo').scrollTop = topo;
     this.mostrarAtual();
   },
+  // O leitor do navegador fica com o teclado depois de um clique no PDF: devolve para a página.
+  // Com o cartão fechado o foco vai para a moldura do PDF, não para o botão: assim Espaço e Enter não abrem o cartão sem querer.
+  devolverFoco() {
+    if (!document.activeElement?.matches('.cj-pdf iframe') || $('dialog[open]')) return;
+    (this.gaveta().aberta && ($('.cj-linha.atual') || $('.cj-cartao h2')) || $('.cj-pdf')).focus({ preventScroll: true });
+  },
   // Rola só o cartão, nunca a página, até a questão atual aparecer.
   mostrarAtual() {
     const corpo = $('.cj-corpo'), linha = $('.cj-linha.atual');
@@ -322,17 +378,19 @@ const Provas = {
     this.mudar(y => { if (UI.provaFiltro && !ids.includes(y.q)) y.q = ids[0]; }, { focar: `cederjProvaFiltro|${tipo}` });
     if (UI.provaFiltro) $('.cj-corpo').scrollTop = 0;
   },
-  // Com o cartão aberto, C marca a letra C; fechado, C abre. Esc sempre fecha.
+  // K abre e fecha o cartão. A a D só marcam. Durante a prova valem com o cartão aberto ou fechado, e onde quer que o foco esteja.
+  // Campos de texto e Ctrl/Alt/Meta ficam de fora em js/app.js, antes de chegar aqui.
   tecla(e) {
     const tecla = e.key.toLowerCase(), c = this.contexto(), x = c && this.sessao(c);
     if (!this.noLugar()) return false;
     const { aberta, fase } = this.gaveta(), respondendo = fase === 'respondendo' && Boolean(x.desde);
     const fazer = f => { e.preventDefault(); f(); return true; };
     if (tecla === 'escape') return aberta && fazer(() => this.mudarGaveta({ aberta: false }));
-    if (tecla === 'c' && !(aberta && respondendo)) return fazer(() => this.mudarGaveta({ aberta: !aberta }));
-    if (!aberta || !respondendo) return false;
+    if (tecla === 'k') return fazer(() => this.mudarGaveta({ aberta: !aberta }));
+    if (!respondendo) return false;
     const passo = { arrowdown: 1, arrowright: 1, arrowup: -1, arrowleft: -1 }[tecla], letra = LETRAS_PROVA.includes(tecla.toUpperCase()) ? tecla.toUpperCase() : '';
-    if (passo) return e.target.closest?.('.leitor-rolagem') ? false : fazer(() => this.andar(passo));   // no PDF, as setas rolam a página
+    const pdf = e.target.closest?.('.leitor-rolagem');
+    if (passo) return pdf && /left|right/.test(tecla) && pdf.scrollWidth > pdf.clientWidth + 1 ? false : fazer(() => this.andar(passo));   // PDF com zoom, mais largo que a tela: ← e → rolam para o lado
     if (letra) return fazer(() => this.marcar(x.q, letra));
     if (tecla === 'backspace' || tecla === 'delete') return fazer(() => this.marcar(x.q, ''));
     return tecla === 'r' && fazer(() => this.rever(x.q));
@@ -414,9 +472,11 @@ function menuDaProva(c) {
 }
 
 const quantasMarcadas = (x, ids = x.ids) => ids.filter(id => x.r[id]).length;
+// Com o cartão fechado, o botão diz em que questão as teclas estão marcando.
+const questaoNoBotao = x => `<span class="cj-agora">Questão ${questaoDeProva(x.q)?.q.numero}: ${x.r[x.q] || 'em branco'}${x.rever.includes(x.q) ? ', rever' : ''}</span>`;
 // O botão flutuante. O tempo dele é um atalho para os olhos: quem usa leitor de tela tem o da barra.
 function dentroDoFlutuante(c, x, aberta) {
-  const texto = !x || x.fim ? (aberta ? 'Fechar' : x ? 'Resultado' : 'Começar a prova') : `Cartão · ${quantasMarcadas(x)}/${x.ids.length}<span class="so-leitor"> marcadas, cartão-resposta</span>`;
+  const texto = !x || x.fim ? (aberta ? 'Fechar' : x ? 'Resultado' : 'Começar a prova') : `Cartão<span class="cj-dica-k"> (K)</span> · ${quantasMarcadas(x)}/${x.ids.length}<span class="so-leitor"> marcadas, cartão-resposta</span>${aberta ? '' : questaoNoBotao(x)}`;
   return `${icone(aberta ? 'fechar' : 'caderno')}<span>${texto}</span>${c.modo === 'completa' && x ? `<time class="cj-tempo-mini" aria-hidden="true">${textoDoTempo(x)}</time>` : ''}`;
 }
 
@@ -448,7 +508,7 @@ function cartaoDaProva(c) {
       ${grupos.length > 1 ? `<div class="cj-materias" role="group" aria-label="Matérias">${grupos.map(g => { const n = quantasMarcadas(x, g.lista.map(y => y.id)); return `<button data-acao="cederjProvaMateria" data-id="${g.chave}" aria-pressed="${!filtro && g === vistos[0]}" aria-label="${esc(nome(g))}, ${n} de ${g.lista.length} marcadas" class="${n === g.lista.length ? 'cheia' : ''}">${varias ? `<small>${g.p.id}</small>` : ''}<span>${esc(g.nome)}</span><b>${n}/${g.lista.length}</b></button>`; }).join('')}</div>` : ''}
       ${vistos.map(g => `<section aria-label="${esc(nome(g))}"><h3>${esc(nome(g))}</h3><ul class="cj-linhas">${g.lista.map(y => linhaDaProva(y, x)).join('')}</ul></section>`).join('')}
       ${seguinte ? `<button class="link cj-seguinte" data-acao="cederjProvaMateria" data-id="${seguinte.chave}">Ir para ${esc(nome(seguinte))}${icone('abrir')}</button>` : ''}
-      <ul class="miudo cj-teclas" aria-label="Teclado">${[['↑ ↓', 'mudar de questão'], ['A a D', 'marcar'], ['R', 'rever depois'], ['Esc', 'fechar'], ['C', 'abrir']].map(([tecla, faz]) => `<li><kbd>${tecla}</kbd>${faz}</li>`).join('')}</ul>`,
+      <ul class="miudo cj-teclas" aria-label="Teclado">${[['↑ ↓', 'mudar de questão'], ['A a D', 'marcar'], ['R', 'rever depois'], ['K', 'abrir e fechar'], ['Esc', 'fechar']].map(([tecla, faz]) => `<li><kbd>${tecla}</kbd>${faz}</li>`).join('')}</ul>`,
     `<button class="botao principal" data-acao="cederjProvaFinalizar">${icone('certo')}${c.modo === 'completa' ? 'Finalizar a prova' : 'Finalizar e ver o resultado'}</button>`,
     `<div class="cj-filtros" role="group" aria-label="Mostrar">${botaoFiltro('rever', 'bandeira', 'Rever', 'Só as marcadas para rever', x.rever.length)}${botaoFiltro('branco', '', 'Em branco', 'Só as em branco', x.ids.length - quantasMarcadas(x))}</div>`);
 }
@@ -456,10 +516,13 @@ const semanaDoPlano = () => { const s = PlanoCederj.situacao(); return s.tipo ==
 const guardarPara = p => p.uso === 'simulado' && semanaDoPlano() < p.semanaSimulado ? p.semanaSimulado : 0;
 function comecoDaProva({ p, t }) {
   const espera = !t && guardarPara(p), ultima = Provas.feitas().filter(f => f.p === p.id).at(-1);
+  const diagnostico = p.id === Provas.provaDoDiagnostico() && !ultima;
+  if (diagnostico) return `<div class="cj-comeco"><p class="recado">${icone('ideia')}<span><b>Diagnóstico.</b> O objetivo é medir o ponto de partida. É normal ir mal em algumas matérias.</span></p>
+    <ul class="lista-pontos"><li>45 questões. Reserve umas 2 horas. O relógio dá para pausar.</li><li>Depois vem a redação, em outra tela: escreva o que conseguir, em até 1 hora.</li><li>Não sabe uma questão? Deixe em branco e siga. Não precisa estudar antes.</li><li>Leia no PDF e marque no cartão-resposta, pelo botão no canto da tela. Tudo salva sozinho.</li></ul></div>`;
   return `<div class="cj-comeco">
     ${espera ? `<p class="recado">${icone('agenda')}<span>Guarde para a semana ${espera}: esta prova é um simulado do seu plano. Se quiser, dá para fazer agora.</span></p>` : ''}
-    <ul class="lista-pontos"><li>45 questões e 3 horas. O relógio dá para pausar.</li><li>Leia no PDF e marque no cartão-resposta, pelo botão no canto da tela. Tudo salva sozinho.</li>${p.metaObjetiva ? `<li>Meta na parte objetiva: ${p.metaObjetiva} de ${CursoCederj.regras.maxObjetiva}.</li>` : ''}<li>Tema da redação: ${esc(p.temaRedacao)}</li></ul>
-    ${ultima ? `<p class="miudo">Você já fez esta prova em ${dataCurta(chaveDia(new Date(ultima.em)))}: ${decimal(ultima.nota.objetiva)} pontos. <a class="link" href="${Cederj.base('resultado', ultima.chave)}">Ver o resultado</a></p>` : ''}</div>`;
+    <ul class="lista-pontos"><li>45 questões e 3 horas. O relógio dá para pausar.</li><li>Leia no PDF e marque no cartão-resposta, pelo botão no canto da tela. Tudo salva sozinho.</li>${p.metaObjetiva ? `<li>Meta na parte objetiva: ${p.metaObjetiva} de ${CursoCederj.regras.maxObjetiva}.</li>` : ''}<li>Depois da objetiva vem a redação: 1 hora, de ${CursoCederj.regras.redacaoMinLinhas} a ${CursoCederj.regras.redacaoMaxLinhas} linhas. Tema: ${esc(p.temaRedacao)}</li></ul>
+    ${ultima ? `<p class="miudo">Você já fez esta prova${ultima.em ? ` em ${diaDaProva(ultima.em)}` : ''}: ${decimal(ultima.nota.objetiva)} pontos. <a class="link" href="${Cederj.base('resultado', ultima.chave)}">Ver o resultado</a></p>` : ''}</div>`;
 }
 // O PDF, ou o motivo de ele não estar aqui.
 function pdfDaProva(p, fonte, modo) {
@@ -486,26 +549,68 @@ function botaoDoCaderno(lista, chave) {
     <p class="miudo">Para sair do caderno: abra o PDF de novo e acerte a questão em 2 dias diferentes.</p>`;
 }
 function resultadoDoTreino(c, x) {
+  const mini = c.t?.mini && Provas.minis().find(m => m.nome === `Mini ${c.t.mini}`);
   const provas = [...new Set(x.ids.map(id => questaoDeProva(id)?.p).filter(Boolean))], numeros = p => x.ids.map(questaoDeProva).filter(y => y?.p === p).map(y => y.q.numero);
   const partes = provas.map(p => ({ p, ...CorrecaoCederj.corrigirTreino(p, numeros(p), Object.fromEntries(numeros(p).map(n => [n, x.r[idDaQuestao(p.id, n)]]))) })), certas = partes.reduce((s, y) => s + y.acertos, 0), total = partes.reduce((s, y) => s + y.total, 0);
   return `<section class="cj-resultado"><h3>${certas} de ${total} ${total === 1 ? 'certa' : 'certas'}</h3>${barra(certas / total * 100, 'Acertos')}
       <div class="cj-seguir">${c.t ? seguirCederj(c.t) : `<a class="botao principal grande" href="${Cederj.base('provas')}">${icone('certo')}Pronto</a>`}</div>
+      ${mini ? `<h3>Por matéria</h3>${rankingDaProva(piorPrimeiro(Object.fromEntries(Object.entries(mini.materias).map(([m, y]) => [m, { ...y, pontos: y.acertos, max: y.total }]))), m => CursoCederj.materias[m])}${pontosDoMini(mini)}<p class="miudo"><a class="link" href="${Cederj.base('provas')}">Ver a evolução por matéria</a></p>` : ''}
       <p><button class="link" data-acao="cederjProvaDeNovo">Fazer estas questões de novo</button></p></section>
     ${provas.length > 1 ? `<div class="cj-qual"><span class="suave">Prova aberta</span><div class="grupo" role="group" aria-label="Qual prova aparece no PDF">${provas.map(p => `<button data-acao="cederjProvaQual" data-id="${p.id}" aria-pressed="${p.id === Provas.doPdf(c).atual}">${p.id}</button>`).join('')}</div></div>` : ''}
     ${erradasHtml(Provas.erradas(x.ids, y => x.r[y.id]), c.chave, provas.length > 1)}`;
 }
+// Pontos parciais, com o peso de cada matéria. É só um pedaço de prova: sem nota final e sem veredito.
+function pontosDoMini(mini) {
+  const g = CorrecaoCederj.pontosPorGrupo(mini.materias, CursoCederj.regras);
+  return `<p>Pontos com peso: <b>${decimal(g.gerais + g.especificas)}</b> de ${decimal(g.maxGerais + g.maxEspecificas)}. ${g.maxEspecificas ? `Matemática e Física: ${decimal(g.especificas)} de ${decimal(g.maxEspecificas)}. ` : ''}Gerais: ${decimal(g.gerais)} de ${decimal(g.maxGerais)}.</p><p class="miudo">É uma parte da prova. A nota final só aparece no simulado completo.</p>`;
+}
 const NOMES_ELIMINA = { portugues: 'Português', matematica: 'Matemática', fisica: 'Física', redacao: 'a redação' };
 const ouENo = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l.at(-1)}`;
+// O veredito de cada tipo: [ícone, classe, título, frase]. Tudo é estimativa, e o aviso fixo vem sempre junto.
+const AVISO_ESTIMATIVA = 'É só uma estimativa. Não dá para prever a nota real nem a nota de corte, que muda a cada vestibular e depende do curso e do polo. Sem a redação corrigida de verdade, a nota final é só aproximada.';
+function textoDoVeredito(n, v) {
+  const { minimoParaRedacao: min } = CursoCederj.regras, pontos = x => `${decimal(x, 2)} ${x > 0 && x <= 1 ? 'ponto' : 'pontos'}`, longe = Math.abs((v.nf ?? 0) - v.corte);
+  return {
+    eliminado: () => ['alerta', 'cj-elimina', `Eliminado (estimativa): ${v.motivo}`, `Você zerou ${ouENo(n.zerou.map(m => NOMES_ELIMINA[m]))}. No vestibular, zerar Português, Matemática, Física ou a redação elimina, mesmo com nota boa no resto. ${n.zerou.includes('redacao') ? `Escreva pelo menos ${CursoCederj.regras.redacaoMinLinhas} linhas, dentro do tema.` : 'Um acerto na matéria já evita o zero.'}`],
+    semCorrecao: () => ['alerta', 'cj-elimina', 'Redação não seria corrigida (estimativa)', `No vestibular real a redação não seria corrigida: ela pede mais de ${min} pontos na objetiva (metade de 63). ${n.objetiva === min ? 'Faltou meio ponto' : `Você fez ${decimal(n.objetiva)}`}. Continue: cada questão certa de Matemática ou Física soma ${decimal(CursoCederj.regras.pesoEspecifica)}.`],
+    semRedacao: () => ['ideia', '', 'Sem redação não dá para saber se passou', `A nota final ficaria entre <b>${decimal(v.faixa[0], 2)}</b> (redação zero, que elimina na prova real) e <b>${decimal(v.faixa[1], 2)}</b> (redação 100). Escreva a redação e anote a nota para ver a estimativa.`],
+    passou: () => ['certo', 'cj-passou', 'Passou (estimativa)', longe ? `Ficou ${pontos(longe)} acima da nota de corte estimada, ${decimal(v.corte, 2)}.` : `Igual à nota de corte estimada, ${decimal(v.corte, 2)}.`],
+    limite: () => ['ideia', '', 'No limite (estimativa)', `Faltou pouco: ${pontos(longe)} para a nota de corte estimada, ${decimal(v.corte, 2)}.`],
+    abaixo: () => ['alerta', 'cj-elimina', 'Abaixo do corte (estimativa)', `${longe > 1 ? 'Faltaram' : 'Faltou'} ${pontos(longe)} para a nota de corte estimada, ${decimal(v.corte, 2)}. As aulas para rever, logo abaixo, mostram por onde subir.`],
+  }[v.tipo]();
+}
+function vereditoDaProva(n, v = Provas.avaliar(n)) {
+  const [ic, classe, titulo, frase] = textoDoVeredito(n, v);
+  return `<div class="recado cj-veredito ${classe}" role="status">${icone(ic)}<div><h2>${titulo}</h2><p>${frase}</p><p class="miudo">${AVISO_ESTIMATIVA}</p></div></div>`;
+}
+// A conta inteira, fechada por padrão.
+function comoFoiCalculado() {
+  const r = CursoCederj.regras, c = CursoCederj.corte, manual = c.notaCorteManual != null && c.notaCorteManual !== '', corte = decimal(CorrecaoCederj.corteEstimado(c), 2), itens = [
+    `<b>Objetiva (0 a ${r.maxObjetiva}):</b> cada questão de Matemática e de Física vale ${decimal(r.pesoEspecifica)}, e cada uma das outras matérias vale ${r.pesoGeral}. Dá até 30 pontos nas específicas e 33 nas gerais. Questão anulada dá o ponto a todos.`,
+    `<b>Nota final (0 a ${r.maxTotal}):</b> objetiva + redação × ${decimal(r.fatorRedacao, 2)}.`,
+    `<b>Mais de ${r.minimoParaRedacao} pontos:</b> a redação só é corrigida com mais de ${r.minimoParaRedacao} pontos na objetiva (metade de ${r.maxObjetiva}). São pontos, e não número de questões.`,
+    '<b>De 3 a 5 redações por vaga:</b> com menos de 3 candidatos por vaga depois desse mínimo, mais redações são corrigidas, até chegar a 3. Com mais de 5, ficam só as maiores notas, até sobrarem 5 por vaga. Onde há muita procura, o mínimo de verdade fica acima de 31.',
+    '<b>O que elimina:</b> zero em Português, em Matemática, em Física ou na redação. Menos de 20 linhas ou fugir do tema dá zero na redação.',
+    `<b>Nota de corte estimada (${corte}):</b> ${manual ? `a que está escrita na configuração (${decimal(c.notaCorteManual, 2)})` : `45 + 9 × ln(candidatos por vaga), entre 45 e 85. Aqui são ${decimal(c.candidatosPorVaga, 2)} candidatos por vaga`}, mais ${decimal(c.margemDificuldade)} pontos de folga, de propósito. É uma conta para estudar, e não um dado oficial.`,
+    '<b>Meu caminho:</b> a média das 3 últimas provas completas com nota de redação. A mais nova tem peso 3, a de antes, 2, e a outra, 1. Os mini-simulados ficam de fora. Só a primeira vez que você faz cada prova entra na média. Refazer ajuda a estudar, mas a nota seria inflada, porque você já conhece as questões. Entram também as provas em que algo eliminaria: o aviso em destaque diz o quê. A média vira uma faixa: 15 pontos ou mais abaixo do corte é "ainda longe"; de 15 a 5 abaixo, "no caminho"; até 5 para cima ou para baixo, "perto"; mais que isso, "acima". A tendência compara as 2 últimas provas com as 2 de antes. <b>Não é a chance de passar:</b> não há dados para calcular isso.',
+    `<b>Para ajustar:</b> no arquivo <code>cursos/cederj/curso.js</code>, mude <code>candidatosPorVaga</code>, <code>margemDificuldade</code> ou <code>notaCorteManual</code>.`,
+  ];
+  return `<details class="ver-mais cj-calculo" data-chave="cederj-como-calculado" ${UI.aberto('cederj-como-calculado')}><summary><span>Como foi calculado</span>${icone('abrir', 'giro')}</summary><ul class="cj-lista">${itens.map(x => `<li>${x}</li>`).join('')}</ul></details>`;
+}
 // A parte que muda quando a nota da redação muda.
-function placarDaProva(res, n = Provas.corrigir(res)) {
-  const p = PlanoCederj.provas[res.p], dif = n.objetiva - (p.metaObjetiva || 0), duracaoMax = CursoCederj.regras.duracaoMin * 60;
-  return `${n.eliminado ? `<p class="recado cj-elimina" role="alert">${icone('alerta')}<span><b>Isto elimina: você zerou ${ouENo(n.zerou.map(m => NOMES_ELIMINA[m]))}.</b> No vestibular, zerar Português, Matemática, Física ou a redação elimina, mesmo com nota boa no resto.</span></p>` : ''}
-    <dl class="quarteto cj-placar"><div><dt>Objetiva</dt><dd>${decimal(n.objetiva)} <small>de ${n.maxObjetiva}</small></dd></div><div><dt>Acertos</dt><dd>${n.acertos} <small>de ${p.questoes.length}</small></dd></div><div><dt>Tempo</dt><dd>${duracao(res.seg)}${res.seg > duracaoMax ? ' <small>passou das 3h</small>' : ''}</dd></div><div><dt>Total</dt><dd>${n.total == null ? '<small>falta a redação</small>' : `${decimal(n.total, 2)} <small>de ${CursoCederj.regras.maxTotal}</small>`}</dd></div></dl>
+function placarDaProva(res, n = Provas.corrigir(res), diagnostico = false) {
+  const p = PlanoCederj.provas[res.p], v = Provas.avaliar(n), dif = n.objetiva - (p.metaObjetiva || 0), duracaoMax = CursoCederj.regras.duracaoMin * 60;
+  const caixa = (nome, valor, de) => `<div><dt>${nome}</dt><dd>${valor}${de ? ` <small>${de}</small>` : ''}</dd></div>`;
+  return `${diagnostico ? `<p class="recado">${icone('ideia')}<span>Este é o seu ponto de partida. É normal ir mal em algumas matérias: o plano começa do zero e volta em todas.</span></p>` : ''}
+    <dl class="quarteto cj-placar">${caixa('Objetiva', decimal(n.objetiva), `de ${n.maxObjetiva}`)}${v.tipo === 'semCorrecao' ? '' : caixa('Redação', n.notaRedacao == null ? '<small>falta a nota</small>' : decimal(n.notaRedacao), n.notaRedacao == null ? '' : 'de 100')}${v.nf != null ? caixa('Nota final estimada', decimal(v.nf, 2), `de ${CursoCederj.regras.maxTotal}`) : v.faixa ? caixa('Nota final, entre', `${decimal(v.faixa[0], 2)} e ${decimal(v.faixa[1], 2)}`) : ''}</dl>
+    ${vereditoDaProva(n, v)}
+    <dl class="quarteto cj-placar cj-pequeno">${caixa('Pontos das específicas', decimal(n.especificas), `de ${decimal(n.maxEspecificas)}`)}${caixa('Pontos das gerais', decimal(n.gerais), `de ${decimal(n.maxGerais)}`)}${caixa('Acertos', n.acertos, `de ${p.questoes.length}`)}${caixa('Tempo', duracao(res.seg), res.seg > duracaoMax ? 'passou das 3h' : '')}</dl>
+    <p>${icone('ideia', 'ic-linha')}Para a redação ser corrigida, você precisa de mais de ${CursoCederj.regras.minimoParaRedacao} pontos no total: as gerais também contam.</p>
     ${p.metaObjetiva ? `<p>${icone(dif >= 0 ? 'certo' : 'ideia', 'ic-linha')}${dif >= 0 ? `Meta batida: era ${p.metaObjetiva}, você fez ${decimal(n.objetiva)}.` : `A meta era ${p.metaObjetiva}. ${-dif === 1 ? 'Faltou 1 ponto' : `Faltaram ${decimal(-dif)} pontos`}.`}</p>` : ''}`;
 }
 function somaDaRedacao(res) {
   const nota = Provas.notaRedacao(res.red);
-  return res.red?.curta ? 'Menos de 20 linhas: a redação zera.' : nota == null ? 'Preencha os 3 critérios para ver o total.' : `Redação: <b>${decimal(nota)}</b> de 100, que valem <b>${decimal(Provas.corrigir(res).pontosRedacao, 2)}</b> pontos no total.`;
+  return res.red?.curta ? 'Menos de 20 linhas: a redação zera.' : nota == null ? 'Preencha os 3 critérios para ver a nota final.' : `Redação: <b>${decimal(nota)}</b> de 100, que valem <b>${decimal(Provas.corrigir(res).pontosRedacao, 2)}</b> pontos na nota final.`;
 }
 const piorPrimeiro = mapa => Object.entries(mapa).map(([nome, x]) => ({ nome, ...x, pct: x.max ? x.pontos / x.max * 100 : 0 })).sort((a, b) => a.pct - b.pct || b.max - a.max || a.nome.localeCompare(b.nome));
 const rankingDaProva = (lista, nome) => `<ul class="ranking">${lista.map(x => `<li><div class="linha"><span>${esc(nome(x.nome))}</span><b>${x.acertos} de ${x.total}</b></div>${barra(x.pct, `Acertos em ${nome(x.nome)}`)}</li>`).join('')}</ul>`;
@@ -513,16 +618,17 @@ const rankingDaProva = (lista, nome) => `<ul class="ranking">${lista.map(x => `<
 function telaCederjResultado() {
   const { id: chave } = rota(), t = Cederj.tarefaAberta(), res = DadosCederj.dados().provas[chave], p = res && PlanoCederj.provas[res.p];
   if (!p) return topoLimpo(Cederj.base('provas')) + tituloCederj('Resultado não encontrado');
-  const n = Provas.corrigir(res), anuladas = p.questoes.filter(q => q.anulada).map(q => q.numero), rever = linksDasAulas(n.revisar.slice(0, 5));
-  return `${topoLimpo(t ? Cederj.voltar(t) : Cederj.base('provas'), `Prova ${p.id} · ${dataCurta(chaveDia(new Date(res.em)))}`)}
-    <section class="cartao cj-resultado cj-da-prova"><h1>Resultado da prova ${p.id}</h1><div id="cj-placar">${placarDaProva(res, n)}</div>
-      ${n.emBranco ? `<p class="miudo">${plural(n.emBranco, 'questão ficou', 'questões ficaram')} em branco.</p>` : ''}${anuladas.length ? `<p class="miudo">${anuladas.length === 1 ? `A questão ${anuladas[0]} foi anulada e vale` : `As questões ${ouENo(anuladas)} foram anuladas e valem`} ponto para todos.</p>` : ''}
+  const diagnostico = Provas.ehDiagnostico(chave), n = Provas.corrigir(res), anuladas = p.questoes.filter(q => q.anulada).map(q => q.numero), rever = linksDasAulas(Provas.aulasParaRever(n).slice(0, 5)), perdeu = n.maxGerais - n.gerais;
+  return `${topoLimpo(t ? Cederj.voltar(t) : Cederj.base('provas'), `Prova ${p.id} · ${diaDaProva(res.em)}`)}
+    <section class="cartao cj-resultado cj-da-prova"><h1>${diagnostico ? 'Diagnóstico' : 'Resultado'}${diagnostico ? ': ' : ' da '}prova ${p.id}</h1><div id="cj-placar">${placarDaProva(res, n, diagnostico)}</div>
+      ${n.emBranco ? `<p class="miudo">${plural(n.emBranco, 'questão ficou', 'questões ficaram')} em branco.</p>` : ''}${anuladas.length ? `<p class="miudo">${anuladas.length === 1 ? `Questão ${anuladas[0]} anulada` : `Questões ${ouENo(anuladas)} anuladas`}: ponto concedido, com o peso da matéria.</p>` : ''}
       ${t ? `<div class="cj-seguir">${seguirCederj(t)}</div>` : ''}</section>
-    <section class="cartao cj-redacao"><h2>Nota da redação</h2><p class="suave">Tema: ${esc(p.temaRedacao)} <a class="link" href="${Cederj.base('redacao', `prova-${chave}`, t?.id)}">Passar o texto para cá e corrigir</a></p>
+    ${comoFoiCalculado()}
+    <section class="cartao cj-redacao"><h2>Nota da redação</h2><p class="suave">Tema: ${esc(p.temaRedacao)} <a class="link" href="${Provas.linkDaRedacao(chave, t?.id)}">Escrever ou passar o texto para cá, e corrigir</a></p>
       <div class="cj-criterios">${CursoCederj.criteriosRedacao.map(k => `<label class="campo"><span>${esc(k.nome)} (0 a ${k.max})</span><input type="number" inputmode="decimal" min="0" max="${k.max}" step="0.5" data-digitou="cederjRedacao" data-id="${chave}|${k.id}" value="${res.red?.[k.id] ?? ''}"><small class="suave">${esc(k.ajuda)}</small></label>`).join('')}</div>
       <label class="liga"><span>Teve menos de ${CursoCederj.regras.redacaoMinLinhas} linhas<small>Neste caso a redação zera.</small></span><input type="checkbox" role="switch" data-mudou="cederjRedacaoCurta" data-id="${chave}" ${res.red?.curta ? 'checked' : ''}></label>
       <p id="cj-soma" role="status">${somaDaRedacao(res)}</p></section>
-    ${rever ? `<section class="cartao"><h2>Aulas para revisar primeiro</h2><p class="cj-rever">${rever}</p></section>` : ''}
+    ${rever ? `<section class="cartao"><h2>Aulas para revisar primeiro</h2><p class="cj-rever">${rever}</p>${perdeu ? `<p class="suave">Matemática e Física vêm na frente porque valem mais. Mas você perdeu ${decimal(perdeu)} ${perdeu === 1 ? 'ponto' : 'pontos'} nas gerais.</p>` : ''}</section>` : ''}
     <section class="cartao"><h2>Por matéria, do pior para o melhor</h2>${rankingDaProva(piorPrimeiro(n.materias), m => CursoCederj.materias[m])}</section>
     <details class="cartao cj-assuntos" data-chave="cederj-assuntos" ${UI.aberto('cederj-assuntos')}><summary><h2>Por assunto</h2>${icone('abrir', 'giro')}</summary>${rankingDaProva(piorPrimeiro(n.assuntos), a => a)}</details>
     ${erradasHtml(Provas.erradas(p.questoes.map(q => idDaQuestao(p.id, q.numero)), y => res.r[y.q.numero]), chave)}
@@ -534,27 +640,124 @@ function telaCederjResultado() {
 function telaCederjProvas() {
   const feitas = Provas.feitas(), abertas = ProvasAbertas.completas(), erros = Provas.errosAbertos().length, deHoje = Provas.errosParaHoje().length;
   const linha = p => { const daqui = feitas.filter(f => f.p === p.id), melhor = Math.max(...daqui.map(f => f.nota.objetiva)), espera = !daqui.length && guardarPara(p);
-    const texto = [p.uso === 'simulado' ? 'Simulado' : 'Treino', espera ? `guarde para a semana ${espera}` : p.semanaSimulado && `semana ${p.semanaSimulado}`, p.metaObjetiva && `meta ${p.metaObjetiva}`, abertas.some(a => a.p === p) && 'em andamento', daqui.length && `melhor: ${decimal(melhor)} de ${CursoCederj.regras.maxObjetiva}`].filter(Boolean).join(' · ');
+    const texto = [p.uso === 'simulado' ? 'Simulado' : p.id === Provas.provaDoDiagnostico() ? 'Diagnóstico, na semana 3' : 'Treino', espera ? `guarde para a semana ${espera}` : p.semanaSimulado && `semana ${p.semanaSimulado}`, p.metaObjetiva && `meta ${p.metaObjetiva}`, abertas.some(a => a.p === p) && 'em andamento', daqui.length && `melhor: ${decimal(melhor)} de ${CursoCederj.regras.maxObjetiva}`].filter(Boolean).join(' · ');
     return `<li><a href="${Cederj.base('prova', p.id)}"><span><strong>Prova ${p.id}</strong><small>${texto}</small></span>${daqui.length ? `<span class="cj-sinal">${icone('certo')}<span class="so-leitor">Feita</span></span>` : ''}${icone('abrir')}</a></li>`; };
   return `${tituloCederj('Provas', 'Leia a prova no PDF e marque no cartão-resposta.', `<a class="botao" href="${Cederj.base('aulas')}">${icone('voltar')}Aulas</a>`)}
     ${abertas.map(({ p, x }) => `<section class="cartao passo"><div class="passo-topo"><h2>Em andamento</h2><span class="suave">${x.desde ? 'o relógio está andando' : 'em pausa'}</span></div><div class="passo-corpo"><div class="passo-texto"><h3>Prova ${p.id}</h3><p class="suave">${x.ids.filter(id => x.r[id]).length} de ${x.ids.length} marcadas.</p></div><div class="passo-botao"><a class="botao principal grande" href="${Cederj.base('prova', p.id, x.tarefa)}">${icone('iniciar')}Continuar a prova</a></div></div></section>`).join('')}
     <section class="cartao cj-materia"><h2>As ${Object.keys(PlanoCederj.provas).length} provas</h2><ul class="cj-aulas">${Object.values(PlanoCederj.provas).map(linha).join('')}</ul></section>
     ${erros ? `<section class="cartao"><h2>Erros de prova</h2><p class="suave">${plural(erros, 'questão', 'questões')} no caderno. Cada uma sai depois de 2 acertos em dias diferentes, com o PDF aberto.</p>${deHoje ? `<p><a class="botao" href="${Cederj.base('treinoprova', 'erros')}">${icone('caderno')}Refazer ${deHoje === 1 ? '1 hoje' : `${deHoje} hoje`}</a></p>` : '<p class="miudo">Voltam em outro dia.</p>'}</section>` : ''}
-    ${feitas.length ? historicoDeProvas(feitas) : ''}`;
+    ${feitas.length ? historicoDeProvas(feitas) : ''}${evolucaoPorMateria()}`;
+}
+// Matéria por matéria: a barra é a medida mais nova, e a linha de baixo conta o caminho (as 5 últimas).
+function evolucaoPorMateria() {
+  const l = Provas.medicoes();
+  if (!l.length) return '';
+  const itens = [...CursoCederj.regras.materiasEspecificas, ...Object.keys(CursoCederj.materias).filter(m => !Provas.ehEspecifica(m))].map(m => [m, l.filter(x => x.materias[m]?.total)]).filter(([, x]) => x.length), pct = (x, m) => x.materias[m].acertos / x.materias[m].total * 100;
+  return `<section class="cartao cj-por-materia"><h2>Evolução por matéria</h2><p class="suave">Diagnóstico, mini-simulados e simulados, do mais antigo para o mais novo.</p><ul class="ranking">${itens.map(([m, x]) => { const antes = pct(x[0], m), agora = pct(x.at(-1), m);
+    return `<li class="${Provas.ehEspecifica(m) ? 'cj-especifica' : ''}"><div class="linha"><span>${esc(CursoCederj.materias[m])}${Provas.ehEspecifica(m) ? ` <small>vale ${decimal(CursoCederj.regras.pesoEspecifica)}</small>` : ''}</span><b>${x.length > 1 ? `${decimal(antes, 0)}% → ` : ''}${decimal(agora, 0)}%</b></div>${barra(agora, `Acertos em ${CursoCederj.materias[m]}`)}<small>${x.slice(-5).map(y => `${y.nome}: ${y.materias[m].acertos} de ${y.materias[m].total}`).join(' · ')}</small></li>`; }).join('')}</ul></section>`;
 }
 function historicoDeProvas(feitas) {
-  return `<section class="cartao cj-historico"><h2>Provas feitas</h2>${feitas.length > 1 ? graficoDeProvas(feitas) : '<p class="miudo">O gráfico aparece a partir da segunda prova.</p>'}
-    <ul class="cj-aulas">${[...feitas].reverse().map(f => `<li><a href="${Cederj.base('resultado', f.chave)}"><span><strong>Prova ${f.p}: ${decimal(f.nota.objetiva)} de ${f.nota.maxObjetiva}</strong><small>${[dataCurta(chaveDia(new Date(f.em))), duracao(f.seg), f.nota.total != null && `total ${decimal(f.nota.total, 2)}`, PlanoCederj.provas[f.p].metaObjetiva && `meta ${PlanoCederj.provas[f.p].metaObjetiva}`, f.nota.eliminado && 'elimina'].filter(Boolean).join(' · ')}</small></span>${icone('abrir')}</a></li>`).join('')}</ul></section>`;
+  return `<section class="cartao cj-historico"><h2>Provas feitas</h2>${meuCaminho(feitas)}${feitas.length > 1 ? graficoDeProvas(feitas) : '<p class="miudo">O gráfico aparece a partir da segunda prova.</p>'}
+    <ul class="cj-aulas">${[...feitas].reverse().map(f => `<li><a href="${Cederj.base('resultado', f.chave)}"><span><strong>${nomeDaFeita(f)}: ${decimal(f.nota.objetiva)} de ${f.nota.maxObjetiva}${f.refeita ? ' <span class="etiqueta">Refeita</span>' : ''}</strong><small>${[diaDaProva(f.em), duracao(f.seg), `Matemática e Física ${decimal(f.nota.especificas)}`, `gerais ${decimal(f.nota.gerais)}`, PlanoCederj.provas[f.p].metaObjetiva && `meta ${PlanoCederj.provas[f.p].metaObjetiva}`].filter(Boolean).join(' · ')}</small><small>${finalDaProva(f.nota)}</small></span>${icone('abrir')}</a></li>`).join('')}</ul></section>`;
 }
-// A nota objetiva de cada prova, em ordem, e a meta tracejada. SVG simples: a tabela é a própria lista de baixo.
+const diaDaProva = em => em ? dataCurta(chaveDia(new Date(em))) : 'sem data';
+const nomeDaFeita = f => `${Provas.ehDiagnostico(f.chave) ? 'Diagnóstico' : 'Prova'} ${f.p}`;
+// A linha do histórico: a nota final, ou a faixa, e o veredito.
+function finalDaProva(n) {
+  const v = Provas.avaliar(n), nome = { eliminado: `Eliminado (estimativa): ${v.motivo}`, semCorrecao: 'Redação não seria corrigida (estimativa)', semRedacao: 'falta a nota da redação', passou: 'Passou (estimativa)', limite: 'No limite (estimativa)', abaixo: 'Abaixo do corte (estimativa)' }[v.tipo];
+  return [v.nf != null ? `Nota final ${decimal(v.nf, 2)}` : v.faixa && `Nota final entre ${decimal(v.faixa[0], 2)} e ${decimal(v.faixa[1], 2)}`, nome].filter(Boolean).join(' · ');
+}
+
+/* ---------- meu caminho: a situação estimada, dentro de "Provas feitas" ---------- */
+
+// Só a primeira vez de cada prova completa. A conta fica em CorrecaoCederj.caminho; o que ela quer dizer está em "Como foi calculado".
+const AVISO_CAMINHO = 'É só uma estimativa a partir dos seus simulados. Não dá para prever a nota real nem o corte, e a redação só é de verdade quando corrigida na prova.';
+const SITUACOES_CEDERJ = {   // [título, frase]
+  semDados: ['Ainda sem dados suficientes', 'Com 2 provas diferentes, aparece a sua situação.'],
+  semRedacao: ['Falta a redação para saber', 'Com a nota da redação, dá para comparar com o corte.'],
+  longe: ['Ainda longe do corte', 'É o esperado no começo do plano. As matérias logo abaixo mostram por onde ir.'],
+  caminho: ['No caminho, ainda falta', 'Olhe onde você mais perdeu pontos, logo abaixo.'],
+  perto: ['Perto do corte', 'Pode dar para um lado ou para o outro. Rever os erros ajuda bastante agora.'],
+  acima: ['Acima do corte estimado', 'É um bom sinal, mas não é garantia.'],
+};
+const TENDENCIAS_CEDERJ = { subindo: 'Subindo', estavel: 'Estável', caindo: 'Caindo' };
+const emPontos = n => `${decimal(n, 2)} ${n <= 1 ? 'ponto' : 'pontos'}`;
+function distanciaDoCorte(c) {
+  if (c.faixa) return `Com a redação, a sua média ficaria entre <b>${decimal(c.faixa[0], 2)}</b> e <b>${decimal(c.faixa[1], 2)}</b>. O corte estimado é ${decimal(c.corte, 2)}.`;
+  const d = Math.abs(c.distancia);
+  return !d ? `A sua média é igual ao corte estimado (${decimal(c.corte, 2)}).` : c.distancia < 0 ? `${d <= 1 ? 'Falta' : 'Faltam'} <b>${emPontos(d)}</b> para o corte estimado (${decimal(c.corte, 2)}).` : `Você está <b>${emPontos(d)}</b> acima do corte estimado (${decimal(c.corte, 2)}).`;
+}
+// O que impede de passar, pela última prova. onde: 'última prova', ou o nome dela quando a mais nova é uma refeita.
+function bloqueiosDaProva(n, onde) {
+  const min = CursoCederj.regras.minimoParaRedacao;   // a menor nota acima dele é meio ponto a mais
+  return [n.zerou.length && `Zerou ${ouENo(n.zerou.map(m => NOMES_ELIMINA[m]))} na ${onde}: isso elimina no vestibular.`,
+    n.objetiva <= min && `${min + .5 - n.objetiva <= 1 ? 'Falta' : 'Faltam'} ${emPontos(min + .5 - n.objetiva)} para passar de ${min} (a redação só é corrigida acima disso).`].filter(Boolean);
+}
+// Os pontos perdidos em cada matéria, com o peso: [{ materia, perdeu, assunto, aula }]. perdeu: a média das provas da lista. assunto: o que mais pesou.
+function pontosPerdidos(feitas) {
+  const m = {};
+  for (const f of feitas) PlanoCederj.provas[f.p].questoes.forEach((q, i) => {
+    if (f.nota.questoes[i].certa) return;
+    const peso = Provas.ehEspecifica(q.materia) ? CursoCederj.regras.pesoEspecifica : CursoCederj.regras.pesoGeral, x = m[q.materia] ||= { materia: q.materia, perdeu: 0, assuntos: {} }, a = x.assuntos[q.assunto] ||= { nome: q.assunto, materia: q.materia, perdeu: 0, erros: 0, aulas: {} };
+    x.perdeu += peso; a.perdeu += peso; a.erros++;
+    for (const id of q.aulasParaRevisar) a.aulas[id] = (a.aulas[id] || 0) + 1;
+  });
+  const maior = (a, b) => b.perdeu - a.perdeu || (b.erros || 0) - (a.erros || 0);
+  return Object.values(m).sort(maior).map(x => { const lista = Object.values(x.assuntos).sort(maior), a = lista[0]; return { ...x, perdeu: x.perdeu / feitas.length, assuntos: lista, assunto: a.nome, aula: Object.entries(a.aulas).sort((p, q) => q[1] - p[1])[0]?.[0] }; });
+}
+function ondeMelhorar(feitas, onde) {
+  const lista = (l, titulo) => `<h4>${titulo}</h4><ul class="cj-perdas">${l.slice(0, 3).map(x => `<li><div class="linha"><span>${esc(CursoCederj.materias[x.materia])}</span><b>−${decimal(x.perdeu)} ${x.perdeu === 1 ? 'ponto' : 'pontos'}</b></div><small>Pesou mais: ${esc(x.assunto)}.${x.aula ? ` Rever: ${linksDasAulas([x.aula])}` : ''}</small></li>`).join('')}</ul>`;
+  const ultima = pontosPerdidos(feitas.slice(-1)), recentes = feitas.slice(-3), media = pontosPerdidos(recentes);
+  if (!media.length) return '';
+  return `<details class="ver-mais cj-onde" data-chave="cederj-onde-melhorar" ${UI.aberto('cederj-onde-melhorar')}><summary><span>Onde melhorar</span>${icone('abrir', 'giro')}</summary><div class="cj-onde-listas">${ultima.length ? `<section>${lista(ultima, `Na ${onde}`)}</section>` : ''}${recentes.length > 1 ? `<section>${lista(media, `Média das ${recentes.length} últimas provas`)}</section>` : ''}</div></details>`;
+}
+function meuCaminho(todas) {
+  const feitas = Provas.primeiras(todas), refeitas = todas.length - feitas.length, onde = todas.at(-1).refeita ? `prova ${feitas.at(-1).p}` : 'última prova';
+  const c = Provas.caminho(feitas), ultima = feitas.at(-1).nota, [titulo, frase] = SITUACOES_CEDERJ[c.situacao], bloqueios = bloqueiosDaProva(ultima, onde), poucas = c.provas < 2;
+  const caixa = (nome, valor, de = '') => `<div><dt>${nome}</dt><dd>${valor}${de ? ` <small>${de}</small>` : ''}</dd></div>`, vai = t => t ? TENDENCIAS_CEDERJ[t] : '<small>sem dados suficientes</small>';
+  const faixa = f => `${decimal(f[0], 2)} e ${decimal(f[1], 2)}`, sozinha = [ultima.objetiva, Math.min(CursoCederj.regras.maxTotal, ultima.objetiva + 100 * CursoCederj.regras.fatorRedacao)];
+  const recados = [!poucas && distanciaDoCorte(c), frase, c.oscila && 'Seus resultados oscilam: espere mais provas para confiar.',
+    !poucas && c.media != null && c.semRedacao && `${plural(c.semRedacao, 'prova recente ficou', 'provas recentes ficaram')} fora da média: falta a nota da redação.`].filter(Boolean);
+  const mini = Provas.minis().at(-1), g = mini && CorrecaoCederj.pontosPorGrupo(mini.materias, CursoCederj.regras), nivel = g && (g.gerais + g.especificas) / (g.maxGerais + g.maxEspecificas) * CursoCederj.regras.maxObjetiva;
+  return `<div class="cj-caminho"><h3>Meu caminho</h3>
+    ${bloqueios.length ? `<div class="recado cj-elimina">${icone('alerta')}<div>${bloqueios.map(b => `<p>${b}</p>`).join('')}</div></div>` : ''}
+    <dl class="quarteto cj-placar">${c.media != null ? caixa(c.usadas > 1 ? 'Nota média recente' : 'Nota final estimada', decimal(c.media, 2), 'de 100') : caixa('Nota final, entre', faixa(c.faixa))}${caixa('Corte estimado', decimal(c.corte, 2))}${caixa('Tendência', vai(c.tendencia), c.tendencia && c.pelaObjetiva ? 'na objetiva' : '')}</dl>
+    <div class="recado cj-situacao ${c.situacao === 'acima' ? 'cj-passou' : ''}">${icone(c.situacao === 'acima' ? 'certo' : 'ideia')}<div><h4>${titulo}</h4><p>${recados.join(' ')}</p><p class="miudo">${AVISO_CAMINHO}</p></div></div>
+    <p>${icone('lapis', 'ic-linha')}${c.redacao ? `Redação: média <b>${decimal(c.redacao.media)}</b> de 100 em ${plural(c.redacao.quantas, 'prova', 'provas')}. Tendência: ${c.redacao.tendencia ? TENDENCIAS_CEDERJ[c.redacao.tendencia].toLowerCase() : 'sem dados suficientes'}.` : `Falta treinar redação com correção. Na ${onde}, a nota final ficaria entre ${faixa(sozinha)}.`}</p>
+    ${refeitas ? `<p class="miudo">${plural(refeitas, 'prova refeita ficou', 'provas refeitas ficaram')} fora desta conta: só vale a primeira vez de cada prova.</p>` : ''}
+    ${mini ? `<p class="miudo">Nível aproximado pelos mini-simulados (menos confiável, fora da média): ${decimal(nivel)} de ${CursoCederj.regras.maxObjetiva} na objetiva, pelo ${mini.nome}.</p>` : ''}
+    ${ondeMelhorar(feitas, onde)}${comoFoiCalculado()}
+    <p><button class="botao" data-acao="cederjCopiarResumo">${icone('copiar')}Copiar resumo do meu desempenho</button></p></div>`;
+}
+// Um texto para colar em uma conversa com uma IA. Só números das provas: nada da pessoa.
+function resumoDoDesempenho() {
+  const todas = Provas.feitas(), feitas = Provas.primeiras(todas), refeitas = todas.length - feitas.length, c = Provas.caminho(feitas), dia = em => em ? new Date(em).toLocaleDateString('pt-BR') : 'sem data', soma = {}, ultima = feitas.at(-1).nota.materias, perdidos = pontosPerdidos(feitas), regras = CursoCederj.regras;
+  for (const f of feitas) for (const [m, x] of Object.entries(f.nota.materias)) { const y = soma[m] ||= [0, 0]; y[0] += x.acertos; y[1] += x.total; }
+  const materias = [...regras.materiasEspecificas, ...Object.keys(soma).filter(m => !Provas.ehEspecifica(m))].filter(m => soma[m]);
+  const assuntos = perdidos.flatMap(x => x.assuntos).sort((a, b) => b.erros - a.erros || b.perdeu - a.perdeu).slice(0, 5);
+  return [
+    'Resumo de desempenho em simulados do vestibular Cederj. As notas finais, o corte e os vereditos são uma estimativa, e não um resultado oficial.',
+    `Data: ${dia(Date.now())}\nProvas completas feitas: ${feitas.length}${refeitas ? ` (e ${plural(refeitas, 'refeita', 'refeitas')}, fora da média)` : ''}\n${c.media != null ? `Nota média recente: ${decimal(c.media, 2)} de 100` : `Nota final entre ${decimal(c.faixa[0], 2)} e ${decimal(c.faixa[1], 2)}, sem nota de redação`}\nCorte estimado: ${decimal(c.corte, 2)}\nSituação estimada: ${SITUACOES_CEDERJ[c.situacao][0]}`,
+    `Como a nota é feita: Matemática e Física valem ${decimal(regras.pesoEspecifica)} por questão; as outras, ${regras.pesoGeral}. Nota final = objetiva + redação × ${decimal(regras.fatorRedacao, 2)}.`,
+    `Provas:\n${todas.map(f => `- ${nomeDaFeita(f)} (${dia(f.em)})${f.refeita ? ' (refeita, fora da média)' : ''}: objetiva ${decimal(f.nota.objetiva)} de ${f.nota.maxObjetiva} (específicas ${decimal(f.nota.especificas)} de ${decimal(f.nota.maxEspecificas)}, gerais ${decimal(f.nota.gerais)} de ${decimal(f.nota.maxGerais)}); redação ${f.nota.notaRedacao == null ? 'sem nota' : `${decimal(f.nota.notaRedacao)} de 100`}. ${f.nota.total != null && Provas.avaliar(f.nota).nf == null ? `Nota final só pela conta: ${decimal(f.nota.total, 2)} · ` : ''}${finalDaProva(f.nota)}.`).join('\n')}`,
+    `Acertos por matéria, em todas as provas${refeitas ? ', sem as refeitas' : ''} (na última):\n${materias.map(m => `- ${CursoCederj.materias[m]}: ${soma[m][0]} de ${soma[m][1]} (${ultima[m]?.acertos ?? 0} de ${ultima[m]?.total ?? 0})`).join('\n')}`,
+    assuntos.length ? `Assuntos com mais erros${refeitas ? ', sem as refeitas' : ''}:\n${assuntos.map((a, i) => `${i + 1}. ${a.nome} (${CursoCederj.materias[a.materia]}): ${plural(a.erros, 'erro', 'erros')}`).join('\n')}` : 'Nenhum erro nas provas.',
+  ].join('\n\n');
+}
+
+// A nota final, a objetiva e os pontos de Matemática e Física dentro dela, em ordem, e a meta da objetiva tracejada. SVG simples: a tabela é a própria lista de baixo.
 function graficoDeProvas(todas) {
-  const l = todas.slice(-12), topo = CursoCederj.regras.maxObjetiva, meio = 50 / l.length, X = i => (i + .5) / l.length * 100, Y = v => 100 - v / topo * 100, meta = l.map((f, i) => [X(i), PlanoCederj.provas[f.p].metaObjetiva]).filter(m => m[1]);
+  const l = todas.slice(-12), final = l.map(f => f.nota.total == null ? null : Math.min(CursoCederj.regras.maxTotal, f.nota.total)), temFinal = final.some(n => n != null), topo = temFinal ? CursoCederj.regras.maxTotal : CursoCederj.regras.maxObjetiva, meio = 50 / l.length, X = i => (i + .5) / l.length * 100, Y = v => 100 - v / topo * 100, meta = l.map((f, i) => [X(i), PlanoCederj.provas[f.p].metaObjetiva]).filter(m => m[1]);
   const pontos = lista => lista.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' '), cada = Math.ceil(l.length / 6);
   const linhaMeta = meta.length ? [[meta[0][0] - meio, Y(meta[0][1])], ...meta.map(([x, v]) => [x, Y(v)]), [meta.at(-1)[0] + meio, Y(meta.at(-1)[1])]] : [];
-  return `<figure class="cj-evolucao"><figcaption><span><i class="cj-traco"></i>Sua nota na objetiva</span>${meta.length ? '<span><i class="cj-traco meta"></i>Meta</span>' : ''}</figcaption>
-    <div class="grafico"><div class="grafico-area">${[0, 20, 40, 60].map(v => `<div class="grafico-linha" style="top:${Y(v)}%"><span>${v}</span></div>`).join('')}
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${meta.length ? `<polyline class="meta" points="${pontos(linhaMeta)}"/>` : ''}<polyline points="${pontos(l.map((f, i) => [X(i), Y(f.nota.objetiva)]))}"/></svg>
-      ${l.map((f, i) => { const m = PlanoCederj.provas[f.p].metaObjetiva, dica = `Prova ${f.p}, ${dataCurta(chaveDia(new Date(f.em)))}: ${decimal(f.nota.objetiva)} pontos${m ? `, meta ${m}` : ''}`; return `<a class="cj-ponto" href="${Cederj.base('resultado', f.chave)}" style="left:${X(i)}%;top:${Y(f.nota.objetiva)}%" data-dica="${dica}" aria-label="${dica}">${i === l.length - 1 ? `<b>${decimal(f.nota.objetiva)}</b>` : ''}</a>`; }).join('')}</div>
+  // A nota final só liga provas seguidas: sem a redação, a linha para.
+  const trechos = final.reduce((s, n, i) => { if (n == null) s.push([]); else s.at(-1).push([X(i), Y(n)]); return s; }, [[]]).filter(s => s.length > 1);
+  const marcas = (valores, classe) => valores.map((n, i) => n == null ? '' : `<i class="cj-ponto ${classe}${l[i].refeita ? ' refeita' : ''}" style="left:${X(i)}%;top:${Y(n)}%" aria-hidden="true">${i === l.length - 1 ? `<b>${decimal(n)}</b>` : ''}</i>`).join('');
+  return `<figure class="cj-evolucao"><figcaption>${temFinal ? '<span><i class="cj-traco final"></i>Nota final estimada (até 100)</span>' : ''}<span><i class="cj-traco"></i>Sua nota na objetiva</span><span><i class="cj-traco especificas"></i>Só Matemática e Física (até 30)</span>${meta.length ? '<span><i class="cj-traco meta"></i>Meta da objetiva</span>' : ''}${l.some(f => f.refeita) ? '<span><i class="cj-marca"></i>Refeita</span>' : ''}</figcaption>
+    <div class="grafico"><div class="grafico-area">${(temFinal ? [0, 20, 40, 60, 80, 100] : [0, 20, 40, 60]).map(v => `<div class="grafico-linha" style="top:${Y(v)}%"><span>${v}</span></div>`).join('')}
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${meta.length ? `<polyline class="meta" points="${pontos(linhaMeta)}"/>` : ''}${trechos.map(s => `<polyline class="final" points="${pontos(s)}"/>`).join('')}<polyline class="especificas" points="${pontos(l.map((f, i) => [X(i), Y(f.nota.especificas)]))}"/><polyline points="${pontos(l.map((f, i) => [X(i), Y(f.nota.objetiva)]))}"/></svg>
+      ${marcas(l.map(f => f.nota.especificas), 'especificas')}${marcas(final, 'final')}
+      ${l.map((f, i) => { const m = PlanoCederj.provas[f.p].metaObjetiva, dica = `Prova ${f.p}${f.refeita ? ' (refeita)' : ''}, ${diaDaProva(f.em)}: ${decimal(f.nota.objetiva)} pontos, ${decimal(f.nota.especificas)} em Matemática e Física${final[i] == null ? '' : `, nota final ${decimal(final[i], 2)}`}${m ? `, meta ${m}` : ''}`; return `<a class="cj-ponto${f.refeita ? ' refeita' : ''}" href="${Cederj.base('resultado', f.chave)}" style="left:${X(i)}%;top:${Y(f.nota.objetiva)}%" data-dica="${dica}" aria-label="${dica}">${i === l.length - 1 ? `<b>${decimal(f.nota.objetiva)}</b>` : ''}</a>`; }).join('')}</div>
       <div class="grafico-rotulos ${l.length > 4 ? 'muitos' : ''}" aria-hidden="true">${l.map((f, i) => `<span>${(l.length - 1 - i) % cada ? '' : f.p}</span>`).join('')}</div></div></figure>`;
 }
 
@@ -564,7 +767,7 @@ function telaCederjProva() {
   if (c.modo === 'treino' && !Provas.sessao(c)) return `${topoLimpo(Cederj.base('provas'), esc(c.titulo))}<section class="cartao hist-vazio">${icone('caderno')}<h2>Nenhum erro de prova para refazer hoje</h2><p class="suave">${Provas.errosAbertos().length ? 'Os que estão no caderno voltam em outro dia.' : 'Os erros de prova que você mandar ao caderno aparecem aqui.'}</p><a class="botao principal" href="${Cederj.base('provas')}">Ver as provas</a></section>`;
   const x = Provas.sessao(c), { aberta, alta } = Provas.gaveta();
   return `${barraDaProva(c)}${faixaDaProva(c, x)}<p class="cj-pdf-recado" role="status" hidden></p>
-    <div class="cj-prova-tela ${aberta ? 'aberta' : ''} ${alta ? 'alta' : ''}"><div class="cj-pdf" role="region" aria-label="PDF da prova"></div>
+    <div class="cj-prova-tela ${aberta ? 'aberta' : ''} ${alta ? 'alta' : ''}"><div class="cj-pdf" role="region" aria-label="PDF da prova" tabindex="-1"></div>
       <button class="cj-flutuante" data-acao="cederjProvaCartao" aria-expanded="${aberta}" aria-controls="cj-gaveta">${dentroDoFlutuante(c, x, aberta)}</button>
       <section class="cj-gaveta" id="cj-gaveta" role="dialog" aria-label="Cartão-resposta" ${aberta ? '' : 'inert'}><button class="cj-alca" data-acao="cederjProvaAltura" aria-label="${alta ? 'Diminuir' : 'Aumentar'} o cartão"></button><div class="cj-cartao">${cartaoDaProva(c)}</div></section></div>`;
 }
@@ -608,6 +811,7 @@ const AcoesDaProva = {
   cederjProvaPdf(id) { Provas.escolherPdf(id); },
   cederjProvaTentarPdf(id) { delete PdfCederj.site[id]; Provas.atualizarPdf(); },
   cederjProvaTirarPdf(id) { PdfCederj.tirar(id); Provas.atualizarPdf(); },
+  cederjCopiarResumo() { Curriculo.copiar(resumoDoDesempenho(), 'Copiado. Agora cole na conversa com a IA.'); },
   cederjProvaCaderno(chave) {
     const res = DadosCederj.dados().provas[chave], x = res ? null : ProvasAbertas.pegar(chave);
     if (!res && !x) return;
@@ -628,7 +832,7 @@ function mudarRedacao(chave, novo) {
   DadosCederj.sujo = true;
   clearTimeout(Provas.espera); Provas.espera = setTimeout(() => DadosCederj.salvarSeMudou(), 400);
   if (!$('#cj-placar')) return;   // a nota veio da tela da redação
-  $('#cj-placar').innerHTML = placarDaProva(res);
+  $('#cj-placar').innerHTML = placarDaProva(res, undefined, Provas.ehDiagnostico(chave));
   $('#cj-soma').innerHTML = somaDaRedacao(res);
 }
 const DigitacaoDaProva = {
@@ -645,7 +849,9 @@ addEventListener('storage', e => { if (e.key === CHAVE_PROVAS_ABERTAS && typeof 
 // A tela mudou de tamanho ou de posição: o leitor certo para ela.
 for (const m of [TELA_COM_LEITOR, TELA_COM_GAVETA]) m.addEventListener('change', () => { if (typeof rota === 'function' && Provas.noLugar()) { Provas.atualizarPdf(); Provas.mostrarAtual(); } });
 document.addEventListener('pointerdown', e => Provas.arrastar(e));
-// O leitor do navegador fica com o teclado depois de um clique no PDF. Passar o mouse no cartão devolve.
-document.addEventListener('pointerover', e => {
-  if (e.pointerType === 'mouse' && document.activeElement?.matches('.cj-pdf iframe') && e.target.closest?.('.cj-gaveta, .cj-flutuante')) (Provas.gaveta().aberta && $('.cj-linha.atual') || $('.cj-flutuante')).focus({ preventScroll: true });
-});
+// Clicar no PDF do leitor do navegador leva o teclado embora: ele volta logo em seguida, e a seleção de texto e a roda do mouse continuam.
+// Quem entrou no PDF pela tecla Tab fica nele, para rolar pelo teclado, até clicar ou passar o mouse no cartão.
+let provaTab = 0;
+document.addEventListener('keydown', e => { provaTab = e.key === 'Tab' ? Date.now() : 0; }, true);
+addEventListener('blur', () => { if (Date.now() - provaTab > 400) setTimeout(() => Provas.devolverFoco()); });
+document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && e.target.closest?.('.cj-gaveta, .cj-flutuante')) Provas.devolverFoco(); });

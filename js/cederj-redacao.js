@@ -12,18 +12,25 @@
    texto e os 3 critérios na área de transferência, e a pessoa cola onde quiser.
    A nota volta para cá à mão. A de uma prova é a mesma nota do resultado dela
    (provas[CHAVE].red): mudou em uma tela, mudou na outra.
+   "Redação do simulado" (tarefa com "doSimulado"): a mesma tela. Finalizada a prova, ela fica ligada
+   ao resultado ("prova" em redacoes[ID]; veja Provas.ligarRedacao) e a nota passa a ser a dele.
    O tempo que passou fica em "seg". O relógio andando é só deste aparelho.
    ===================================================================== */
 
 const RedacaoCederj = {
   id: '', desde: 0, relogio: null,
 
-  provaDe(id) { const chave = id.startsWith('prova-') ? id.slice(6) : ''; return DadosCederj.dados().provas[chave] ? chave : ''; },
+  // O resultado de quem é esta redação. '': não é de nenhuma prova.
+  provaDe(id) { const chave = id.startsWith('prova-') ? id.slice(6) : this.ver(id).prova || ''; return DadosCederj.dados().provas[chave] ? chave : ''; },
   ver: id => DadosCederj.dados().redacoes[id] || {},
   tema(id) {
     const prova = this.provaDe(id);
-    return prova ? PlanoCederj.provas[DadosCederj.dados().provas[prova].p]?.temaRedacao : PlanoCederj.tarefa(id)?.tema || PlanoCederj.redacao.temas.find(x => id === `tema-${x.prova.replace('.', '-')}`)?.tema || this.ver(id).tema || '';
+    return prova ? PlanoCederj.provas[DadosCederj.dados().provas[prova].p]?.temaRedacao : this.comecada(id) && this.ver(id).tema || PlanoCederj.tarefa(id)?.tema || PlanoCederj.redacao.temas.find(x => x.id === id)?.tema || this.ver(id).tema || '';
   },
+  // Já tem texto, papel ou nota? Então o tema dela não muda, mesmo que o do plano mude.
+  comecada(id) { const x = this.ver(id); return Boolean(x.texto?.trim() || x.papel || x.red); },
+  // O que fazer neste domingo: um passo a passo por semana. Da 9 em diante, é o mesmo.
+  guia(t) { const g = PlanoCederj.redacao.guias || {}, n = PlanoCederj.porDia[t?.doDia]?.semana; return !n || t.prova || t.doSimulado ? null : g[n] || g[9] || null; },
   registro(id) { return DadosCederj.dados().redacoes[id] ||= { tema: this.tema(id) }; },
   salvarLogo() { DadosCederj.sujo = true; clearTimeout(this.espera); this.espera = setTimeout(() => DadosCederj.salvarSeMudou(), 400); },   // sair da página antes disso também salva (Estado.salvar)
   escrever(id, texto) { Object.assign(this.registro(id), { texto: texto.slice(0, MAX_REDACAO), em: Date.now() }); this.salvarLogo(); },
@@ -114,24 +121,35 @@ function telaCederjRedacao() {
   const { id, tarefa } = rota(), t = Cederj.tarefaAberta(), tema = id && id !== '-' && RedacaoCederj.tema(id);
   if (!tema) return telaCederjRedacoes(t);
   const x = RedacaoCederj.ver(id), papel = x.papel || {}, prova = RedacaoCederj.provaDe(id), daTarefa = PlanoCederj.tarefa(id), red = RedacaoCederj.red(id), r = PlanoCederj.redacao, apoio = (daTarefa?.apoio || []).map(v => PlanoCederj.videos[v]).filter(Boolean);
-  const voltar = prova ? Cederj.base('resultado', prova, tarefa) : t?.id === id ? Cederj.voltar(t) : Cederj.base('redacao', '', t?.id);
-  return `${topoLimpo(voltar, prova ? `Redação da prova ${DadosCederj.dados().provas[prova].p}` : daTarefa ? `Redação · ${daTarefa.minutos} min` : 'Redação', prova ? 'Voltar ao resultado' : 'Voltar')}
+  const guia = !prova && RedacaoCederj.guia(daTarefa), abrir = (nome, chave, corpo) => `<details class="ver-mais" data-chave="${chave}" ${UI.aberto(chave)}><summary><span>${nome}</span>${icone('abrir', 'giro')}</summary>${corpo}</details>`;
+  const doDia = t?.id === id, resultado = prova && Cederj.base('resultado', prova, tarefa), voltar = doDia ? Cederj.voltar(t) : resultado || Cederj.base('redacao', '', t?.id);
+  return `${topoLimpo(voltar, prova ? `Redação da prova ${DadosCederj.dados().provas[prova].p}` : daTarefa ? `Redação · ${daTarefa.minutos} min` : 'Redação', prova && !doDia ? 'Voltar ao resultado' : 'Voltar')}
     <div class="cj-comparar lado-a-lado">
       <section class="cartao"><h1>${esc(tema)}</h1>${daTarefa ? `<p class="suave">${esc(daTarefa.texto)}</p>` : ''}
+        ${guia ? `<div class="cj-guia"><h2>O que fazer hoje</h2><ol class="cj-passos">${guia.map(g => `<li>${esc(g)}</li>`).join('')}</ol></div>` : ''}
         <ol class="cj-partes">${r.estrutura.map(p => `<li><strong>${esc(p.parte)}</strong><small>${esc(p.linhas)} linhas</small><span>${esc(p.oque)}</span></li>`).join('')}</ol>
         ${apoio.length ? `<div class="cj-grupos"><h2>${apoio.length > 1 ? 'Vídeos' : 'Vídeo'} de apoio</h2>${listaDeVideos(apoio, id)}<p><a class="link" href="${Cederj.base('redacao')}">Ver todos os vídeos de redação</a></p></div>` : ''}</section>
       <section class="cartao"><label class="campo"><span>Seu texto</span><textarea id="redacao-texto" rows="12" maxlength="${MAX_REDACAO}" data-digitou="cederjRedacaoTexto" data-id="${esc(id)}" placeholder="Escreva aqui ou no papel. Para corrigir, passe para cá.">${esc(x.texto || '')}</textarea><small class="suave"><span id="redacao-palavras">${palavras(x.texto)}</span>. Salva sozinho.</small></label>
         <div class="cj-tempo-redacao"><p class="cj-relogio" data-id="${esc(id)}" data-limite="${RedacaoCederj.limite(daTarefa)}"><b>0:00</b> <small class="suave"></small></p><button class="botao" data-acao="cederjRedacaoTempo" data-id="${esc(id)}"></button></div></section>
     </div>
+    ${abrir('Lista de repertório seguro', 'cederj-repertorio', repertorioSeguro())}${abrir('Uma redação modelo, comentada', 'cederj-modelo', modeloComentado())}
     <section class="cartao cj-entrega"><h2>Antes de entregar</h2>
       <label class="campo"><span>Linhas no papel</span><input type="number" inputmode="numeric" min="0" max="99" step="1" data-digitou="cederjRedacaoLinhas" data-id="${esc(id)}" value="${papel.linhas ?? ''}"></label>
       <p id="redacao-aviso" role="status">${recadoDasLinhas(id, daTarefa)}</p>
       <ul class="cj-lista">${r.checklist.map((c, i) => `<li><label><input type="checkbox" data-mudou="cederjRedacaoLista" data-id="${esc(id)}|${i}" ${papel.lista?.includes(i) ? 'checked' : ''}><span>${esc(c)}</span></label></li>`).join('')}</ul></section>
-    <section class="cartao cj-redacao"><h2>Corrigir</h2><p class="suave">Copie, cole na IA que você usa e anote a nota aqui. O site não envia nada.</p>
+    <section class="cartao cj-redacao"><h2>Corrigir</h2><p class="suave">Copie, cole na IA que você usa e anote a nota aqui. A nota de uma IA é só uma estimativa. O site não envia nada.</p>
       <p><button class="botao" data-acao="cederjRedacaoCopiar" data-id="${esc(id)}">${icone('copiar')}Copiar para corrigir</button></p>
       <div class="cj-criterios">${CursoCederj.criteriosRedacao.map(k => `<label class="campo"><span>${esc(k.nome)} (0 a ${k.max})</span><input type="number" inputmode="decimal" min="0" max="${k.max}" step="0.5" data-digitou="cederjRedacaoNota" data-id="${esc(id)}|${k.id}" value="${red?.[k.id] ?? ''}"></label>`).join('')}</div>
       <p id="redacao-soma" role="status">${somaDaNota(id)}</p></section>
-    <div class="cj-seguir">${prova ? `<a class="botao principal grande" href="${voltar}">${icone('certo')}Voltar ao resultado</a>` : t?.id === id ? seguirCederj(t) : `<a class="botao principal grande" href="${voltar}">${icone('certo')}Pronto</a>`}</div>`;
+    <div class="cj-seguir">${doDia ? `${resultado ? `<a class="botao grande" href="${resultado}">${icone('nota')}Ver a nota final estimada</a>` : ''}${seguirCederj(t)}` : prova ? `<a class="botao principal grande" href="${voltar}">${icone('certo')}Voltar ao resultado</a>` : `<a class="botao principal grande" href="${voltar}">${icone('certo')}Pronto</a>`}</div>`;
+}
+// Fatos e obras que servem para muitos temas. Só entram os que dá para conferir.
+const repertorioSeguro = () => `<section class="cartao"><h2>Lista de repertório seguro</h2><p class="suave">Escolha um que combine com o tema e explique a ligação. Um bem usado vale mais que três jogados. Na dúvida sobre uma data ou um número, não escreva o número.</p>
+  <dl class="cj-repertorio">${(PlanoCederj.redacao.repertorio || []).map(x => `<div><dt>${esc(x.nome)}</dt><dd>${esc(x.oque)}<small>Serve para: ${esc(x.serve)}</small></dd></div>`).join('')}</dl></section>`;
+function modeloComentado() {
+  const m = PlanoCederj.redacao.modelo;
+  return !m ? '' : `<section class="cartao"><h2>${esc(m.tema)}</h2><p class="suave">Um texto escrito para este curso, para ver a receita funcionando. Não copie: use o jeito de montar.</p>
+    ${m.paragrafos.map(p => `<div class="cj-modelo"><h3>${esc(p.parte)}</h3><p>${esc(p.texto)}</p><p class="cj-comentario">${icone('ideia', 'ic-linha')}${esc(p.nota)}</p></div>`).join('')}</section>`;
 }
 // As guardadas (com uma tarefa aberta, as de maior nota primeiro) e os temas das provas.
 function telaCederjRedacoes(t) {
@@ -142,7 +160,8 @@ function telaCederjRedacoes(t) {
   const videos = t ? '' : `<section class="cartao"><h2>Vídeos de redação</h2><p class="suave">Na ordem de aprender. Comece pelo primeiro.</p>${listaDeVideos(PlanoCederj.redacao.videos.map(v => PlanoCederj.videos[v]).filter(Boolean), 'redacao')}</section>`;   // sem redação guardada, os vídeos vêm primeiro
   return `${topoLimpo(t ? Cederj.voltar(t) : Cederj.base('hoje'), t ? esc(t.texto) : 'Redações')}
     ${t || lista.length ? guardadas + videos : videos + guardadas}
-    ${t ? `<div class="cj-seguir">${seguirCederj(t)}</div>` : `<section class="cartao cj-materia"><h2>Treinar um tema de prova</h2><ul class="cj-aulas">${PlanoCederj.redacao.temas.map(x => `<li><a href="${Cederj.base('redacao', `tema-${x.prova.replace('.', '-')}`)}"><span><strong>${esc(x.tema)}</strong><small>Prova ${x.prova}</small></span>${icone('abrir')}</a></li>`).join('')}</ul></section>`}`;
+    ${t ? `<div class="cj-seguir">${seguirCederj(t)}</div>` : `<section class="cartao cj-materia"><h2>Treinar um tema</h2><p class="suave">${PlanoCederj.redacao.temas.length} temas: ${PlanoCederj.redacao.temas.filter(x => x.prova).length} de provas e os outros no mesmo estilo.</p><ul class="cj-aulas">${PlanoCederj.redacao.temas.map(x => `<li><a href="${Cederj.base('redacao', x.id)}"><span><strong>${esc(x.tema)}</strong><small>${[x.prova ? `Prova ${x.prova}` : 'Tema de treino', DadosCederj.dados().redacoes[x.id]?.texto?.trim() && 'escrita'].filter(Boolean).join(' · ')}</small></span>${icone('abrir')}</a></li>`).join('')}</ul></section>
+      ${repertorioSeguro()}${modeloComentado()}`}`;
 }
 
 /* ---------- ações ---------- */

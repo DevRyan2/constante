@@ -311,8 +311,15 @@ Depois ligue as notificações em *Ajustes > Pomodoro*.
 ## Subir a versão do site
 
 Depois de mudar qualquer arquivo do site, rode `python ferramentas/subir-versao.py` dentro desta pasta (não precisa instalar nada).
-Ela sobe o `?v=` do `index.html`, troca o cache do `sw.js` e grava a data e hora em `js/versao.js`, tudo de uma vez.
+Ela sobe o `?v=` do `index.html`, troca o cache do `sw.js` e grava a versão, a data e a hora em `js/versao.js`, tudo de uma vez.
 A versão aparece em *Ajustes > Avançado > Sobre este site*, com o botão *Verificar atualização*.
+
+São dois números:
+
+- **Versão** (`2.0`, `2.1`... `2.9`, `2.10`): a que a pessoa vê. Cada atualização soma 1 no segundo número. `python ferramentas/subir-versao.py --grande` é só para uma mudança grande: vai de `2.7` para `3.0`.
+- **Build** (`148`, `149`...): o contador interno. Só cresce, também com `--grande`. É ele que fica no `?v=`, no cache (`constante-v148`) e em `versao:` nas novidades, e que diz se há versão nova.
+
+`--ver` mostra os dois sem mudar nada. A versão dos **dados** salvos (`Migracao.ATUAL`) é outra coisa e não muda aqui.
 
 **Novidades (por dia):** as novidades ficam em `js/novidades.js`, agrupadas por **dia** (fuso de Brasília). Para contar o que mudou numa atualização:
 
@@ -382,6 +389,7 @@ A janela aparece **toda vez que a página é carregada no dia da novidade**, com
 | `js/dono.js`, `js/boas-vindas.js` | Modo dono (com *Exportar alterações dos cursos*) e as boas-vindas de 3 passos (só no *Mostrar tudo*) |
 | `js/fsrs.js` | O algoritmo FSRS-6 (repetição espaçada) |
 | `js/cederj-dados.js`, `js/cederj-gerador.js`, `js/telas-cederj.js`, `css/cederj.css` | O curso Vestibular Cederj: datas e progresso, o treino infinito e as telas |
+| `js/cederj-aulas.js` | As aulas do Cederj em partes: a conta armada, a divisão na chave, os desenhos em SVG e o enunciado com o texto de Inglês |
 | `js/cederj-cards.js`, `js/cederj-redacao.js` | Os cards (com o motor e o visual do Inglês, em gaveta própria) e a redação do Cederj |
 | `provas/` | Os 9 cadernos de prova do Vestibular Cederj, em PDF (públicos, do Cecierj). A lista fica em `cursos/cederj/curso.js` |
 | `js/cederj-provas.js`, `js/cederj-correcao.js` | As provas do Cederj: PDF na tela inteira, cartão-resposta no botão flutuante, relógio, resultado e histórico; e a conta da correção |
@@ -497,7 +505,15 @@ Um terceiro tipo de curso: um **plano de 24 semanas (168 dias)**, com as tarefas
   - **Dia ruim:** troca o dia por 10 minutos de cards e 1 exercício. Conta como feito.
   - **Atrasou?** Duas opções: "Continuar de onde parei" (as datas andam) ou "Pular para hoje". Nada se acumula.
 - **Roadmap:** as 3 fases na trilha do mapa, e as semanas embaixo, com a atual aberta.
-- **Aulas:** 55 mini-aulas com vídeos, exercícios em 3 níveis e, em 19 delas, o treino infinito (contas novas a cada vez).
+- **Aulas:** 90 mini-aulas com vídeos, exercícios por nível e, em 28 delas, o treino infinito (contas novas a cada vez).
+  - **Matemática do zero:** `z01` a `z09`, da soma até os problemas, antes de qualquer aula de prova. Têm também o nível 0 (só para pegar o jeito) e nenhum relógio na tela. Em *Aulas*, a Matemática fica em 2 grupos: *do zero* e *da prova*. O plano segue até logaritmo, probabilidade, polinômios e circunferência, tudo no dia, nada opcional.
+  - **Partes:** `partes`, no `aulas.json`, divide a aula em passos `{ t, b }`. Cada bloco de `b` é um texto, uma lista, um quadro, uma conta armada, uma divisão na chave ou um desenho (`BLOCOS_DA_AULA`, em `js/cederj-aulas.js`). Sem `partes`, a aula mostra `resumo` e `exemplo`, como antes.
+  - **Matemática e Física** são as específicas (peso 2,5) e ficam com pouco mais da metade do tempo: Matemática em 3 dias ou mais por semana e Física em 2, desde a semana 1. As gerais valem 1 e se revezam, para nenhuma ficar para trás.
+  - **Cobertura:** toda questão das 9 provas que o site indica para revisar tem uma aula em `aulasParaRevisar`.
+- **Opcional:** as tarefas em `opcionais` do dia ficam em "Prática a mais (opcional)", no Hoje. Hoje são só repetições. Uma aula também pode ser opcional (`"opcional": true`). Não entram nos minutos, no dia feito, no progresso nem nos cartões, a menos que você comece.
+- **Semanas de respiro:** 6 e 16 (`"respiro": true` no `roadmap.json`), mais leves, para pôr em dia o que atrasou.
+- **Diagnóstico e mini-simulados:** a semana 3 tem uma prova inteira e uma redação, só para medir (`diagnostico`). Não conta como simulado nas conquistas. As semanas 4, 8 e 12 têm 16 questões de prova do que já foi estudado (`mini`), com o acerto por matéria e os pontos com peso, sem nota final e sem veredito. A comparação entre eles fica na tela *Provas e simulados*.
+- **Meta de tempo:** dentro do Cederj, a meta mostra os minutos do dia do plano. A meta geral dos outros cursos não muda.
 - **Vídeos e mini-aulas:** a mesma página de vídeo dos outros cursos (`js/player.js`): anel, *Foco*, *Anotações* (tecla `N`), *Modo cinema*, *Marcar como assistido* e *Próxima aula*. O curso só entrega textos e destinos (`Cederj.fichaDaPagina`).
   - **Grupos na aula:** *Vídeos*, *Ver mais no canal* (playlist, canal ou busca) e *Vídeos extras (opcional)*. O extra leva `"extra": true` em `videos.json`, fica no fim da lista `videos` da aula e nunca entra em tarefa do plano. `duracao` (`"27:34"`) aparece na lista, e `obs` é um aviso curto embaixo.
   - **Próxima aula** é a próxima tarefa do dia, a mesma do botão grande do Hoje; no fim, volta ao Hoje. Aberto pelas *Aulas*, segue os vídeos da mesma aula e depois a próxima aula da matéria.
@@ -511,25 +527,32 @@ Um terceiro tipo de curso: um **plano de 24 semanas (168 dias)**, com as tarefas
   - **Treino:** só as questões que a tarefa do dia indica, sem relógio.
   - **A tela:** o PDF ocupa tudo, menos uma barra fina (voltar, nome, relógio, *Pausar* e *⋯*). O cartão fica no botão flutuante *Cartão · 12/45*. No computador ele abre uma gaveta à direita; no celular, uma folha de baixo, que dá para arrastar. Aberto ou fechado fica lembrado no aparelho (`constante:cederj-cartao`).
   - **No cartão:** uma matéria por vez, com quantas você marcou. *Rever* e *Em branco* filtram a lista. Tocar de novo na letra marcada limpa.
-  - **Teclado:** `C` abre o cartão. Com ele aberto, as setas mudam de questão, `A` a `D` marcam, `R` deixa para rever, `Backspace` limpa e `Esc` fecha.
+  - **Teclado:** `K` abre e fecha o cartão e `Esc` fecha. As setas mudam de questão, `A` a `D` marcam, `R` deixa para rever e `Backspace` limpa, com o cartão aberto ou fechado (o botão diz a questão atual). Depois de um clique no PDF, o teclado volta sozinho para a página (`Provas.devolverFoco`).
   - **PDF:** cada prova já vem no site (`provas/2023.1.pdf`...). No computador, quem mostra é o leitor do navegador. No celular, em tela pequena ou de toque, é o PDF.js (`vendor/pdfjs/`), com zoom de pinça. PDF e leitor só baixam quando a prova abre, e depois disso funcionam sem internet. Em *⋯*: o PDF em outra aba, o link oficial, *Usar outro PDF do meu computador* (fica só neste navegador), a fonte e *Finalizar a prova*.
   - **Fonte:** as provas são públicas, do Cecierj/Consórcio Cederj. Para retirar as cópias, apague `provas/` e deixe `provasNoSite: {}` em `cursos/cederj/curso.js`: a tela volta ao link oficial.
-  - **Resultado:** pontos (de 63), tempo, meta, nota da redação em 3 critérios, total de 100, acerto por matéria e assunto, e as erradas com as aulas para rever. Avisa quando zerou algo que elimina.
+  - **Resultado:** pontos (de 63), os das específicas (de 30) e os das gerais (de 33), tempo, meta, nota da redação em 3 critérios, nota final estimada, veredito, acerto por matéria e assunto, e as erradas com as aulas para rever (Matemática e Física primeiro). Questão anulada dá o ponto, com o peso da matéria.
+  - **Nota final estimada:** objetiva + redação × 0,37. Sem a redação, o site mostra a faixa possível. Com até 31 pontos na objetiva, só ela: a redação não seria corrigida.
+  - **Veredito estimado:** compara a nota final com uma **nota de corte estimada**, que NÃO é oficial: 45 + 9 × ln(`candidatosPorVaga`), entre 45 e 85, mais `margemDificuldade`. Os valores ficam em `corte`, no `cursos/cederj/curso.js` (2.33 e 5, que dão 57,6). `notaCorteManual` troca a conta por um número seu. Não há tela para isso. A conta está em *Como foi calculado*.
+  - **Redação do simulado:** todo simulado completo e o diagnóstico têm, logo depois, a redação com o tema daquela prova (tarefa com `doSimulado`). Ao finalizar a prova, ela fica ligada ao resultado, e a nota vale nas duas telas.
+  - **Histórico:** o gráfico mostra a nota final estimada (quando há nota da redação), a objetiva e, dentro dela, os pontos de Matemática e Física. Prova feita mais de uma vez aparece todas as vezes: da segunda em diante, com a etiqueta *Refeita* e a marca vazada no gráfico.
+  - **Meu caminho:** bloco dentro de *Provas feitas*, a partir da primeira prova completa. A conta é o `caminho`, em `js/cederj-correcao.js`, e nada novo é guardado. É a média das 3 últimas notas finais, com pesos 3, 2 e 1, comparada com o corte estimado: 15 ou mais abaixo, *Ainda longe do corte*; de 15 a 5 abaixo, *No caminho, ainda falta*; até 5 para cima ou para baixo, *Perto do corte*; mais que isso, *Acima do corte estimado*. Só a primeira vez de cada prova conta (`Provas.primeiras`): as refeitas ficam fora da média, da tendência, da redação e de *Onde melhorar*. Com menos de 2 provas diferentes, não diz a situação. Não é chance de passar. Também mostra o que elimina, onde você perde mais pontos e a média da redação. Mini-simulados ficam numa linha à parte.
+  - **Copiar resumo do meu desempenho:** copia um texto simples, sem dado pessoal, para colar num bate-papo de IA.
   - **Erros de prova:** vão para o Caderno de erros só quando você manda, como referência. Saem depois de 2 acertos em dias diferentes, no treino, com o PDF aberto.
   - **Onde fica:** a prova no meio, em `constante:cederj-provas` (só neste aparelho). O resultado, em `provas`, dentro de `constante:cederj` (vai na cópia e na nuvem).
-- **Cartões** (`#/cederj/cartoes`): 144 cards próprios, com o motor FSRS e a tela dos cartões do Inglês, sem misturar os dois. O *Cartões* do menu principal continua no Inglês.
+- **Cartões** (`#/cederj/cartoes`): 342 cards próprios, com o motor FSRS e a tela dos cartões do Inglês, sem misturar os dois. O *Cartões* do menu principal continua no Inglês.
   - **Novos:** no máximo 8 por dia (`cardsNovosPorDia`, no `curso.js`), e só das semanas a que o plano já chegou. A tarefa "Revisar os cards do dia" abre essa fila e se conclui sozinha quando ela acaba.
+  - **Tabuada:** no máximo 2 cards novos por dia, e eles vêm primeiro na fila.
   - **Virar card:** depois de errar um exercício. A frente é o enunciado; o verso, a resposta certa e a explicação. Entra no dia seguinte, dentro dos 8. Erro de prova não vira card: fica no caderno, com as aulas para rever.
   - **XP:** 1 por card do deck, só na primeira vez. Card de erro não dá XP.
-- **Redação** (`#/cederj/redacao`): tema, as 4 partes, o texto com relógio, as linhas no papel (menos de 20 zera na prova) e uma lista para conferir.
-  - **Vídeos:** a lista da tela fica em `videos`, no `redacao.json`, na ordem de aprender. O campo `apoio` da tarefa de redação, no `roadmap.json`, é uma lista de ids: os *Vídeos de apoio* daquele domingo, na mesma ordem da lista geral. A lista abre em *Aulas > Redação* e no link *Ver todos os vídeos de redação*. O apoio não é tarefa e não muda os minutos do dia.
+- **Redação** (`#/cederj/redacao`): 24 redações no plano, cada uma com um tema diferente, e 26 temas para treinar, um guia para o tema do dia, repertório seguro, um modelo comentado, as 4 partes, o texto com relógio, as linhas no papel (menos de 20 zera na prova) e uma lista para conferir.
+  - **Vídeos:** a lista da tela fica em `videos`, no `redacao.json`, na ordem de aprender. O campo `apoio` da tarefa de redação, no `roadmap.json`, é uma lista de ids: os *Vídeos de apoio* daquele domingo, na mesma ordem da lista geral. As redações do diagnóstico e dos simulados também têm o seu. A lista abre em *Aulas > Redação* e no link *Ver todos os vídeos de redação*. O apoio não é tarefa e não muda os minutos do dia.
   - **Copiar para corrigir** põe o tema, o texto e os 3 critérios na área de transferência. O site não envia nada: você cola onde quiser e anota a nota.
   - A nota da redação de uma prova é a mesma do resultado dela.
 - **Conquistas:** 11, por progresso de verdade. As regras estão em `conquistas`, no `curso.js`, e quem confere é `RegrasCederj` (`js/cederj-dados.js`). Não dão XP, só aparecem para quem usa o curso e não vão para o perfil público.
 - **Datas:** inscrição, isenção e prova, no *Ver mais* do Hoje. São só lembretes para marcar: o site não avisa.
-- **Depois de uma prova:** nos 6 dias seguintes, o Hoje mostra *Revisar o que errou*, com as aulas e os erros, até não sobrar nada para o dia.
+- **Depois de uma prova:** nos 6 dias seguintes, o Hoje mostra *Revisar o que errou*, com as aulas (Matemática e Física primeiro), os pontos perdidos nas gerais e os erros, até não sobrar nada para o dia.
 - **Ajustes do curso:** a data de início, a data da prova e a retenção dos cards. Mudar o início move o plano inteiro.
-- **Dados:** o progresso fica em `constante:cederj` e vai na cópia de segurança e na nuvem (dois aparelhos se juntam por união). A sessão no meio (`constante:cederj-andamento`) fica só no aparelho.
+- **Dados:** o formato está na versão 18 (`VERSAO_DADOS_CEDERJ`, só do Cederj). Ao abrir um progresso mais antigo, o site guarda uma cópia (`constante:cederj-copia:`), confere os totais e só então grava. O progresso fica em `constante:cederj` e vai na cópia de segurança e na nuvem (dois aparelhos se juntam por união). A sessão no meio (`constante:cederj-andamento`) fica só no aparelho.
 - **Mudar o conteúdo:** edite o `.json` em `cursos/cederj/` sem mexer nos `id` e troque o resumo dele em `arquivos`, no `curso.js`. Sem isso, o navegador continua usando o arquivo antigo.
 
 ## Adicionar um curso
