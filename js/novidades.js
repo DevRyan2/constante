@@ -32,6 +32,11 @@
 
 const NOVIDADES = [
   {
+    dia: '2026-12-28', itens: [
+      { versao: 149, titulo: 'Cartões do Cederj por aula', destaque: 1, texto: 'Aparecem depois de cada aula. No domingo, você revisa tudo.', ir: '#/cederj/cartoes' },
+    ],
+  },
+  {
     dia: '2026-12-27', itens: [
       { versao: 145, titulo: 'Meu caminho no Cederj', destaque: 1, texto: 'Sua média nos simulados e quanto falta para o corte estimado.', ir: '#/cederj/provas' },
       { versao: 144, titulo: 'Nota final no simulado', destaque: 2, texto: 'O simulado do Cederj tem redação e nota final estimada.', ir: '#/cederj/provas' },

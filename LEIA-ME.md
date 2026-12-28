@@ -540,8 +540,11 @@ Um terceiro tipo de curso: um **plano de 24 semanas (168 dias)**, com as tarefas
   - **Erros de prova:** vão para o Caderno de erros só quando você manda, como referência. Saem depois de 2 acertos em dias diferentes, no treino, com o PDF aberto.
   - **Onde fica:** a prova no meio, em `constante:cederj-provas` (só neste aparelho). O resultado, em `provas`, dentro de `constante:cederj` (vai na cópia e na nuvem).
 - **Cartões** (`#/cederj/cartoes`): 342 cards próprios, com o motor FSRS e a tela dos cartões do Inglês, sem misturar os dois. O *Cartões* do menu principal continua no Inglês.
-  - **Novos:** no máximo 8 por dia (`cardsNovosPorDia`, no `curso.js`), e só das semanas a que o plano já chegou. A tarefa "Revisar os cards do dia" abre essa fila e se conclui sozinha quando ela acaba.
-  - **Tabuada:** no máximo 2 cards novos por dia, e eles vêm primeiro na fila.
+  - **Um card, uma aula:** o card aparece depois que você estuda a aula dele, ou seja, com a tarefa *Ler a mini-aula* feita. No domingo, você revisa tudo que já estudou. Desmarcar a tarefa esconde os cards ainda não estudados; os outros ficam, com o histórico.
+  - **Cards de hoje** (última tarefa do dia, de segunda a sábado): só cards novos, no máximo 8 por dia (`cardsNovosPorDia`, no `curso.js`). São os das aulas de hoje e os que ficaram pendentes, a aula mais antiga primeiro. A tarefa se conclui sozinha quando a fila acaba. Sem cards, o site avisa e é só concluir: o dia conta igual.
+  - **Revisão da semana** (última tarefa do domingo, `"acumulada": true` no `roadmap.json`): os cards da semana 1 até a atual, do mais esquecido ao mais firme, pela conta do FSRS. A sessão tem 2 cards por minuto da tarefa: 40 nos domingos comuns e 20 na semana 1 e nos domingos de simulado. O resto fica para o domingo seguinte. Na semana 24, ela é a última revisão, na véspera da prova.
+  - **Aba Cartões:** a fila completa, em qualquer dia: os novos liberados e as revisões que venceram.
+  - **Tabuada:** só depois da aula *Multiplicar e montar a tabuada*, com no máximo 2 cards novos por dia.
   - **Virar card:** depois de errar um exercício. A frente é o enunciado; o verso, a resposta certa e a explicação. Entra no dia seguinte, dentro dos 8. Erro de prova não vira card: fica no caderno, com as aulas para rever.
   - **XP:** 1 por card do deck, só na primeira vez. Card de erro não dá XP.
 - **Redação** (`#/cederj/redacao`): 24 redações no plano, cada uma com um tema diferente, e 26 temas para treinar, um guia para o tema do dia, repertório seguro, um modelo comentado, as 4 partes, o texto com relógio, as linhas no papel (menos de 20 zera na prova) e uma lista para conferir.

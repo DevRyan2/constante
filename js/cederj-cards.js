@@ -8,14 +8,22 @@
    com gaveta própria: DadosCederj.dados().cartoes. Nada daqui mexe no Inglês.
 
    De onde vêm os cards:
-     'c-m01-01'  o deck do curso (cursos/cederj/cards.json). Cada um só entra
-                 quando o plano chega na semana dele. Os da tabuada têm também
-                 o dia (campo "dia"): 2 por dia, desde o primeiro. Os de uma aula
-                 avançada (opcional), só depois que você começa a aula.
+     'c-m01-01'  o deck do curso (cursos/cederj/cards.json). Cada um é de uma
+                 aula (campo "aula") e só aparece depois que ela foi lida: a tarefa
+                 "Ler a mini-aula" feita. Desmarcar a tarefa esconde os que ainda
+                 não foram estudados; os estudados continuam, com o histórico.
+                 Os da tabuada (campo "dia") vão de 2 em 2 por dia.
      'e-m01-03'  um exercício que você errou e virou card: a frente é o
                  enunciado, o verso é a resposta certa e a explicação. Entra no
                  dia seguinte, antes dos do deck. Erro de prova não vira card: o
                  site não tem o enunciado.
+   Três filas (fila(modo)):
+     'dia'     a tarefa "Cards de hoje": só cards novos, das aulas lidas hoje e
+               os que ficaram pendentes de outros dias, mais os que ainda estão
+               sendo aprendidos
+     'semana'  a tarefa do domingo ("acumulada" no roadmap.json): o que já foi
+               liberado da semana 1 até a dela, do mais esquecido ao mais firme
+     'tudo'    a aba Cartões: as revisões que venceram e os novos
    No máximo CursoCederj.cardsNovosPorDia novos por dia, juntando os dois.
    ===================================================================== */
 
@@ -45,35 +53,60 @@ const CardsCederj = {
   },
   deErros() { return Object.keys(this.todos()).filter(id => id.startsWith('e-') && this.get(id)); },
 
-  // Quais do deck já podem aparecer.
+  // Quando a aula de um card foi lida: a marca da primeira tarefa de estudo dela que está feita. null: ainda não.
+  leitura(aula) {
+    return (PlanoCederj.leituras[aula] || []).filter(id => DadosCederj.tarefaFeita(id)).map(id => DadosCederj.dados().tarefas[id]).sort((a, b) => a.em - b.em)[0] || null;
+  },
+  // Quais do deck já podem aparecer: as aulas lidas há mais tempo primeiro e, no mesmo dia, a ordem do plano.
   liberados() {
-    const s = PlanoCederj.situacao(), semana = PlanoCederj.semanaAtual(), dia = s.tipo === 'antes' ? -1 : s.tipo === 'atrasado' ? s.de : s.i, aberta = {};
-    return PlanoCederj.cards.filter(c => c.semana <= semana && (c.dia ?? 0) <= dia && (!PlanoCederj.porAula[c.aula]?.opcional || (aberta[c.aula] ??= PlanoCederj.comecou(c.aula))));
+    const lida = Object.fromEntries(PlanoCederj.aulas.map(a => [a.id, this.leitura(a.id)?.dia]));
+    return PlanoCederj.cards.filter(c => lida[c.aula]).sort((a, b) => lida[a.aula].localeCompare(lida[b.aula]) || PlanoCederj.ordemDaAula[a.aula] - PlanoCederj.ordemDaAula[b.aula]);
+  },
+  // A semana de um card, para a revisão do domingo: a da aula. Estudado antes de a aula ser lida (regra antiga): a que ele tinha.
+  semana(id) {
+    const c = this.get(id);
+    return !c ? 99 : c.semana && !this.leitura(c.aula) ? c.semana : PlanoCederj.porAula[c.aula]?.semana || 1;
   },
 
-  /* ---------- a fila de hoje ---------- */
+  /* ---------- as filas ---------- */
 
   dia: ms => chaveDia(new Date(ms)),
   novosHoje() { const hoje = chaveDia(); return Object.values(this.todos()).filter(x => x.r && this.dia(x.inicio) === hoje).length; },
-  fila() {
-    const hoje = chaveDia(), fim = dataDaChave(somarDias(hoje, 1)).setHours(0, 0, 0, 0), aprendendo = [], revisoes = [], x = this.todos();
+  // t: a tarefa do domingo, no modo 'semana'.
+  fila(modo = 'tudo', t = null) {
+    const hoje = chaveDia(), fim = dataDaChave(somarDias(hoje, 1)).setHours(0, 0, 0, 0), aprendendo = [], revisoes = [], x = this.todos(), cedo = (a, b) => a.vence - b.vence;
+    const domingo = modo === 'semana', ate = domingo ? PlanoCederj.porDia[t.doDia].semana : 0, daSemana = id => !domingo || this.semana(id) <= ate;
     for (const [id, { r }] of Object.entries(x)) {
-      if (!r || !this.get(id)) continue;
-      if (r.e !== 'revisao') aprendendo.push({ id, vence: r.vence }); else if (r.vence < fim) revisoes.push({ id, vence: r.vence });
+      if (!r || !this.get(id) || !daSemana(id)) continue;
+      if (domingo) { if (this.dia(r.ultima) < hoje) revisoes.push({ id, vence: r.vence }); else if (r.e !== 'revisao') aprendendo.push({ id, vence: r.vence }); }   // vale antes do prazo também, uma vez por dia
+      else if (modo === 'dia') { if (r.e === 'aprendendo') aprendendo.push({ id, vence: r.vence }); }
+      else if (r.e !== 'revisao') aprendendo.push({ id, vence: r.vence }); else if (r.vence < fim) revisoes.push({ id, vence: r.vence });
     }
     const erros = this.deErros().filter(id => !x[id].r && this.dia(x[id].criado) < hoje).sort((a, b) => x[a].criado - x[b].criado);
-    // Os da tabuada (com "dia") vêm primeiro, no máximo 2 por dia, mesmo com atraso.
-    const livres = this.liberados().filter(c => !x[c.id]?.r), daTabuada = PlanoCederj.cards.filter(c => c.dia != null && x[c.id]?.r && this.dia(x[c.id].inicio) === hoje).length;
-    const deck = [...livres.filter(c => c.dia != null).slice(0, Math.max(0, 2 - daTabuada)), ...livres.filter(c => c.dia == null).sort((a, b) => a.semana - b.semana)].map(c => c.id);
-    const cedo = (a, b) => a.vence - b.vence, esperando = [...erros, ...deck];
-    return { aprendendo: aprendendo.sort(cedo), revisoes: revisoes.sort(cedo), novos: esperando.slice(0, Math.max(0, CursoCederj.cardsNovosPorDia - this.novosHoje())).map(id => ({ id })), esperando: esperando.length };
+    // Os da tabuada (com "dia"): no máximo 2 por dia, mesmo com atraso.
+    let tabuada = 2 - PlanoCederj.cards.filter(c => c.dia != null && x[c.id]?.r && this.dia(x[c.id].inicio) === hoje).length;
+    const livres = this.liberados().filter(c => !x[c.id]?.r), esperando = [...erros, ...livres.map(c => c.id)].filter(daSemana);
+    const podem = esperando.filter(id => PlanoCederj.porCard[id]?.dia == null || tabuada-- > 0);
+    let novos = podem.slice(0, Math.max(0, CursoCederj.cardsNovosPorDia - this.novosHoje())), sobra = 0;
+    if (domingo) {
+      // A sessão tem um tamanho: 2 cards por minuto da tarefa, contando os que já foram vistos hoje. O resto fica para o outro domingo.
+      const cabem = Math.max(0, t.minutos * 2 - this.vistosHoje()), total = revisoes.length + novos.length;
+      this.maisEsquecidos(revisoes); revisoes.splice(cabem); novos = novos.slice(0, cabem - revisoes.length); sobra = total - revisoes.length - novos.length;
+    } else revisoes.sort(cedo);
+    return { modo, aprendendo: aprendendo.sort(cedo), revisoes, novos: novos.map(id => ({ id })), esperando: esperando.length, sobra };
+  },
+  // Do que você mais provavelmente esqueceu (a chance de lembrar que o FSRS calcula, de 5 em 5%) ao mais firme. Empate: o que você mais errou e, depois, o mais antigo.
+  maisEsquecidos(lista) {
+    const x = this.todos(), agora = Date.now(), chance = new Map(lista.map(({ id }) => [id, Math.round(FSRS.R(x[id].r, agora) * 20)]));
+    return lista.sort((a, b) => chance.get(a.id) - chance.get(b.id) || x[b.id].r.lapsos - x[a.id].r.lapsos || x[a.id].r.ultima - x[b.id].r.ultima);
   },
   // A mesma ordem do Inglês: o que está aprendendo e já venceu, revisões com novos no meio e, no fim, o que vence em até 20 minutos.
-  proximo(agora = Date.now()) {
-    const f = this.fila(), { revisoes: rev, novos: nov } = f, venceu = f.aprendendo.find(i => i.vence <= agora);
+  // No domingo, os novos ficam para o fim: primeiro o que está mais esquecido.
+  proximo(modo, t, agora = Date.now()) {
+    const f = this.fila(modo, t), { revisoes: rev, novos: nov } = f, venceu = f.aprendendo.find(i => i.vence <= agora);
     if (venceu) return venceu.id;
     if (rev.length || nov.length) {
-      const cada = nov.length ? Math.max(1, Math.floor(rev.length / nov.length)) : Infinity;
+      const cada = modo === 'semana' ? Infinity : nov.length ? Math.max(1, Math.floor(rev.length / nov.length)) : Infinity;
       return (nov.length && (!rev.length || this.vistosHoje() % (cada + 1) === cada) ? nov : rev)[0].id;
     }
     return f.aprendendo.find(i => i.vence <= agora + 20 * 60000)?.id || null;
@@ -111,21 +144,36 @@ const CardsCederj = {
 /* ---------- a sessão ---------- */
 
 const SessaoCards = { id: null, virado: false, feitos: 0, tarefa: '', limpar() { Object.assign(this, { id: null, virado: false }); }, sair() { this.limpar(); this.feitos = 0; this.tarefa = ''; CardsCederj.desfazer = null; } };
-// A tarefa que esta sessão cumpre: a que abriu a tela ou, pela aba Cartões, a de hoje que ainda falta.
+// A tarefa que esta sessão cumpre: a que abriu a tela ou, pela aba Cartões, a de hoje que ainda falta. A do domingo só pela tarefa.
+const ehDeCards = t => t?.tipo === 'cards' && Cederj.como(t)[2] === 'revisar';
 function tarefaDosCards() {
   const s = PlanoCederj.situacao(), hoje = s.tipo === 'dia' ? PlanoCederj.tarefasDe(PlanoCederj.dias[s.i]) : [];
-  return Cederj.tarefaAberta() || PlanoCederj.tarefa(SessaoCards.tarefa) || hoje.find(t => Cederj.como(t)[2] === 'revisar' && !DadosCederj.tarefaFeita(t.id)) || null;
+  return Cederj.tarefaAberta() || PlanoCederj.tarefa(SessaoCards.tarefa) || hoje.find(t => ehDeCards(t) && !t.acumulada && !DadosCederj.tarefaFeita(t.id)) || null;
 }
+// Que fila esta tela mostra. "Dia ruim" (r1): 10 minutos do que houver.
+const modoDosCards = t => !rota().tarefa || !ehDeCards(t) || /r1$/.test(t.id) ? 'tudo' : t.acumulada ? 'semana' : 'dia';
+// Falta ler alguma aula de hoje? Os cards dela ainda vão chegar, então a tarefa não se conclui sozinha.
+const faltaLer = t => ehDeCards(t) && !t.acumulada && !/r1$/.test(t.id) && PlanoCederj.tarefasDe(PlanoCederj.porDia[t.doDia]).some(x => x.tipo === 'aula' && !DadosCederj.tarefaFeita(x.id));
+// "Cards de hoje: Somar direito". Com cards de vários assuntos, só "Cards de hoje". Fora do dia de hoje, o nome que está no plano.
+function nomeDosCards(t) {
+  if (!ehDeCards(t) || t.acumulada || /r1$/.test(t.id) || !Cederj.ehHoje(t.doDia)) return t.texto;
+  const hoje = chaveDia(), x = CardsCederj.todos(), f = CardsCederj.fila('dia'), ids = [...f.novos, ...f.aprendendo].map(i => i.id), feitos = Object.keys(x).filter(id => x[id].r && CardsCederj.dia(x[id].inicio) === hoje);
+  const aulas = new Set([...[...ids, ...feitos].map(id => CardsCederj.get(id)?.aula), ...PlanoCederj.porDia[t.doDia].tarefas.filter(y => y.tipo === 'aula').map(y => y.aula)].filter(Boolean));
+  return `Cards de hoje${aulas.size === 1 ? `: ${PlanoCederj.porAula[[...aulas][0]].titulo}` : ''}`;
+}
+const SEM_CARDS = 'Hoje não há cartões novos: eles aparecem depois que você estuda cada aula.';
+// A tarefa de cards deste dia está sem nenhum card agora?
+const semCards = t => { if (!ehDeCards(t) || /r1$/.test(t.id)) return false; const f = CardsCederj.fila(t.acumulada ? 'semana' : 'dia', t); return !f.novos.length && !f.aprendendo.length && !f.revisoes.length; };
 const textoDoCard = (texto, classe) => `<p class="${classe} ${texto.length > 40 ? 'cj-longo' : ''}">${linhas(texto)}</p>`;
 
 function telaCederjRevisar() {
-  const t = tarefaDosCards(), f = CardsCederj.fila(), voltar = rota().tarefa && t ? Cederj.voltar(t) : Cederj.base('cartoes');
+  const t = tarefaDosCards(), modo = modoDosCards(t), f = CardsCederj.fila(modo, t), voltar = rota().tarefa && t ? Cederj.voltar(t) : Cederj.base('cartoes');
   SessaoCards.tarefa = t?.id;   // concluída no meio do caminho, continua sendo ela
   const topo = conteudo => `<header class="estudo-topo"><a class="botao-icone" href="${voltar}" aria-label="Sair dos cards">${icone('voltar')}</a>${conteudo}</header>`;
   const desfazer = CardsCederj.desfazer ? `<button class="botao-icone" data-acao="cederjCardDesfazer" aria-label="Desfazer a última resposta (Z)" data-dica="Desfazer (Z)">${icone('desfazer')}</button>` : '';
-  if (!SessaoCards.id || !CardsCederj.get(SessaoCards.id)) { SessaoCards.limpar(); SessaoCards.id = CardsCederj.proximo(); }
+  if (!SessaoCards.id || !CardsCederj.get(SessaoCards.id)) { SessaoCards.limpar(); SessaoCards.id = CardsCederj.proximo(modo, t); }
   const { id, virado } = SessaoCards;
-  if (!id) return topo(`<span class="espaco"></span>${desfazer}`) + fimDosCards(t);
+  if (!id) return topo(`<span class="espaco"></span>${desfazer}`) + fimDosCards(t, f);
   const c = CardsCederj.get(id), n = [f.novos.length, f.aprendendo.length, f.revisoes.length], cabeca = `<div class="card-head"><span class="mode-badge mode-recognition">${esc(CursoCederj.materias[c.materia].toUpperCase())}</span>${c.detalhe ? `<span class="level-badge cj-detalhe">${esc(c.detalhe)}</span>` : ''}</div>`;
   const contadores = `<p class="estudo-contadores" aria-label="Faltam ${n[0]} novos, ${n[1]} aprendendo e ${n[2]} revisões"><span class="n-novo">${n[0]}</span><span class="n-aprendendo">${n[1]}</span><span class="n-revisao">${n[2]}</span></p>`;
   return `${topo(`${contadores}<span class="espaco"></span>${desfazer}`)}
@@ -138,23 +186,26 @@ function telaCederjRevisar() {
     <div class="ci-base paleta-ingles">${virado ? botoesNota(CardsCederj.previsao(id), 'cederjCardResponder') : '<button class="ci-virar" data-acao="cederjCardVirar">Mostrar a resposta <kbd>Espaço</kbd></button>'}
       <p class="ci-teclas">${virado ? 'Teclas: 1 Errei · 2 Difícil · 3 Bom · 4 Fácil · Z desfaz' : 'Espaço ou toque no card para virar'}</p>${!virado && SessaoCards.feitos && t?.id.endsWith('r1') ? `<p><button class="link" data-acao="cederjConcluir" data-id="${t.id}">Parar por aqui</button></p>` : ''}</div>`;   // no "Dia ruim" são só 10 minutos
 }
-function fimDosCards(t) {
-  const amanha = CardsCederj.amanha(), fez = SessaoCards.feitos || CardsCederj.vistosHoje(), antes = PlanoCederj.situacao().tipo === 'antes';
+function fimDosCards(t, f) {
+  const amanha = CardsCederj.amanha(), fez = SessaoCards.feitos || CardsCederj.vistosHoje(), { modo } = f, venceram = modo === 'dia' ? CardsCederj.fila().revisoes.length : 0;
+  const texto = modo === 'semana' ? (f.sobra ? `Por hoje chega. ${f.sobra === 1 ? 'Ficou 1 card' : `Ficaram ${f.sobra} cards`} para a próxima revisão.` : fez ? 'Você reviu tudo o que já estudou.' : 'Ainda não há cards para rever: eles aparecem depois que você estuda cada aula.')
+    : modo === 'dia' ? (t && faltaLer(t) ? 'Os cards da aula de hoje aparecem depois que você lê a mini-aula.' : SessaoCards.feitos || CardsCederj.novosHoje() ? 'No domingo você revisa tudo que já estudou.' : `${SEM_CARDS} Pode concluir: o dia e a sequência contam igual.`)
+    : `Amanhã ${amanha ? `${amanha === 1 ? 'volta' : 'voltam'} ${plural(amanha, 'card', 'cards')}` : 'não volta nenhum'}.`;
   return `<section class="cartao ingles-fim cj-fim-cards" role="status"><span class="ingles-fim-desenho" aria-hidden="true">${desenhoFimIngles()}</span>
-    <h1>${fez ? 'Cards de hoje feitos' : 'Nenhum card para hoje'}</h1>
-    <p>${antes ? 'Os cards entram junto com a semana 1 do plano.' : `Amanhã ${amanha ? `${amanha === 1 ? 'volta' : 'voltam'} ${plural(amanha, 'card', 'cards')}` : 'não volta nenhum'}.`}</p></section>
+    <h1>${modo === 'semana' ? (fez ? 'Revisão da semana feita' : 'Nada para rever ainda') : (modo === 'dia' ? SessaoCards.feitos || CardsCederj.novosHoje() : fez) ? 'Cards de hoje feitos' : 'Nenhum card para hoje'}</h1>
+    <p>${texto}</p>${venceram ? `<p class="miudo">${venceram === 1 ? '1 card de outro dia já pode ser revisto' : `${venceram} cards de outros dias já podem ser revistos`}. Se quiser, <a class="link" href="${Cederj.base('cartoes')}">reveja na aba Cartões</a>. Senão, eles voltam no domingo.</p>` : ''}</section>
     <div class="cj-seguir">${t ? seguirCederj(t) : `<a class="botao principal grande" href="${Cederj.base('cartoes')}">${icone('certo')}Pronto</a>`}</div>`;
 }
 
 /* ---------- a aba Cartões ---------- */
 
 function telaCederjCartoes() {
-  const f = CardsCederj.fila(), total = f.aprendendo.length + f.revisoes.length + f.novos.length, n = CardsCederj.numeros(), semana = PlanoCederj.semanaAtual(), amanha = CardsCederj.amanha();
+  const f = CardsCederj.fila(), total = f.aprendendo.length + f.revisoes.length + f.novos.length, n = CardsCederj.numeros(), amanha = CardsCederj.amanha();
   const x = CardsCederj.todos(), erros = CardsCederj.deErros().sort((a, b) => x[b].criado - x[a].criado);
-  return `${tituloCederj('Cartões', semana ? `${n.liberados} de ${n.total} liberados. Os outros chegam com as semanas do plano.` : `${n.total} cards. Eles entram junto com a semana 1 do plano.`)}
+  return `${tituloCederj('Cartões', `${n.liberados} de ${n.total} liberados. Eles aparecem depois que você estuda cada aula; no domingo você revisa tudo que já estudou.`)}
     <section class="cartao ingles-hoje cj-cards-hoje"><h2>${total ? `${plural(total, 'card', 'cards')} para hoje` : CardsCederj.vistosHoje() ? 'Cards de hoje feitos' : 'Nenhum card para hoje'}</h2>
       ${total ? `<dl class="trio">${numeroIngles(f.novos.length, 'Novos', 'n-novo')}${numeroIngles(f.aprendendo.length, 'Aprendendo', 'n-aprendendo')}${numeroIngles(f.revisoes.length, 'Revisões', 'n-revisao')}</dl>
-        <a class="botao principal grande" href="${Cederj.base('revisar')}">${icone('iniciar')}Revisar agora</a>` : semana ? `<p class="suave">Amanhã ${amanha ? `${amanha === 1 ? 'volta' : 'voltam'} ${plural(amanha, 'card', 'cards')}` : 'não volta nenhum'}.</p>` : `<p class="suave">O plano começa em ${diaPorExtenso(PlanoCederj.data(0))}.</p>`}
+        <a class="botao principal grande" href="${Cederj.base('revisar')}">${icone('iniciar')}Revisar agora</a>` : `<p class="suave">${n.liberados ? `Amanhã ${amanha ? `${amanha === 1 ? 'volta' : 'voltam'} ${plural(amanha, 'card', 'cards')}` : 'não volta nenhum'}.` : 'Leia a primeira mini-aula do plano para liberar os cards dela.'}</p>`}
       <p class="miudo suave">Até ${CursoCederj.cardsNovosPorDia} novos por dia.${f.esperando > f.novos.length ? ` ${plural(f.esperando - f.novos.length, 'liberado espera', 'liberados esperam')} a vez.` : ''}</p></section>
     ${verMais([
     n.materias.length && `<section class="cartao"><h2>Aprendidos por matéria</h2><ul class="ranking">${n.materias.map(m => `<li><div class="linha"><span>${esc(m.nome)}</span><b>${m.firmes} de ${m.total}</b></div>${barra(m.firmes / m.total * 100, `Aprendidos em ${m.nome}`)}</li>`).join('')}</ul></section>`,
@@ -183,8 +234,8 @@ const AcoesDosCards = {
     if (!SessaoCards.id || !SessaoCards.virado) return;
     const t = tarefaDosCards();
     CardsCederj.responder(SessaoCards.id, Number(nota));
-    SessaoCards.feitos++; SessaoCards.limpar(); SessaoCards.id = CardsCederj.proximo();
-    if (!SessaoCards.id && t) Cederj.concluir(t.id);
+    SessaoCards.feitos++; SessaoCards.limpar(); SessaoCards.id = CardsCederj.proximo(modoDosCards(t), t);
+    if (!SessaoCards.id && t && !faltaLer(t)) Cederj.concluir(t.id);
     const eventos = Progresso.verificar();
     desenhar();
     if (eventos.length) Interface.comemorar(eventos);

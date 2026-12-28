@@ -133,7 +133,7 @@ function contagemDaProva() {
   return n > 0 ? `${n === 1 ? 'Falta' : 'Faltam'} <b>${plural(n, 'dia', 'dias')}</b> para a prova, em ${quando}` : n === 0 ? `<b>A prova é hoje</b>${estimada ? ' (data estimada)' : ''}` : `A prova foi em ${quando}`;
 }
 // "no papel" vira a dica embaixo da questão (dicaDoPapel).
-const nomeDaTarefa = t => t.tipo === 'recordar' ? `Escrever de cabeça: ${PlanoCederj.porAula[t.aula]?.titulo || ''}` : ['exercicios', 'treino'].includes(t.tipo) ? t.texto.replace(/ no papel\b/, '') : t.texto;
+const nomeDaTarefa = t => t.tipo === 'recordar' ? `Escrever de cabeça: ${PlanoCederj.porAula[t.aula]?.titulo || ''}` : ['exercicios', 'treino'].includes(t.tipo) ? t.texto.replace(/ no papel\b/, '') : nomeDosCards(t);   // cards: js/cederj-cards.js
 
 // O fim de uma tarefa: um botão só, já apontado para a próxima. Sem próxima, o dia está feito.
 function seguirCederj(t) {
@@ -162,7 +162,7 @@ function cartaoDaTarefa(dia, { hoje = true } = {}) {
   }
   const [ic, botao] = Cederj.como(t);
   return `<section class="cartao passo"><div class="passo-topo"><h2>Próxima tarefa</h2><span class="suave">${t.minutos} min</span></div>
-    <div class="passo-corpo"><div class="passo-texto"><h3>${esc(nomeDaTarefa(t))}</h3><p class="suave">${esc(ruim ? 'Dia mais leve: só isto e está feito.' : `${CursoCederj.materias[dia.materia] || ''}: ${dia.titulo}`)}</p></div>
+    <div class="passo-corpo"><div class="passo-texto"><h3>${esc(nomeDaTarefa(t))}</h3><p class="suave">${esc(ruim ? 'Dia mais leve: só isto e está feito.' : hoje && !t.acumulada && semCards(t) && !faltaLer(t) ? SEM_CARDS : `${CursoCederj.materias[dia.materia] || ''}: ${dia.titulo}`)}</p></div>
       <div class="passo-botao"><a class="botao principal grande" href="${esc(Cederj.link(t))}">${icone(ic)}${botao}</a></div></div>
     ${hoje ? `<div class="acoes">${ruim ? `<button class="botao" data-acao="cederjDiaNormal" data-id="${dia.id}">Voltar ao dia completo</button>` : `<button class="botao" data-acao="cederjDiaRuim" data-id="${dia.id}">${icone('lua')}Dia ruim</button>`}</div>` : ''}</section>`;
 }

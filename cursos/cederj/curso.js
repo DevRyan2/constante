@@ -44,7 +44,7 @@ const CursoCederj = {
     quimica: 'Química', ingles: 'Inglês', redacao: 'Redação', revisao: 'Revisão', simulado: 'Simulado', prova: 'Prova',
   },
   pasta: 'cursos/cederj/',
-  arquivos: { roadmap: '6a9eebdbf5', aulas: 'c3b24e32c8', exercicios: 'c04c859d45', testes: 'a5a1d82eee', videos: '4a27f56157', provas: 'ec9a5fe60f', cards: '87905ae3fe', redacao: 'f1f8dff55e' },
+  arquivos: { roadmap: '834bb772b9', aulas: 'c3b24e32c8', exercicios: 'c04c859d45', testes: 'a5a1d82eee', videos: '4a27f56157', provas: 'ec9a5fe60f', cards: '87905ae3fe', redacao: 'f1f8dff55e' },
 
   // Os cadernos de prova que já vêm no site: provas/2023.1.pdf... O valor é um resumo do arquivo (trocou o PDF? troque o resumo).
   // Para retirar as cópias do site: apague a pasta provas/ e deixe provasNoSite: {}. A tela volta sozinha ao link oficial e ao "Carregar PDF".

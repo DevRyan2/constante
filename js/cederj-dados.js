@@ -309,7 +309,7 @@ const AndamentoCederj = {
 
 const PlanoCederj = {
   pronto: false, erro: '', pedido: null,
-  semanas: [], dias: [], tarefas: {}, aulas: [], porAula: {}, questoes: {}, daAula: {}, testes: {}, videos: {}, provas: {}, cards: [], porCard: {}, redacao: { estrutura: [], checklist: [], temas: [], videos: [] },
+  semanas: [], dias: [], tarefas: {}, aulas: [], porAula: {}, leituras: {}, ordemDaAula: {}, questoes: {}, daAula: {}, testes: {}, videos: {}, provas: {}, cards: [], porCard: {}, redacao: { estrutura: [], checklist: [], temas: [], videos: [] },
 
   // Carrega tudo de uma vez (uns 700 KB, menos de 200 KB pela rede) na primeira tela do curso. O endereço leva o resumo do conteúdo,
   // e o service worker guarda numa caixa própria: depois da primeira vez, funciona sem internet.
@@ -329,6 +329,10 @@ const PlanoCederj = {
     for (const d of this.dias) for (const o of d.opcionais || []) for (const t of o.tarefas) this.tarefas[t.id] = Object.assign(t, { doDia: d.id, opcional: true });
     this.porDia = Object.fromEntries(this.dias.map(d => [d.id, d]));
     this.porAula = Object.fromEntries(aulas.map(a => [a.id, a]));
+    // Aula lida (libera os cards dela: js/cederj-cards.js): a tarefa "Ler a mini-aula". Sem ela no plano, a primeira tarefa da aula. ordemDaAula: onde ela cai no plano.
+    this.leituras = {}; this.ordemDaAula = {};
+    const emOrdem = Object.values(this.tarefas).filter(t => t.aula);
+    for (const a of aulas) { const l = emOrdem.filter(t => t.aula === a.id), ler = l.filter(t => t.tipo === 'aula'); this.leituras[a.id] = (ler.length ? ler : l.slice(0, 1)).map(t => t.id); this.ordemDaAula[a.id] = l.length ? this.porDia[(ler[0] || l[0]).doDia].indice : 999; }
     this.questoes = {}; this.daAula = {};
     for (const q of exercicios) { this.questoes[q.id] = q; (this.daAula[q.aula] ||= []).push(q); }
     for (const t of testes) for (const q of t.questoes) this.questoes[q.id] = Object.assign(q, { teste: t.id });
@@ -370,8 +374,6 @@ const PlanoCederj = {
     if (acabou) return { tipo: 'concluido', i: n - 1, faltou: de < n ? de : null };
     return de < i ? { tipo: 'atrasado', i, de, dias: i - de } : { tipo: 'dia', i, feito: feito(i) };
   },
-  // A semana em que você está (0: o plano ainda não começou). Atrasado: a do dia que ficou para trás.
-  semanaAtual() { const s = this.situacao(); return s.tipo === 'antes' ? 0 : Math.floor((s.tipo === 'atrasado' ? s.de : s.i) / 7) + 1; },
   mudarConfig(novo) { const d = DadosCederj.dados(); d.config = { ...d.config, ...novo, em: Date.now() }; DadosCederj.salvar(); },
   // "Continuar de onde parei": o dia que ficou para trás passa a cair hoje, e os seguintes andam junto.
   continuar(hoje = chaveDia()) {
