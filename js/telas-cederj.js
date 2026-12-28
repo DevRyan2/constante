@@ -195,10 +195,10 @@ function conquistasNoCederj() {
 }
 function maisDoCederj(chave = 'ver-mais-cederj') {
   const erros = Caderno.questoesAbertas().length;
-  return verMais([
+  // Sem a coluna da direita (celular e tela média), o Pomodoro fica logo depois das tarefas, à vista.
+  return `<div class="sem-painel hoje-lista">${cartaoPomodoro({ local: 'hoje' })}</div>` + verMais([
     datasDoCederj(),
     `<div class="sem-painel hoje-fogo">${cartaoFoguinho()}</div>`,
-    cartaoPomodoro({ local: 'hoje' }),
     materiasCederj(),
     erros && `<section class="cartao"><div class="titulo-secao"><h2>Caderno de erros</h2></div><p class="suave">${plural(erros, 'questão esperando', 'questões esperando')} 2 acertos em dias diferentes.</p><p><a class="botao" href="${Cederj.base('erros')}">${icone('caderno')}Refazer os erros</a></p></section>`,
     `<section class="cartao"><h2>Redações</h2><p class="suave">Os seus textos, as notas e os temas das provas.</p><p><a class="botao" href="${Cederj.base('redacao')}">${icone('lapis')}Ver as redações</a></p></section>`,

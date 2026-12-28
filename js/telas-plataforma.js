@@ -89,8 +89,8 @@ function cartaoMeta(curso) {
     <p class="numero">${contar(t.hoje, 'duracao', 'meta-hoje')}</p>${barra(Math.min(100, t.hoje / 60 / meta * 100), 'Meta diária')}
     <p class="miudo">${falta ? `Faltam ${duracao(falta)} de foco, em qualquer curso.` : 'Meta batida. O que vier agora é lucro.'}</p></section>`;
 }
-// Na tela Hoje o Pomodoro grande já está no centro, então o painel não repete.
-const painel = (aba, curso) => `<aside class="painel" aria-label="Resumo do dia"><div class="painel-topo">${Perfil.botao('no-painel')}</div>${['hoje', 'inicio'].includes(aba) || ehCursoPlano(curso) || !mostrarPasso() ? '' : cartaoPassoCurto(curso && !ehCursoCartoes(curso) ? curso : cursoDoPasso())}${cartaoFoguinho()}${aba === 'hoje' ? '' : cartaoPomodoro({ local: 'painel' })}${cartaoMeta(curso)}${aba === 'conquistas' ? '' : cartaoNivel()}</aside>`;
+// Na tela Hoje o Pomodoro grande já está no centro, então o painel não repete. No Cederj o centro é o plano do dia, e o Pomodoro fica aqui.
+const painel = (aba, curso) => `<aside class="painel" aria-label="Resumo do dia"><div class="painel-topo">${Perfil.botao('no-painel')}</div>${['hoje', 'inicio'].includes(aba) || ehCursoPlano(curso) || !mostrarPasso() ? '' : cartaoPassoCurto(curso && !ehCursoCartoes(curso) ? curso : cursoDoPasso())}${cartaoFoguinho()}${aba === 'hoje' && !ehCursoPlano(curso) ? '' : cartaoPomodoro({ local: 'painel' })}${cartaoMeta(curso)}${aba === 'conquistas' ? '' : cartaoNivel()}</aside>`;
 
 /* ---------- moldura: menu lateral, topo e menu do celular ---------- */
 
