@@ -10,9 +10,10 @@ const Paleta = {
   // Tudo que dá para escolher: { grupo, nome, icone, extra, fazer }
   itens() {
     const ir = para => () => { location.hash = para; };
-    const rodando = Pomodoro.p.status === 'rodando', curso = cursoAtual(), prox = Progresso.proximoVideo(curso), seguinte = Progresso.proximo(curso);
+    const rodando = Pomodoro.p.status === 'rodando', curso = cursoAtual(), prox = Progresso.proximoVideo(curso);
+    const alvo = Acoes.cursoParaContinuar(), seguinte = listaDeCursos().includes(alvo) ? Progresso.proximo(alvo) : passoDeAgora(alvo);
     const acoes = [
-      seguinte && mostrarPasso() && { nome: 'Continuar de onde parei', icone: 'iniciar', extra: seguinte.video?.titulo || seguinte.item?.nome, fazer: () => Acoes.continuar() },
+      seguinte && temPasso() && { nome: 'Continuar de onde parei', icone: 'iniciar', extra: videoDaVez(alvo)?.video.titulo || seguinte.video?.titulo || seguinte.item?.nome || seguinte.titulo, fazer: () => Acoes.continuar() },
       { nome: rodando ? 'Pausar o Pomodoro' : 'Iniciar o Pomodoro', icone: rodando ? 'pausar' : 'relogio', extra: 'P', fazer: () => Acoes.pomoAlternar() },
       prox && { nome: 'Marcar a próxima aula como assistida', icone: 'certo', extra: 'M', fazer: () => Acoes.marcarProxima() },
       { nome: 'Trocar tema claro ou escuro', icone: Estado.dados.config.tema === 'escuro' ? 'sol' : 'lua', extra: 'T', fazer: () => Acoes.tema() },

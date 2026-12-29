@@ -66,6 +66,14 @@ const Cederj = {
 
   // O vídeo ou a mini-aula com este id (o que recebe a anotação).
   item: id => PlanoCederj.videos[id] || PlanoCederj.porAula[id] || null,
+  // Fora do curso (Início, Histórico): carrega o conteúdo e desenha de novo. Devolve true enquanto carrega.
+  // Sem internet e sem o conteúdo guardado, desiste até a próxima abertura do site: ficam os textos gerais.
+  trazendo: null,
+  trazer() {
+    if (PlanoCederj.pronto) return false;
+    this.trazendo ??= PlanoCederj.carregar().then(() => { if (!rota().curso && !$('dialog[open]')) desenhar(); }).catch(() => { PlanoCederj.erro = ''; this.semConteudo = true; if (!rota().curso) desenhar(); });
+    return !this.semConteudo;
+  },
   linkDoItem(id) { return this.base(/^[a-z]\d\d$/.test(id) ? 'aula' : 'assistir', id); },
   // Vídeo de verdade toca no player do site; playlist, canal e busca abrem fora e são marcados à mão.
   tocaNoSite: v => v?.tipo === 'video' && tocaAqui(CursoCederj, v),
@@ -104,7 +112,7 @@ const Cederj = {
   // "Marcar como assistido", ou 90% do vídeo visto de verdade: marca o vídeo e a tarefa dele. XP uma vez por vídeo.
   marcarVideo(v, origem) {
     const t = this.tarefaDoVideo(v), antes = DadosCederj.xp();
-    if (t) this.concluir(t.id); else { DadosCederj.viuVideo(v.id); DadosCederj.salvar(); }
+    if (t) this.concluir(t.id); else { DadosCederj.viuVideo(v.id); if (PlanoCederj.videos[v.id]) Historico.marcou(CursoCederj, v); DadosCederj.salvar(); }
     mudou();
     const xp = DadosCederj.xp() - antes;
     Efeitos.aula(origem, xp ? `+${xp} XP` : 'Feito');
@@ -529,13 +537,12 @@ function cartaoCederjNasEstatisticas() {
   return `<section class="cartao c12"><div class="titulo-secao"><h2>${esc(CursoCederj.nome)}</h2><a class="link" href="#/cederj/hoje">Abrir o curso</a></div>
     <dl class="quarteto"><div><dt>Dias do plano feitos</dt><dd>${DadosCederj.diasFeitos()}</dd></div><div><dt>Tarefas feitas</dt><dd>${tarefas}</dd></div><div><dt>Questões respondidas</dt><dd>${decimal(t.length, 0)}</dd></div><div><dt>Acerto</dt><dd>${t.length ? `${decimal(certas / t.length * 100, 0)}%` : '0%'}</dd></div></dl></section>`;
 }
-// Tela inicial do modo simples: se o último estudo foi aqui e ainda há o que fazer hoje, a ação principal é o plano.
-function principalEhCederj() {
-  const uso = DadosCederj.ultimoUso(), s = uso && PlanoCederj.situacao();
-  return Boolean(uso) && uso >= ultimoUsoIngles() && uso >= ultimoUsoVideo() && (s.tipo === 'atrasado' || s.tipo === 'dia' && !s.feito);
+// O "Próximo passo" do Cederj sem vídeo no meio: a próxima tarefa de hoje. Sem o conteúdo carregado, ou com o dia feito ou atrasado, a tela Hoje.
+function passoDoCederj() {
+  Cederj.trazer();
+  const s = PlanoCederj.situacao(), t = PlanoCederj.pronto && s.tipo === 'dia' ? PlanoCederj.proxima(PlanoCederj.dias[s.i]) : null, link = t ? Cederj.link(t) : Cederj.base('hoje');
+  return { link, titulo: t ? nomeDaTarefa(t) : 'Seguir o plano', detalheHtml: `${resumoDoCederj()}.`, botao: `<a class="botao principal grande" href="${esc(link)}">${icone('iniciar')}Continuar</a>` };
 }
-const cartaoPassoCederj = () => `<section class="cartao passo no-inicio"><div class="passo-topo"><h2>Próximo passo</h2><span class="continuar-curso">${iconeCurso(CursoCederj)}${esc(CursoCederj.nome)}</span></div>
-    <div class="passo-corpo"><div class="passo-texto"><h3>Seguir o plano</h3><p class="suave">${resumoDoCederj()}.</p></div><div class="passo-botao"><a class="botao principal grande" href="#/cederj/hoje">${icone('iniciar')}Continuar</a></div></div></section>`;
 
 /* ---------- ações ---------- */
 

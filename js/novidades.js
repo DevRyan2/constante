@@ -33,7 +33,8 @@
 const NOVIDADES = [
   {
     dia: '2026-12-28', itens: [
-      { versao: 149, titulo: 'Cartões do Cederj por aula', destaque: 1, texto: 'Aparecem depois de cada aula. No domingo, você revisa tudo.', ir: '#/cederj/cartoes' },
+      { versao: 151, titulo: 'Continuar de verdade', destaque: 1, texto: 'O Início segue o seu último estudo, e o Cederj está no Histórico.', ir: '#/historico' },
+      { versao: 149, titulo: 'Cartões do Cederj por aula', destaque: 2, texto: 'Aparecem depois de cada aula. No domingo, você revisa tudo.', ir: '#/cederj/cartoes' },
     ],
   },
   {

@@ -21,7 +21,7 @@
 const cursoPct = id => Catalogo.cursos[id] ? Progresso.percentual(Catalogo.cursos[id]) : 0;
 const temConquista = id => Estado.dados.conquistas[id] ? 1 : 0;
 // Em quantos dias você estudou numa faixa de horas. Só conta o que tem hora conhecida: vídeos e focos (o id da sessão é a hora em que ela começou).
-const diasNaFaixa = serve => new Set([...Estado.dados.historico.filter(h => h.origem !== 'antigo').map(h => h.quando), ...Estado.dados.sessoes.filter(s => s.completo).map(s => Number(s.id))]
+const diasNaFaixa = serve => new Set([...Estado.dados.historico.filter(h => !['antigo', 'aberto'].includes(h.origem)).map(h => h.quando), ...Estado.dados.sessoes.filter(s => s.completo).map(s => Number(s.id))]
   .filter(t => t > 1e12 && serve(new Date(t).getHours())).map(t => chaveDia(new Date(t)))).size;
 
 const MEDIDAS = {

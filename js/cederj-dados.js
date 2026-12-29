@@ -289,6 +289,11 @@ const DadosCederj = {
   // A barra do curso: cada dia do plano vale igual.
   percentual(semanas = [1, CursoCederj.semanas]) { return this.diasFeitos(semanas) / ((semanas[1] - semanas[0] + 1) * 7) * 100; },
   ultimoUso() { return Object.entries(this.dados().tarefas).reduce((m, [id, x]) => this.tarefaFeita(id) ? Math.max(m, x.em) : m, 0); },
+  // A última coisa feita no curso, de qualquer tipo. Decide o "Próximo passo" (Historico.atividades). Abrir um vídeo fica no Histórico.
+  ultimaAtividade() {
+    const { videos, ex, cartoes, provas } = this.dados(), maior = l => l.reduce((m, q) => Math.max(m, q || 0), 0);
+    return Math.max(this.ultimoUso(), maior(Object.values(videos).map(x => x.visto)), maior(Object.values(ex).map(x => x.t.at(-1)?.[0])), maior(Object.values(cartoes).map(x => x.r?.ultima)), maior(Object.values(provas).map(x => x.em)));
+  },
 };
 
 // Outra aba mudou o progresso: relê, para uma não gravar por cima da outra.
@@ -342,6 +347,7 @@ const PlanoCederj = {
     this.cards = cards; this.porCard = Object.fromEntries(cards.map(c => [c.id, c])); this.redacao = redacao;
     // Vídeos e mini-aulas guardam anotação e marca do mesmo jeito que os vídeos dos outros cursos (Estado.video).
     for (const x of [...videos, ...aulas]) Object.assign(x, { plano: true, dono: CursoCederj.id, idDono: x.id });
+    for (const v of videos) v.rotulo = v.titulo.length > 60 ? `${v.titulo.slice(0, 58)}…` : v.titulo;   // o título mesmo: "2ª lei de Newton" não vira "Aula 2" (rotuloDoVideo)
     // Os de tipo "video" tocam no player do site: ele pede estes campos (js/player.js). Playlist, canal e busca abrem fora.
     CursoCederj.porId = Object.fromEntries(videos.filter(v => v.tipo === 'video' && this.idDoVideo(v)).map(v => [v.id, Object.assign(v, { youtube: this.idDoVideo(v), ordem: 0, modulo: 0 })]));
     this.pronto = true; this.erro = '';
@@ -404,8 +410,8 @@ const PlanoCederj = {
     for (const d of this.dias) if (!DadosCederj.diaFeito(d.id) && !this.proxima(d)) { DadosCederj.marcar('dias', d.id); mudou = true; }
     if (mudou) DadosCederj.salvar();
   },
-  // Tarefa de vídeo: o vídeo fica assistido junto. Ao reabrir, ele só desmarca se nenhuma outra tarefa feita for dele.
-  concluir(id) { const t = this.tarefa(id); if (!t || DadosCederj.tarefaFeita(id)) return false; DadosCederj.marcar('tarefas', id); if (t.video) DadosCederj.viuVideo(t.video); this.conferirDia(t.doDia, false); DadosCederj.salvar(); return true; },
+  // Tarefa de vídeo: o vídeo fica assistido junto e entra no Histórico. Ao reabrir, ele só desmarca se nenhuma outra tarefa feita for dele.
+  concluir(id) { const t = this.tarefa(id); if (!t || DadosCederj.tarefaFeita(id)) return false; DadosCederj.marcar('tarefas', id); if (t.video) { DadosCederj.viuVideo(t.video); if (this.videos[t.video]) Historico.marcou(CursoCederj, this.videos[t.video]); } this.conferirDia(t.doDia, false); DadosCederj.salvar(); return true; },
   reabrir(id) { const t = this.tarefa(id); if (!t) return; DadosCederj.desmarcar('tarefas', id); if (t.video && !Object.values(this.tarefas).some(x => x.video === t.video && DadosCederj.tarefaFeita(x.id))) DadosCederj.desviuVideo(t.video); if (!t.opcional) this.conferirDia(t.doDia); DadosCederj.salvar(); },
   ruim(id, ligar) { if (ligar) DadosCederj.marcar('ruins', id, `ruim-${id}`); else DadosCederj.desmarcar('ruins', id, `ruim-${id}`); this.conferirDia(id); DadosCederj.salvar(); },
 

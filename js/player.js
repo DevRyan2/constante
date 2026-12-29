@@ -53,8 +53,9 @@ function idDoYoutube(curso, v) {
 const linkYoutube = (id, seg = 0) => `https://www.youtube.com/watch?v=${id}${seg > 5 ? `&t=${Math.floor(seg)}s` : ''}`;
 const tocaAqui = (curso, v) => Boolean(Estado.dados.config.player.dentro && idDoYoutube(curso, v));
 // Para onde vão "Assistir", a miniatura e o "Começar": a página do vídeo aqui, ou o YouTube.
-const linkAssistir = (curso, v) => tocaAqui(curso, v) ? `#/${curso.id}/assistir/${v.id}` : Progresso.linkVideo(curso, v);
-const abreFora = (curso, v) => tocaAqui(curso, v) ? '' : 'target="_blank" rel="noopener"';
+// O Cederj sempre abre a página dele, até o que toca no YouTube: é lá que se marca. tarefa: a do plano que abriu o vídeo.
+const linkAssistir = (curso, v, tarefa = '') => ehCursoPlano(curso) ? Cederj.base('assistir', v.id, tarefa) : tocaAqui(curso, v) ? `#/${curso.id}/assistir/${v.id}` : Progresso.linkVideo(curso, v);
+const abreFora = (curso, v) => ehCursoPlano(curso) || tocaAqui(curso, v) ? '' : 'target="_blank" rel="noopener"';
 
 /* ---------- trechos assistidos ---------- */
 
@@ -171,7 +172,7 @@ const Assistir = {
     const p = this.dados();
     p.vistos = Trechos.juntar(p.vistos, de, ate);
     p.dur = Math.round(this.player?.getDuration?.() || p.dur || this.duracaoDe(this.curso, this.video));
-    if (!ehCursoPlano(this.curso)) Historico.assistiu(this.curso, this.video, andou, ate);   // uma linha no Histórico (js/historico.js)
+    Historico.assistiu(this.curso, this.video, andou, ate);   // uma linha no Histórico (js/historico.js)
     this.conferirConclusao();
     return true;
   },

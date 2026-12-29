@@ -17,6 +17,7 @@
    Versão 14: modo simples ou "Mostrar tudo" (config.interface). Quem já usava fica em "Mostrar tudo". Só acrescenta.
    Versão 15: desafios práticos com "Ainda não fiz" (praticas[curso].desfeitos). Só acrescenta: nada antigo muda.
    Versão 16: "Fiz este exercício" dá XP uma vez por exercício. O XP dos toques repetidos de antes fica (xpExercicioAntigo).
+   Versão 17: o Cederj entra no Histórico. Os vídeos dele já concluídos entram com a data salva (sem inventar hora). Só acrescenta.
 
    Cada passo recebe uma cópia dos dados e devolve na versão seguinte.
    Depois de cada passo tudo é contado de novo: se algum número não bater,
@@ -26,7 +27,8 @@
 removeEventListener('error', errosDeCurso);   // os cursos já carregaram
 
 const Migracao = {
-  ATUAL: 16,
+  ATUAL: 17,
+  linhasNovas: 0,     // linhas que a última conversão pôs no Histórico (o Cederj, na 17)
   sincronizados: 0,   // itens em comum juntados na última conversão
   DE: 'python', PARA: 'ia',
 
@@ -188,6 +190,21 @@ const Migracao = {
       d.xpExercicioAntigo = horas.reduce((a, b) => Math.max(a, b), 0);
       return {};
     },
+
+    // 16 -> 17: os vídeos do Cederj já concluídos entram no Histórico com a data da conclusão, como na versão 7 ("antigo":
+    // a hora em que você assistiu não é conhecida). Vídeo só começado não tem data guardada: não entra, e nada é inventado.
+    // d.cederj: a gaveta do curso, que quem chama põe junto (Estado.migrar) ou que já vem no arquivo e na nuvem. Aqui ela só é lida.
+    // O id é sempre o mesmo para o mesmo vídeo: converter em dois aparelhos não duplica.
+    16(d) {
+      const linhas = d.historico = Array.isArray(d.historico) ? d.historico : [], curso = CursoCederj.id, tem = new Set(linhas.filter(h => h?.curso === curso).map(h => h.video));
+      const cabem = Math.max(0, LIMITE_HISTORICO - linhas.length), { videos, desfeitas } = d.cederj && typeof d.cederj === 'object' ? d.cederj : {};
+      const novas = Object.entries(videos && typeof videos === 'object' ? videos : {})
+        .filter(([id, v]) => /^[\w-]{1,40}$/.test(id) && !/^[a-z]\d\d$/.test(id) && !tem.has(id) && Number.isFinite(v?.visto) && v.visto > (desfeitas?.[`video-${id}`] || 0))   // m01, h31...: mini-aula, não é vídeo
+        .map(([video, v]) => ({ id: `antigo-${curso}-${video}`, curso, video, quando: v.visto, origem: 'antigo', seg: 0, pos: 0 })).sort((a, b) => b.quando - a.quando).slice(0, cabem);
+      if (novas.length) d.historico = [...linhas, ...novas].sort((a, b) => a.quando - b.quando);
+      Migracao.linhasNovas = novas.length;
+      return {};
+    },
   },
 
   // Tem algum dado de uso? Na dúvida, sim (fica em "tudo", que mostra tudo como antes).
@@ -264,6 +281,7 @@ const Migracao = {
 
   // Converte passo a passo e confere cada um. Não mexe no original.
   executar(antigo) {
+    this.linhasNovas = 0;
     const d = JSON.parse(JSON.stringify(antigo));
     while (d.versao < this.ATUAL) {
       const antes = this.contar(d), extras = this.passos[d.versao](d), depois = this.contar(d);

@@ -35,6 +35,7 @@ Abra **pelo mesmo endereço de sempre**. Na primeira vez, o site guarda uma cóp
 - A versão nova só acrescenta campos. Vídeos, anotações, sessões, sequência, recorde e conquistas continuam iguais, e o XP não diminui.
 - **Versão 15 (Ainda não fiz):** cada curso com prática ganha `desfeitos`, vazio. Nenhum desafio, XP ou projeto muda. Antes de converter, o site guarda a cópia `antes-da-v15` e confere tudo, agora também as práticas e os projetos.
 - **Versão 16 (exercício feito uma vez):** só acrescenta `xpExercicioAntigo`, a hora do último *Fiz* de exercício que já existia. Até ela, cada toque deu XP, mesmo repetido, e esse XP fica. Depois, só o primeiro de cada exercício dá XP. Nenhum registro muda; a cópia `antes-da-v16` fica guardada e o XP é conferido antes e depois.
+- **Versão 17 (Cederj no Histórico):** só acrescenta linhas ao Histórico: os vídeos do Cederj já concluídos, com a data da conclusão e sem hora. Vídeo só começado não tem data guardada e não entra. A gaveta do Cederj é só lida, a cópia `antes-da-v17` fica guardada e os mesmos totais são conferidos.
 - **Versão 14 (modo simples):** os ajustes ganham `config.interface` (o modo e campos de uma versão anterior, guardados). Qualquer sinal de uso põe em *Mostrar tudo*, para nada mudar na tela. Antes de converter, o site guarda a cópia `antes-da-v14` e confere XP, sequência, recorde, vídeos, tópicos, práticas e histórico.
 - **Versão 6 (vídeos dentro do site):** os dados ganham só a data em que o player chegou. Antes de converter, o site guarda a cópia `antes-da-v6` e confere 27 totais. O progresso do player entra em cada vídeo quando você assiste.
 
@@ -53,14 +54,16 @@ O nome da aula, a miniatura, o botão *Assistir* e o *Começar* abrem a página 
 
 ## Histórico de vídeos
 
-A página *Histórico* fica no menu principal (no celular, na barra de baixo ou em *Mais*). Ela mostra o que você assistiu, agrupado por dia (*Hoje*, *Ontem*, data), como no YouTube: miniatura grande com a duração no canto e uma barra fina do quanto você já viu, título, curso e módulo, "Assisti há 2 h" e o tempo assistido. Clicar no título ou na miniatura abre o vídeo.
+A página *Histórico* fica no menu principal (no celular, na barra de baixo ou em *Mais*). Ela mostra o que você assistiu, agrupado por dia (*Hoje*, *Ontem*, data), como no YouTube: miniatura grande com a duração no canto e uma barra fina do quanto você já viu, título, curso e módulo, "Assisti há 2 h" e o tempo assistido. Clicar no título ou na miniatura abre o vídeo. Vale para todos os cursos com vídeo, também o Vestibular Cederj.
 
+- **O que entra:** vídeo aberto ("Abri há 2 h", sem minutos), assistido (com o ponto em que parou) ou marcado à mão. Playlist, canal e busca do Cederj tocam no YouTube: entram sem minutos. O Inglês é de cartões e não tem vídeo.
+- **Última atividade:** o *Próximo passo* fora de um curso usa a atividade mais recente entre todos os cursos, por data e hora (`Historico.atividades`): vídeo, tópico do mapa, prática, cartão de Inglês, e tarefa, questão, cartão ou prova do Cederj. Só abrir a tela de um curso não conta. O Inglês só entra se há cartão para hoje.
 - **Continuar assistindo**, no topo: os vídeos começados e não concluídos, com o botão *Retomar*.
 - **Ao lado** (no topo, quando a tela é estreita): busca pelo título, filtro por curso e *Limpar histórico*.
 - **X** em cada linha: tira só aquela linha. Tirar do histórico **não** desmarca a aula nem mexe no progresso ou no XP; a confirmação diz isso.
 - Carrega 40 linhas por vez e mais ao rolar, para ficar rápido mesmo com muitas.
 - Dentro de um curso, *Aulas > Histórico* e o atalho da tela *Hoje* abrem a mesma página, já filtrada no curso.
-- Os vídeos marcados antes do Histórico existir entram com a data salva, sem hora. Fica tudo só neste navegador.
+- Os vídeos marcados antes do Histórico existir entram com a data salva, sem hora. O mesmo vale para os do Cederj concluídos antes da versão 17 dos dados.
 
 ## Prática obrigatória e desafios práticos
 

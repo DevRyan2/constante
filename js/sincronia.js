@@ -83,7 +83,7 @@ const Comparar = {
     for (const p of d.projetos) { num(`projeto:${p.id}`, 1); txt(`projeto:${p.id}`, p.nome); }
     for (const c of d.cartas) { num(`carta:${c.id}`, 1); txt(`carta:${c.id}`, c.texto); }
     for (const [s, x] of Object.entries(d.semanas)) txt(`semana:${s}`, x?.texto);
-    for (const h of d.historico) num(`historico:${h.id}`, 1 + (h.seg || 0));
+    for (const h of d.historico) if (h.origem !== 'aberto' && h.curso !== CursoCederj.id) num(`historico:${h.id}`, 1 + (h.seg || 0));   // só abrir não é progresso, e o Cederj junta por união
     for (const id of Object.keys(d.ambiente || {})) num(`ambiente:${id}`, d.ambiente[id] ? 1 : 0);
     // Caderno de erros: revisões e itens dominados só crescem.
     for (const i of d.caderno.itens) { num(`caderno:${i.chave}`, 1 + (i.n || 0) + (i.vezes || 0)); txt(`caderno-erro:${i.chave}`, i.erro); txt(`caderno-solucao:${i.chave}`, i.solucao); }
@@ -280,6 +280,7 @@ const Sincronia = {
     Pratica.juntarDaNuvem(la);   // desafios feitos e "Ainda não fiz": união dos dois lados (js/pratica.js)
     if (la.ingles) { try { DadosIngles.mesclar(await DadosIngles.abrirQualquer(la.ingles)); } catch (e) { console.error('Inglês da nuvem:', e); } }   // o Inglês sempre junta
     if (la.cederj) { try { DadosCederj.mesclar(la.cederj); } catch (e) { console.error('Cederj da nuvem:', e); } }   // o Cederj também
+    Historico.juntarDaNuvem(la);   // e as linhas dele no Histórico (js/historico.js)
     const aqui = this.comIngles(), hash = await this.hashDe(aqui), hashLa = await this.hashDe(la), remoto = { texto, nuvem, hash: hashLa };
     if (hashLa === hash) { this.gravar({ uid: eu, revisao: nuvem.revisao, hash }); this.pausado = false; return 'enviar'; }   // iguais: o envio vê que não há nada a mandar
     if (mesma && hashLa && (hashLa === s.hash || hashLa === s.emVoo)) { this.gravar({ revisao: nuvem.revisao, hash: hashLa }); this.pausado = false; return 'enviar'; }   // foi este aparelho que gravou

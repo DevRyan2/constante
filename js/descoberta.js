@@ -86,35 +86,35 @@ const respostasIngles = () => { try { return DadosIngles.dados().revisoes; } cat
 
 // Quando foi o último uso de cada lado (ms).
 const ultimoUsoIngles = () => respostasIngles().at(-1)?.[0] || 0;
-const ultimoUsoVideo = () => Estado.dados.historico.reduce((m, h) => Math.max(m, h.quando || 0), 0);
 function cartoesDeHoje() { try { const h = DadosIngles.vencendoSemDeck(); return { ...h, total: h.revisoes + h.novos }; } catch { return { revisoes: 0, vencidas: 0, novos: 0, total: 0 }; } }
 
-// Cartões ou aula? Pelo último uso, pelo que está vencido e pela escolha das boas-vindas.
+// Cartões ou aula, quando a última atividade não foi no Inglês nem no Cederj? Pelo que está vencido e pela escolha das boas-vindas.
 function principalEhCartoes() {
   const h = cartoesDeHoje(), comeco = Modo.cfg().comeco, usouVideo = mostrarPasso() && jaAssistiu(), usouIngles = ultimoUsoIngles() > 0;
   if (!h.total) return false;
-  if (usouIngles && ultimoUsoIngles() >= ultimoUsoVideo()) return true;
   if (!usouVideo && !Progresso.proximo(cursoDoPasso())) return true;
   return !usouVideo && !continuarVideo(listaDeCursos()) && (comeco === 'cartoes' || usouIngles);
 }
 
 function cartaoEstudarCartoes() {
-  const h = cartoesDeHoje(), curso = cursoDoPasso();
+  const h = cartoesDeHoje(), curso = cursoDoPasso(), foco = focoDeAgora();
   const detalhe = h.revisoes ? `Hoje: ${plural(h.revisoes, 'revisão', 'revisões')}${h.vencidas ? ` (${h.vencidas} atrasada${h.vencidas === 1 ? '' : 's'})` : ''} e ${plural(h.novos, 'palavra nova', 'palavras novas')}.` : `Hoje: ${plural(h.novos, 'palavra nova', 'palavras novas')}.`;
-  return `<section class="cartao passo no-inicio cartoes-agora">
+  return `<section class="cartao passo no-inicio cartoes-agora ${foco ? 'com-foco' : ''}">
     <div class="passo-topo"><h2>Próximo passo</h2><span class="continuar-curso">${iconeCurso(CursoIngles)}${esc(CursoIngles.nome)}</span></div>
     <div class="passo-corpo"><div class="passo-texto"><h3>Estudar cartões</h3><p class="suave">${detalhe} Uns minutos já contam para o dia.</p></div>
-      <div class="passo-botao"><a class="botao principal grande" href="#/ingles/estudar">${icone('iniciar')}Estudar cartões</a></div></div>
+      <div class="passo-botao">${passoDeAgora(CursoIngles).botao}${foco ? foco.botao : ''}</div></div>
+    ${foco ? `<p class="passo-foco" role="status">${foco.linha}</p>` : ''}
     ${curso && Progresso.proximo(curso) ? `<p class="miudo">Prefere uma aula? <a class="link" href="#/${curso.id}/aulas">Abrir ${esc(curso.nome)}</a></p>` : ''}
   </section>`;
 }
 
 // O cartão grande do topo da tela inicial: o único botão principal da frente.
 function acaoPrincipal() {
-  if (principalEhCederj()) return cartaoPassoCederj();   // js/telas-cederj.js
+  const curso = cursoDaVez();
+  if (!listaDeCursos().includes(curso)) return cartaoDaVez();   // a última atividade foi no Cederj ou no Inglês (js/telas-constancia.js)
   if (principalEhCartoes()) return cartaoEstudarCartoes();
   const h = cartoesDeHoje(), outra = h.total && (ultimoUsoIngles() || Modo.cfg().comeco === 'cartoes') ? `<p class="miudo">Prefere os cartões? <a class="link" href="#/ingles/estudar">Estudar cartões de Inglês</a></p>` : '';
-  if (mostrarPasso() || Modo.cfg().comeco === 'aulas') return cartaoPasso(cursoDoPasso(), { inicio: true, extra: outra });
+  if (mostrarPasso() || Modo.cfg().comeco === 'aulas') return cartaoPasso(curso, { inicio: true, extra: outra });
   return chamadaInicial();
 }
 

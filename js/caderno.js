@@ -116,12 +116,12 @@ const Caderno = {
     this.redesenhar(chave);
   },
   // "Hoje foi difícil": guarda o vídeo em que você estava (parado no meio, ou o último da semana).
-  diaDificil(curso = cursoAtual()) {
+  diaDificil(curso = listaDeCursos().includes(rota().curso) ? rota().curso : cursoDaVez()) {
     const dia = Estado.dia();
     if (dia.dificil) return;
     dia.dificil = true;
     const recente = Estado.dados.historico.filter(h => h.curso === curso.id && h.quando > Date.now() - 7 * 864e5).at(-1);
-    const v = continuarVideo([curso])?.video || curso.porId[recente?.video];
+    const v = videoDaVez(curso)?.video || (recente && Historico.achar(recente)?.video);
     if (!v || this.aberto(this.chaveDoVideo(v))) return;
     const chave = this.chaveDoVideo(v);
     this.anotar(chave, 'dificil');

@@ -57,7 +57,7 @@ function desenhar() {
   if (trocou) Cederj.mudouDeTela();   // a sessão de questões terminada não reaparece, e o Pomodoro volta aos outros cursos
   if (trocou) UI.recorte = null;   // cada página abre com o filtro de curso dela
   // Histórico: #/historico/ia já abre filtrado no curso. O filtro muda quando o endereço muda.
-  if (aba === 'historico' && UI.histEndereco !== location.hash) { const alvo = location.hash.split('/')[2]; UI.histEndereco = location.hash; UI.cursoHistorico = Catalogo.cursos[alvo] ? alvo : 'todos'; UI.histLinhas = HIST_POR_VEZ; }
+  if (aba === 'historico' && UI.histEndereco !== location.hash) { const alvo = location.hash.split('/')[2]; UI.histEndereco = location.hash; UI.cursoHistorico = Historico.curso(alvo) ? alvo : 'todos'; UI.histLinhas = HIST_POR_VEZ; }
   if (aba !== 'historico') UI.histEndereco = '';
   // Link direto de um módulo: #/javascript/roadmap/dom abre o mapa já nele, também depois de recarregar a página.
   if (aba === 'roadmap' && trocou && Progresso.modulo(curso, id)) { UI.modulo[curso.id] = id; UI.vistaRoadmap = 'mapa'; UI.focar ??= 'modulo-aberto'; }
@@ -90,6 +90,7 @@ function desenhar() {
     }
   }
   Efeitos.depoisDeDesenhar(trocou);
+  if (aba === 'assistir' && $('.assistir', app)) { const v = ehCursoPlano(curso) ? PlanoCederj.videos[id] : video; if (v) { Historico.abriu(curso, v); Estado.salvar(); } }   // abriu a página do vídeo, em qualquer curso
   if (video && $('#player-lugar', app)) Assistir.montar(curso, video);
   Provas.montar();   // o relógio e o PDF da prova do Cederj
   RedacaoCederj.montar();   // o relógio da redação
@@ -148,9 +149,13 @@ const Acoes = {
   ir(id) { location.hash = endereco(ehCursoPlano(rota().curso) && id !== 'hoje' ? null : rota().curso || (TELAS_GERAIS[id] ? null : cursoAtual()), id); },
   paleta() { Paleta.abrir(); },
   recorte(id) { UI.recorte = id; desenhar(); },
-  // Vai direto ao próximo passo do último curso: uma aula ou um item do mapa.
+  // Ctrl+K, "Continuar de onde parei". O curso é o que está aberto ou, fora dele, o da última atividade. Vai ao vídeo do meio,
+  // à tarefa do Cederj ou aos cartões; senão, ao próximo passo: uma aula ou um item do mapa.
+  cursoParaContinuar: () => listaDeCursos().includes(rota().curso) ? rota().curso : cursoDaVez(),
   continuar() {
-    const curso = ultimoCurso(), prox = Progresso.proximo(curso);
+    const curso = this.cursoParaContinuar(), { link } = passoDeAgora(curso);
+    if (link?.startsWith('#')) return irPara(link);
+    const prox = Progresso.proximo(curso);
     if (!prox) return irPara(`#/${curso.id}`);
     if (prox.item) return this.abrirItem(prox.item.id, null, curso);
     this.abrirSecao(prox.video.id, null, curso);
@@ -179,8 +184,8 @@ const Acoes = {
   testarSom() { Som.tocar(); },
 
   // Botão grande do próximo passo: o link abre o material, e aqui o foco começa.
-  comecar() {
-    const curso = cursoAtual(), prox = Progresso.proximo(curso), { modulo, video } = assuntoDe(prox);
+  comecar(id) {
+    const curso = Catalogo.cursos[id] || cursoAtual(), prox = Progresso.proximo(curso), { modulo, video } = assuntoDe(prox);
     // Espera o clique terminar, para o link abrir antes de a tela ser refeita.
     setTimeout(() => {
       const p = Pomodoro.p;
@@ -762,8 +767,11 @@ document.addEventListener('click', e => {
 });
 // Guarda quando o vídeo foi aberto pela primeira vez. O botão do meio do mouse também abre.
 for (const tipo of ['click', 'auxclick']) document.addEventListener(tipo, e => {
-  const link = e.target.closest('[data-abriu]'), v = link && e.button !== 2 && cursoAtual().porId[link.dataset.abriu];
-  if (v && !Estado.verVideo(v).abriu) { Estado.video(v).abriu = Date.now(); Estado.salvar(); }
+  const link = e.target.closest('[data-abriu]'), curso = link && Catalogo.cursos[link.dataset.doCurso], v = curso && e.button !== 2 && curso.porId[link.dataset.abriu];   // o Cederj não está no Catálogo: a página dele anota
+  if (!v) return;
+  if (!Estado.verVideo(v).abriu) Estado.video(v).abriu = Date.now();
+  if (abreFora(curso, v)) Historico.abriu(curso, v);   // vai para o YouTube: a página do vídeo não abre aqui
+  Estado.salvar();
 }, true);
 document.addEventListener('change', e => {
   const el = e.target;
@@ -970,9 +978,9 @@ function iniciarSite() {
   if (novas.length && !Estado.sincronizados) Interface.comemorar([{ tipo: 'conquista', grande: true, icone: 'trofeu', conquista: novas.length === 1 ? novas[0] : { id: 'varias', ganhou: true, raridade: Math.max(...novas.map(c => c.raridade)), desenho: 'trofeu' }, raridade: Math.max(...novas.map(c => c.raridade)), titulo: novas.length === 1 ? novas[0].nome : `${novas.length} conquistas que você já merecia`, texto: novas.length === 1 ? `${novas[0].texto}.` : `${novas.slice(0, 4).map(c => c.nome).join(', ')}${novas.length > 4 ? ` e mais ${novas.length - 4}` : ''}.` }]);
   // Entrou por outra tela depois de uma falta? Mostra o caminho para a recepção.
   if (!['hoje', 'inicio'].includes(rota().aba) && avisoVolta()) Interface.aviso('Que bom ver você. Tem um recado na página inicial.', '', { tempo: 9000, acoes: [{ texto: 'Ver', fazer: () => { location.hash = '#/'; } }] });
-  // Vídeo parado no meio: um aviso discreto por abertura do site. Nunca trava nada.
-  const parado = continuarVideo(listaDeCursos());
-  if (parado && rota().aba !== 'assistir') Interface.aviso(`Você parou ${nomeComArtigo(parado.video)} em ${minuto(parado.pos)}. Continuar?`, '', { tempo: 15000, acoes: [{ texto: 'Continuar', fazer: () => { location.hash = linkAssistir(parado.curso, parado.video); } }, { texto: 'Agora não' }] });
+  // Vídeo parado no meio, no curso da última atividade: um aviso discreto por abertura do site. Nunca trava nada.
+  const avisarParado = () => { const parado = videoDaVez(cursoDaVez()); if (parado?.pos && rota().aba !== 'assistir') Interface.aviso(`Você parou ${nomeComArtigo(parado.video)} em ${minuto(parado.pos)}. Continuar?`, '', { tempo: 15000, acoes: [{ texto: 'Continuar', fazer: () => { location.hash = linkAssistir(parado.curso, parado.video, parado.tarefa); } }, { texto: 'Agora não' }] }); };
+  if (ehCursoPlano(cursoDaVez()) && Cederj.trazer()) Cederj.trazendo.then(avisarParado); else avisarParado();
   Pomodoro.ligarRelogio();
   conferirLembrete();
   // Nuvem (opcional): só faz algo se js/nuvem-config.js estiver preenchido. Nunca trava o site.

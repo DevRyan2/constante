@@ -79,8 +79,8 @@ function estadoInicial() {
     celebrados: {},     // para não repetir a mesma comemoração
     avisos: {},         // explicações que você já leu, e o que elas precisam mostrar
     pomo: null,         // estado do cronômetro (veja pomodoro.js)
-    ultimoCurso: null,  // para o botão "Continuar de onde parei"
-    // Histórico de vídeos (js/historico.js): { id, curso, video, quando, origem ('player', 'marcado' ou 'antigo'), seg, pos }
+    ultimoCurso: null,  // o último curso de vídeos aberto (o "Próximo passo" usa a última atividade: Historico.atividades)
+    // Histórico de vídeos (js/historico.js): { id, curso, video, quando, origem ('aberto', 'player', 'marcado' ou 'antigo'), seg, pos, ate, tarefa (Cederj) }
     historico: [],
     // Prática obrigatória (js/pratica.js), por curso: { feitos: [{ tipo, id, quando, dia, texto, link, turbinada, refeito }], adiado, opcoes,
     // desfeitos: { id do desafio, ou 'exercicio|chave': quando tocou em "Ainda não fiz" } } (o registro de antes disso deixa de contar)
@@ -198,9 +198,13 @@ const Estado = {
     try {
       const gaveta = `${CHAVE_ANTES}${Migracao.ATUAL}:${chaveDia()}`;
       if (!localStorage.getItem(gaveta)) localStorage.setItem(gaveta, texto);
-      const novo = this.ajeitar(Migracao.executar(antigo));
+      let cederj; try { cederj = JSON.parse(localStorage.getItem(CHAVE_CEDERJ)) || undefined; } catch { /* ilegível: segue sem ele */ }
+      const novo = this.ajeitar(Migracao.executar({ ...antigo, cederj }));   // a gaveta do Cederj só é lida (versão 17)
+      delete novo.cederj;
       if (antigo.versao >= 11) {   // antes disso, a própria conta de XP era outra
-        const antes = this.medir(this.ajeitar(JSON.parse(texto), { unir: false })), depois = this.medir(novo), errado = Object.keys(antes).filter(k => antes[k] !== depois[k]);
+        const antes = this.medir(this.ajeitar(JSON.parse(texto), { unir: false })), depois = this.medir(novo);
+        depois['linhas do histórico'] -= Migracao.linhasNovas;
+        const errado = Object.keys(antes).filter(k => antes[k] !== depois[k]);
         if (errado.length) throw new Error(`A conferência não bateu em: ${errado.map(k => `${k} (${antes[k]} antes, ${depois[k]} depois)`).join(', ')}.`);
       }
       this.dados = novo;
@@ -301,9 +305,9 @@ const Estado = {
     delete novo.app;
     const blocoIngles = novo.ingles;
     delete novo.ingles;
-    const blocoCederj = novo.cederj;   // como o Inglês: fica na gaveta dele, e um arquivo sem Cederj não mexe no daqui
-    delete novo.cederj;
+    const blocoCederj = novo.cederj;   // como o Inglês: fica na gaveta dele, e um arquivo sem Cederj não mexe no daqui. A conversão ainda lê o bloco (versão 17)
     const juntar = novo.versao < 13, limpo = this.ajeitar(Migracao.executar(novo));   // backup de uma versão anterior é convertido aqui
+    delete limpo.cederj;
     // Só aceita o que tem o formato esperado, para um arquivo estranho não quebrar as telas.
     const diaOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d);
     limpo.sessoes = limpo.sessoes.filter(s => s && diaOk(s.dia) && Number.isFinite(s.seg) && s.seg > 0);
@@ -326,6 +330,8 @@ const Estado = {
     Reuso.limpar(limpo);
     if (!/^[0-6]$/.test(limpo.config.descanso.dia)) limpo.config.descanso = { dia: '', desde: '' };
     limpo.historico = limpo.historico.filter(h => h && typeof h.curso === 'string' && typeof h.video === 'string' && Number.isFinite(h.quando));
+    for (const h of limpo.historico) if ('tarefa' in h && !/^[\w-]{1,40}$/.test(h.tarefa)) delete h.tarefa;
+    if (!blocoCederj || modoIngles === 'mesclar') limpo.historico = Historico.juntarCederj(limpo.historico, this.dados.historico);   // o Cederj daqui fica: as linhas dele também
     limpo.projetos = limpo.projetos.filter(p => p && typeof p.nome === 'string');
     limpo.refazer = Array.isArray(limpo.refazer) ? limpo.refazer.filter(r => r && typeof r.chave === 'string') : [];
     if (!limpo.ambiente || typeof limpo.ambiente !== 'object' || Array.isArray(limpo.ambiente)) limpo.ambiente = {};

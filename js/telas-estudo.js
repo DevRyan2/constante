@@ -178,16 +178,16 @@ function telaHoje(curso) { return Modo.simples() ? telaHojeSimples(curso) : tela
 
 // Miniatura que abre o vídeo (na página do vídeo, aqui no site, ou no YouTube). Embaixo da imagem fica uma
 // reserva do mesmo tamanho, com o número da aula e o play: sem internet, ou se a imagem falhar, é ela que aparece.
-function miniatura(curso, v, classe = '') {
-  const link = linkAssistir(curso, v), aqui = tocaAqui(curso, v), reserva = `<span class="mini-reserva" aria-hidden="true">${icone('play')}<b>${esc(rotuloDoVideo(v))}</b></span>`;
+function miniatura(curso, v, classe = '', tarefa = '') {
+  const link = linkAssistir(curso, v, tarefa), aqui = !abreFora(curso, v), reserva = `<span class="mini-reserva" aria-hidden="true">${icone('play')}<b>${esc(rotuloDoVideo(v))}</b></span>`;
   if (!link) return `<span class="mini vazia sem-imagem ${classe}">${reserva}</span>`;
-  return `<a class="mini ${v.youtube ? '' : 'sem-imagem'} ${classe}" data-abriu="${v.id}" href="${esc(link)}" ${abreFora(curso, v)} aria-label="Assistir${aqui ? '' : ' no YouTube'}: ${esc(v.titulo)}" data-dica="${aqui ? 'Assistir aqui' : 'Assistir no YouTube'}">
+  return `<a class="mini ${v.youtube ? '' : 'sem-imagem'} ${classe}" data-abriu="${v.id}" data-do-curso="${curso.id}" href="${esc(link)}" ${abreFora(curso, v)} aria-label="Assistir${aqui ? '' : ' no YouTube'}: ${esc(v.titulo)}" data-dica="${aqui ? 'Assistir aqui' : 'Assistir no YouTube'}">
     ${reserva}${v.youtube ? `<img src="https://i.ytimg.com/vi/${v.youtube}/hqdefault.jpg" width="480" height="360" alt="" loading="lazy" crossorigin="anonymous" referrerpolicy="no-referrer">` : ''}<span class="mini-play">${icone('play')}</span></a>`;
 }
 
 function botaoAssistir(curso, v) {
   const link = linkAssistir(curso, v);
-  return link ? `<a class="botao principal" data-abriu="${v.id}" href="${esc(link)}" ${abreFora(curso, v)}>${icone('play')}Assistir</a>${tocaAqui(curso, v) ? `<a class="botao" href="${esc(Progresso.linkVideo(curso, v))}" target="_blank" rel="noopener">${icone('externo')}Abrir no YouTube</a>` : ''}` : '';
+  return link ? `<a class="botao principal" data-abriu="${v.id}" data-do-curso="${curso.id}" href="${esc(link)}" ${abreFora(curso, v)}>${icone('play')}Assistir</a>${tocaAqui(curso, v) ? `<a class="botao" href="${esc(Progresso.linkVideo(curso, v))}" target="_blank" rel="noopener">${icone('externo')}Abrir no YouTube</a>` : ''}` : '';
 }
 
 // O que falta de dado do vídeo (link, capa, duração). O peso provisório é avisado à parte, sem o selo.
@@ -210,7 +210,7 @@ function linhaVideo(curso, v, tempo) {
 // O nome da aula abre o vídeo (aqui no site ou no YouTube). Sem vídeo nem link, abre a janela da aula.
 function nomeDaAula(curso, v, conteudo, classe = 'video-nome') {
   const link = linkAssistir(curso, v);
-  return link ? `<a class="${classe}" href="${esc(link)}" ${abreFora(curso, v)} data-abriu="${v.id}">${conteudo}</a>`
+  return link ? `<a class="${classe}" href="${esc(link)}" ${abreFora(curso, v)} data-abriu="${v.id}" data-do-curso="${curso.id}">${conteudo}</a>`
     : `<button class="${classe}" data-acao="abrirVideo" data-id="${v.id}">${conteudo}<small class="abrir">Abrir</small></button>`;
 }
 // Botão pequeno de editar: abre a janela com anotações, resumo e, recolhido em "Avançado", peso, duração e link.

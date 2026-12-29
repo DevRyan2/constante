@@ -52,7 +52,7 @@ const abasDo = curso => ehCursoCartoes(curso) ? ABAS_INGLES : ehCursoPlano(curso
 ];
 const endereco = (curso, aba) => curso ? `#/${curso.id}/${aba}` : aba === 'inicio' ? '#/' : `#/${aba}`;
 
-// O curso que você abriu por último. É ele que o botão "Continuar" usa.
+// O curso de vídeos que você abriu por último. O "Próximo passo" usa a última atividade (cursoDaVez, js/telas-constancia.js).
 const ultimoCurso = () => listaDeCursos().find(c => c.id === Estado.dados.ultimoCurso) || listaDeCursos()[0] || Object.values(Catalogo.cursos)[0];
 
 /* ---------- botões para filtrar por curso (estatísticas e conquistas) ---------- */
@@ -90,7 +90,7 @@ function cartaoMeta(curso) {
     <p class="miudo">${falta ? `Faltam ${duracao(falta)} de foco, em qualquer curso.` : 'Meta batida. O que vier agora é lucro.'}</p></section>`;
 }
 // Na tela Hoje o Pomodoro grande já está no centro, então o painel não repete. No Cederj o centro é o plano do dia, e o Pomodoro fica aqui.
-const painel = (aba, curso) => `<aside class="painel" aria-label="Resumo do dia"><div class="painel-topo">${Perfil.botao('no-painel')}</div>${['hoje', 'inicio'].includes(aba) || ehCursoPlano(curso) || !mostrarPasso() ? '' : cartaoPassoCurto(curso && !ehCursoCartoes(curso) ? curso : cursoDoPasso())}${cartaoFoguinho()}${aba === 'hoje' && !ehCursoPlano(curso) ? '' : cartaoPomodoro({ local: 'painel' })}${cartaoMeta(curso)}${aba === 'conquistas' ? '' : cartaoNivel()}</aside>`;
+const painel = (aba, curso) => `<aside class="painel" aria-label="Resumo do dia"><div class="painel-topo">${Perfil.botao('no-painel')}</div>${['hoje', 'inicio'].includes(aba) || ehCursoPlano(curso) || !temPasso() ? '' : cartaoPassoCurto(curso && !ehCursoCartoes(curso) ? curso : cursoDaVez())}${cartaoFoguinho()}${aba === 'hoje' && !ehCursoPlano(curso) ? '' : cartaoPomodoro({ local: 'painel' })}${cartaoMeta(curso)}${aba === 'conquistas' ? '' : cartaoNivel()}</aside>`;
 
 /* ---------- moldura: menu lateral, topo e menu do celular ---------- */
 
@@ -219,7 +219,7 @@ function telaInicioCompleta() {
       <div class="inicio-texto"><p class="data">${dataLonga(chaveDia())}</p>
         <h1>${saudacao()}. <br>${seq.fechouHoje ? 'O dia de hoje está garantido.' : descanso ? 'Hoje é dia de descansar.' : seq.atual ? `Vamos para o dia ${seq.atual + 1}?` : 'Vamos acender a chama?'}</h1>
         <p class="suave">${seq.fechouHoje ? (t.hoje ? `Você já estudou ${duracao(t.hoje)} com foco hoje.` : 'Dia fechado. Que tal um Pomodoro para ir além?') : descanso ? 'Sua sequência continua amanhã.' : esc(Progresso.mensagem(ultimoCurso())) || 'Um passo de cada vez. O próximo está pronto para você.'}</p>${fraseDoPorque()}</div>
-      ${mostrarPasso() ? cartaoPasso(cursoDoPasso(), { inicio: true }) : chamadaInicial()}
+      ${cartaoDaVez()}
     </section>
     ${avisoDoTopo(ultimoCurso())}${cartaoRevisoes()}${lembreteBackup()}
     <section class="inicio-cursos"><div class="titulo-secao"><h2>Seus cursos</h2></div>

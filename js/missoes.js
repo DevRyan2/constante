@@ -62,7 +62,7 @@ const TIPOS_MISSAO = {
   topico: { icone: 'mapa', padrao: 1, texto: n => n === 1 ? 'Concluir 1 tópico do mapa' : `Concluir ${n} tópicos do mapa`, dica: 'Marque quando terminar de estudar.',
     conta: (a, b) => Reuso.temasFeitos().filter(q => noPeriodo(q, a, b)).length, pode: () => Boolean(Progresso.proximo(ultimoCurso())?.item) },
   terminar: { icone: 'iniciar', padrao: 1, texto: () => 'Terminar um vídeo que ficou no meio', dica: 'Ele continua de onde parou.',
-    conta: (a, b) => Estado.dados.historico.filter(h => h.origem === 'player' && !noPeriodo(h.quando, a, b)).filter((h, i, l) => l.findIndex(x => Reuso.chaveVideo(x.curso, x.video) === Reuso.chaveVideo(h.curso, h.video)) === i)
+    conta: (a, b) => Estado.dados.historico.filter(h => h.origem === 'player' && h.curso !== CursoCederj.id && !noPeriodo(h.quando, a, b)).filter((h, i, l) => l.findIndex(x => Reuso.chaveVideo(x.curso, x.video) === Reuso.chaveVideo(h.curso, h.video)) === i)
       .filter(h => { const v = Historico.achar(h)?.video; return v && noPeriodo(Estado.verVideo(v).visto, a, b); }).length, pode: () => Historico.continuar(listaDeCursos()).length > 0 },
   fds: { icone: 'sol', padrao: 1, texto: () => 'Estudar um pouco no fim de semana', dica: 'Sábado ou domingo, o que for melhor.',
     conta: (a, b) => Math.min(1, [...Progresso.diasDeEstudo()].filter(d => d >= a && d <= b && d >= somarDias(a, 5)).length),
