@@ -79,7 +79,7 @@ registrarCurso({
 
   chefoes: {
     objetos: {
-      de: 'python',
+      de: 'poo',
       resumo: 'Um sistema de terminal para emprestar livros, revistas e jogos entre vizinhos. Ele junta quase tudo do curso: do menu com repetição até classes, herança e arquivos.',
     },
   },

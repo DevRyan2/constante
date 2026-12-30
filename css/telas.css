@@ -346,6 +346,10 @@ a.video-nome { color: inherit; text-decoration: none; }
 .onde { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .onde a { display: inline-flex; gap: 6px; align-items: center; font-size: .92rem; font-weight: 600; }
 .onde a .icone { width: 15px; height: 15px; flex: none; }
+.videos-do-item { flex-direction: column; margin-bottom: 10px; }
+.videos-do-item a { align-items: flex-start; }
+.videos-do-item .icone { margin-top: 3px; }
+.videos-do-item small { color: var(--suave); font-weight: 400; }
 .tema.aqui { box-shadow: 0 0 0 2px var(--acento-texto); }
 
 /* ---------- exercícios ---------- */

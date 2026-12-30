@@ -155,12 +155,12 @@ function calendario(cursoId, semanas = 53) {
 /* ---------- avisos, janelas e comemorações ---------- */
 
 const Interface = {
-  // Mensagem rápida no canto. acoes: [{ texto, fazer }]
-  aviso(texto, tipo = '', { acoes = [], tempo = 5000 } = {}) {
+  // Mensagem rápida no canto. acoes: [{ texto, fazer }]. foco: é o convite para continuar o foco, que precisa funcionar também em tela cheia.
+  aviso(texto, tipo = '', { acoes = [], tempo = 5000, foco = false } = {}) {
     const el = document.createElement('div');
-    el.className = `aviso ${tipo}`;
+    el.className = `aviso ${tipo}${foco ? ' de-foco' : ''}`;
     el.innerHTML = `<span>${esc(texto)}</span>`;
-    const sair = () => { el.classList.add('saindo'); setTimeout(() => el.remove(), 250); };
+    const sair = () => { el.classList.add('saindo'); if (this.emTelaCheia) this.porCima(); setTimeout(() => el.remove(), 250); };
     acoes.forEach(a => {
       const b = document.createElement('button');
       b.className = 'botao pequeno'; b.textContent = a.texto;
@@ -171,9 +171,51 @@ const Interface = {
     caixa.append(el);
     // No máximo 3 na tela: o mais antigo sai para não cobrir a página.
     while (caixa.children.length > 3) caixa.firstElementChild.remove();
-    // Como 'popover', os avisos aparecem até por cima de uma janela aberta.
-    if (caixa.showPopover) { if (caixa.matches(':popover-open')) caixa.hidePopover(); caixa.showPopover(); }
+    this.porCima();
     if (tempo) setTimeout(sair, tempo);
+    return el;
+  },
+  // Como 'popover', os avisos aparecem até por cima de uma janela aberta e do vídeo em tela cheia. Mas em tela cheia o navegador
+  // só aceita clique no que está em tela cheia (o vídeo do YouTube) ou numa janela modal. Por isso o convite para continuar o foco
+  // vai, nessa hora, para dentro de uma janela transparente: mesmo lugar, mesmo visual, e o vídeo segue em tela cheia.
+  emTelaCheia: null,   // essa janela, enquanto existir
+  porCima() {
+    const caixa = $('#avisos'), d = this.emTelaCheia, convite = document.fullscreenElement && $('.aviso.de-foco:not(.saindo, .guardado)', caixa);
+    if (convite && d) return;
+    if (convite) return this.abrirEmTelaCheia(caixa, convite);
+    if (d) { this.emTelaCheia = null; d.after(caixa); d.close(); d.remove(); this.devolverAoVideo(); }
+    if (caixa.showPopover) { if (caixa.matches(':popover-open')) caixa.hidePopover(); caixa.showPopover(); }
+  },
+  abrirEmTelaCheia(caixa, convite) {
+    const d = this.emTelaCheia = document.createElement('dialog');
+    this.devolverAoVideo = lembrarFoco();   // o teclado volta para onde estava
+    d.className = 'avisos-tela-cheia';
+    d.tabIndex = -1;
+    d.setAttribute('aria-label', $('span', convite).textContent);
+    if (caixa.matches(':popover-open')) caixa.hidePopover();
+    caixa.after(d);
+    d.append(caixa);
+    d.onclick = e => { if (e.target === d) this.largarConvite(); };   // clicou no vídeo
+    d.oncancel = e => { e.preventDefault(); this.largarConvite(); };
+    // P (o atalho do Pomodoro) ou Enter aceitam. Tab anda pelos botões. Qualquer outra tecla devolve o teclado ao vídeo.
+    d.onkeydown = e => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || ['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'Escape'].includes(e.key)) return;
+      if (e.target.closest('button') && ['Enter', ' '].includes(e.key)) return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.key === 'Enter' || e.key.toLowerCase() === 'p') $('.aviso.de-foco:not(.saindo, .guardado) button', d)?.click(); else this.largarConvite();
+    };
+    d.showModal();
+    d.focus();   // e não no botão: um Espaço para o vídeo não pode começar o foco sem querer
+  },
+  // Preferiu o vídeo: o convite sai da frente e volta, inteiro, quando a tela cheia acabar.
+  largarConvite() {
+    $$('#avisos .aviso.de-foco').forEach(el => el.classList.add('guardado'));
+    this.porCima();
+  },
+  // Entrou ou saiu da tela cheia.
+  mudouTelaCheia() {
+    if (!document.fullscreenElement) $$('#avisos .guardado').forEach(el => el.classList.remove('guardado'));
+    if (this.emTelaCheia || $('#avisos .de-foco')) this.porCima();
   },
 
   // Janela central. Fecha com Esc, no X, nos botões ou clicando fora (veja fecharAoClicarFora).

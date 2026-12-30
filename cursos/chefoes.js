@@ -12,15 +12,18 @@
      partes      -> o enunciado, em passos grandes
      criterios   -> "critérios de pronto": você confere e marca um por um
      dicas       -> 2 níveis: um empurrãozinho e um caminho mais detalhado
+     salvoEm     -> só se o chefão mudou de módulo: a chave 'curso|modulo' em que ele era salvo antes
      registrar   -> sugestão de texto para a página Projetos
    Cursos sem vídeos ("Em breve") não têm chefão.
    ===================================================================== */
 
 Catalogo.chefoes.ia = {
-  python: {
-    id: 'ia-python', titulo: 'A biblioteca da vizinhança', tempo: '1 ou 2 fins de semana',
+  // Junta o Python inteiro e a Orientação a objetos: fica no módulo "poo", o último dos dois.
+  // Continua salvo com a chave de antes ("salvoEm"), para nada do que você já fez se perder.
+  poo: {
+    id: 'ia-python', salvoEm: 'ia|python', titulo: 'A biblioteca da vizinhança', tempo: '1 ou 2 fins de semana',
     conquista: 'Domou a Serpente', desenho: 'chefao-python',
-    resumo: 'Um sistema de terminal para emprestar livros, revistas e jogos entre vizinhos. Ele junta quase tudo do módulo: do menu com repetição até classes, herança e arquivos.',
+    resumo: 'Um sistema de terminal para emprestar livros, revistas e jogos entre vizinhos. Ele junta quase tudo de Python até aqui: do menu com repetição até classes, herança e arquivos.',
     junta: ['menu e repetição', 'listas e dicionários', 'funções e módulos', 'tratamento de erros', 'arquivos', 'classes, herança e polimorfismo', 'encapsulamento'],
     aquecimento: ['agenda-de-contatos', 'tarefas-que-ficam-salvas', 'validador-de-cadastro'],
     partes: [

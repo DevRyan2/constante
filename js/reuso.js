@@ -135,7 +135,11 @@ const Reuso = {
   cursosDoTema(curso, id) { return this.irmaos(curso).filter(c => curso.fonte ? this.temaDaFonte(curso.id, id) : this.temaDaFonte(c.id, id) && c.roadmap?.itens.some(i => i.partes.some(p => p.id === id))); },
 
   // O chefão reaproveitado fica salvo com a chave da fonte: 'py|objetos' -> 'ia|python'.
-  chaveChefao(chave) { const [id, modulo] = String(chave).split('|'), c = Catalogo.cursos[id], de = c?.fonte && c.chefoes?.[modulo]?.de; return de ? `${c.fonte}|${de}` : chave; },
+  // Chefão que mudou de módulo ("salvoEm" em cursos/chefoes.js) continua na chave de antes: 'ia|poo' -> 'ia|python'.
+  chaveChefao(chave) {
+    const [id, modulo] = String(chave).split('|'), c = Catalogo.cursos[id], de = c?.fonte && c.chefoes?.[modulo]?.de;
+    return de ? this.chaveChefao(`${c.fonte}|${de}`) : Catalogo.chefoes[id]?.[modulo]?.salvoEm || chave;
+  },
 
   // Os "Fiz" que valem neste curso: os dele e os do outro curso, quando o exercício também existe aqui.
   base: id => id.startsWith('m:') ? id.split(':').slice(0, 3).join(':') : id,
@@ -189,6 +193,21 @@ const Reuso = {
     }
     return dobrados;
   },
+  // Módulo que saiu de dentro de outro (campo "saiuDe" no arquivo do curso). Se você tinha pesos seus nos dois,
+  // o peso antigo é dividido na proporção dos vídeos de cada um: cada aula continua valendo o que valia.
+  // Roda sempre que dados entram. Depois de dividido (os dois com peso gravado), não muda mais nada.
+  dividirPesos(dados) {
+    for (const c of Object.values(Catalogo.cursos)) for (const novo of c.modulos.filter(m => m.saiuDe)) {
+      const ficha = dados.cursos?.[c.id], velho = c.modulos.find(m => m.id === novo.saiuDe), pesos = ficha?.pesos || {}, meus = ficha?.pesosModulos;
+      if (!meus || !velho || Number.isFinite(meus[novo.id])) continue;
+      const tem = x => Number.isFinite(pesos[x.id]);
+      if (!Number.isFinite(meus[velho.id]) && ![...velho.conta, ...novo.conta].some(tem)) continue;   // pesos padrão: nada a dividir
+      const soma = m => m.conta.reduce((t, x) => t + (tem(x) ? pesos[x.id] : x.peso), 0), a = soma(velho), b = soma(novo), total = meus[velho.id] ?? velho.peso + novo.peso;
+      if (!(a + b > 0)) continue;
+      meus[velho.id] = total * a / (a + b);
+      meus[novo.id] = total * b / (a + b);
+    }
+  },
   // Quantos itens em comum estavam feitos num curso e não no outro. Só para o aviso da migração.
   diferentes(dados) {
     let n = 0;
@@ -206,15 +225,27 @@ const Reuso = {
   darConquistas() {
     const quando = v => Estado.verVideo(v).visto || 0;
     for (const c of Object.values(Catalogo.cursos).filter(x => this.irmaos(x).length)) {
+      const data = x => x.tipo === 'topico' ? this.temas(c)[x.id] || 0 : quando(x);
       let soma = 0;
       const vistos = c.videos.filter(quando).sort((a, b) => quando(a) - quando(b)), passou = vistos.map(v => [quando(v), soma += Progresso.vale(c, v)]);
       for (const q of Progresso.conquistasDoCurso(c)) {
         if (!q.atingiu || q.ganhou || !vistos.length) continue;
-        const pct = q.id.match(/-pct-(\d+)$/), mod = c.modulos.find(m => m.videos.length && q.id === `${c.id}-mod-${m.id}`);
+        const pct = q.id.match(/-pct-(\d+)$/), mod = c.modulos.find(m => m.conta.length && q.id === `${c.id}-mod-${m.id}`);
         if (q.id === `${c.id}-video-1`) Estado.dados.conquistas[q.id] = quando(vistos[0]);
         else if (pct) Estado.dados.conquistas[q.id] = (passou.find(([, s]) => s >= pct[1] - 1e-6) || passou.at(-1))[0];
-        else if (mod) Estado.dados.conquistas[q.id] = Math.max(...mod.videos.map(quando));
+        else if (mod) Estado.dados.conquistas[q.id] = Math.max(...mod.conta.map(data));
       }
+    }
+  },
+  // Módulo que saiu de outro: na primeira abertura, o que você já tinha alcançado nos dois entra sem aviso.
+  moduloSeparado() {
+    const marcos = Estado.dados.celebrados.marcos ??= {};
+    for (const c of Object.values(Catalogo.cursos)) for (const novo of c.modulos.filter(m => m.saiuDe && !(`${c.id}-${m.id}` in marcos))) {
+      for (const m of [novo, Progresso.modulo(c, novo.saiuDe)]) {
+        const pct = Progresso.percentualModulo(c, m), chave = `${c.id}-${m.id}`;
+        marcos[chave] = Math.max(marcos[chave] || 0, [75, 50, 25].find(n => pct >= n) || 0);
+      }
+      this.darConquistas();
     }
   },
   // Arquivo importado: "em" só aceita { curso: data }.

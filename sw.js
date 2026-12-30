@@ -5,7 +5,7 @@
    Todos os caminhos são relativos a este arquivo: funciona na raiz do site
    e numa subpasta do GitHub Pages, como /constante/.
    ===================================================================== */
-const CAIXA = 'constante-v151';   // mude junto com o ?v= do index.html
+const CAIXA = 'constante-v153';   // mude junto com o ?v= do index.html
 // O deck de Inglês (cursos/ingles/deck/a1.json?h=..., e as coleções slang.json e phrasal.json) fica numa caixa só dele, que NÃO é trocada a cada versão do site:
 // o endereço já leva o resumo do conteúdo (?h=), então só muda quando o deck muda. O índice segue o caminho normal.
 const CAIXA_DECK = 'deck-ingles';
@@ -97,12 +97,13 @@ self.addEventListener('fetch', e => {
   })());
 });
 
-// Clicar na notificação traz o site para a frente.
+// Clicar na notificação traz o site para a frente e avisa a página: com um vídeo em tela cheia, ela já continua o foco (Aviso.clicou).
 self.addEventListener('notificationclick', e => {
+  const marca = e.notification.tag;
   e.notification.close();
   e.waitUntil((async () => {
     const janelas = await self.clients.matchAll({ type: 'window' });
-    if (janelas.length) return janelas[0].focus();
+    if (janelas.length) { janelas[0].postMessage({ notificacao: marca }); return janelas[0].focus(); }
     return self.clients.openWindow('./');
   })());
 });

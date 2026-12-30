@@ -301,14 +301,22 @@ const Aviso = {
     if (!this.disponivel()) return false;
     return (await Notification.requestPermission()) === 'granted';
   },
-  async mostrar(titulo, texto, { ligado = Estado.dados.config.pomodoro.notificar, marca = 'pomodoro' } = {}) {
+  // clique: o que tocar na notificação faz quando há algo em tela cheia. Fora dela, só traz o site para a frente, como sempre.
+  clique: {},
+  clicou(marca) {
+    const fazer = this.clique[marca];
+    delete this.clique[marca];
+    if (document.fullscreenElement) fazer?.();
+  },
+  async mostrar(titulo, texto, { ligado = Estado.dados.config.pomodoro.notificar, marca = 'pomodoro', clique = null } = {}) {
     if (!ligado || !this.permitido()) return;
+    this.clique[marca] = clique;
     const opcoes = { body: texto, icon: 'icones/icone-192.png', badge: 'icones/icone-192.png', tag: marca, renotify: true };
     try {
       // No celular a notificação precisa passar pelo service worker.
       const registro = await navigator.serviceWorker?.getRegistration();
       if (registro) await registro.showNotification(titulo, opcoes);
-      else new Notification(titulo, opcoes);
+      else new Notification(titulo, opcoes).onclick = () => { focus(); this.clicou(marca); };
     } catch (erro) { console.warn('Notificação não exibida:', erro); }
   },
 };

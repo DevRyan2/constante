@@ -2,4 +2,4 @@
    site   -> o build: contador interno, só cresce. É ele que diz se há versão nova.
    numero -> a versão que a pessoa vê, 'MAIOR.MENOR'.
    data   -> quando a versão foi preparada neste computador (não quando foi enviada ao GitHub). */
-const VERSAO = { site: 151, numero: '2.3', cache: 'constante-v151', data: '2026-12-28T20:50:14-03:00' };
+const VERSAO = { site: 153, numero: '2.5', cache: 'constante-v153', data: '2026-12-30T20:17:35-03:00' };

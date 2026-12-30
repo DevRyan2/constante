@@ -121,17 +121,20 @@ const Pausa = {
     this.sincronizar();
     if (!atrasado) Som.tocar();
     const foco = Pomodoro.p.status === 'rodando' && Pomodoro.p.fase === 'foco';   // "Iniciar o próximo foco sozinho" ligado
-    Aviso.mostrar('Fim da pausa', foco ? 'O próximo foco já começou.' : 'Pausa acabou. Bora voltar?');
+    Aviso.mostrar('Fim da pausa', foco ? 'O próximo foco já começou.' : 'Pausa acabou. Bora voltar?', { clique: () => this.aceitar() });
     if (foco) return Interface.aviso('Pausa acabou. O próximo foco já começou.', 'certo', { tempo: 8000 });
     this.convidar(atrasado ? 'A pausa acabou enquanto você estava fora. Bora voltar?' : 'Pausa acabou. Bora voltar?');
   },
   // Convite para o próximo foco, sem começar sozinho.
   convidar(texto) {
-    Interface.aviso(texto, 'certo', { tempo: 0, acoes: [
+    this.convite = Interface.aviso(texto, 'certo', { tempo: 0, foco: true, acoes: [
       { texto: 'Começar o foco', fazer: () => { this.retomarVideo(); this.voltarAoFoco(); } },   // o vídeo antes: começar o foco redesenha a tela
       { texto: 'Agora não', fazer: () => { this.video = null; } },
     ] });
   },
+  // O clique na notificação do sistema, com a tela cheia: o mesmo que tocar em "Começar o foco".
+  convite: null,
+  aceitar() { if (this.convite && Pomodoro.p.status === 'parado') $('button', this.convite).click(); },
   voltarAoFoco() {
     if (Pomodoro.p.status !== 'parado' && Pomodoro.p.fase !== 'foco') Pomodoro.pular();   // ainda na pausa: sai dela
     if (Pomodoro.p.status !== 'parado') return;

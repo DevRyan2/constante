@@ -3,10 +3,11 @@
    ---------------------------------------------------------------------
    rota    -> a ordem recomendada. O primeiro passo que não terminou é o "atual".
                 ate   -> o passo acaba quando esse vídeo é marcado
-                fases -> o passo acaba quando essas fases são concluídas no módulo
+                fases -> o passo acaba quando essas etapas são concluídas no módulo
                 (sem nada) -> acaba quando o módulo chega a 100%
-   etapas  -> as fases, cada uma com um mini-projeto. Cada item tem:
-                modulo -> em que módulo do curso ele aparece (o padrão é o da fase)
+   etapas  -> os blocos dentro de cada módulo, cada um com um mini-projeto. "fase" aqui é só o número
+              interno do bloco (não mude): na tela, "fase N" é a posição do módulo no mapa. Cada item tem:
+                modulo -> em que módulo do curso ele aparece (o padrão é o da etapa)
                 peso   -> quanto vale dentro do módulo. Sem isso: essencial 3, leitura 0,5
                 libera -> assunto que passa a aparecer nos exercícios do dia
                           quando você marca o item como estudado.
@@ -19,21 +20,22 @@
    coberto -> o que os vídeos do curso já ensinam.
                 trecho('ia', 'a19', 'e095') = do vídeo a19 até o e095.
 
-   Em um módulo COM vídeos, quem conta no progresso são os vídeos.
-   Em um módulo SEM vídeos, quem conta são os itens daqui.
+   Em um módulo com aulas em vídeo (Python, Banco, POO), quem conta no progresso são as aulas.
+   Nos outros, quem conta são os itens daqui. O vídeo de um item (campo "item" no curso.js) só ajuda a estudar.
    ===================================================================== */
 
 Catalogo.cursos.ia.roadmap = {
-  descricao: 'O caminho até AI Engineer. Os módulos são etapas de um mapa só.',
+  descricao: 'O caminho até AI Engineer. Cada módulo é uma fase do mapa.',
+  nomeEtapa: 'Etapa',   // "fase" é o cartão do mapa; os blocos dentro de um módulo são "etapas"
   nomeLacunas: 'O que o PDF do roadmap não traz',
 
   rota: [
     { modulo: 'python', ate: 'a23' },
-    { modulo: 'python', fases: [1] },    // itens da fase 1 que ficaram por marcar: os exercícios com IA precisam deles
-    { modulo: 'llms', fases: [2, 3] },   // usar IA cedo, antes da POO
+    { modulo: 'python', fases: [1] },    // itens da etapa Base que ficaram por marcar: os exercícios com IA precisam deles
     { modulo: 'python' },
     { modulo: 'banco' },
     { modulo: 'matematica' },
+    { modulo: 'poo' },
     { modulo: 'dados' },
     { modulo: 'llms' },
     { modulo: 'ml' },
@@ -60,7 +62,7 @@ Catalogo.cursos.ia.roadmap = {
     {
       fase: 2, modulo: 'llms',
       nome: 'Entender LLMs',
-      quando: 'Logo depois da Aula 23',
+      quando: 'O primeiro passo desta fase',
       meta: 'Explicar, com as suas palavras, por que um modelo inventa coisas.',
       itens: [
         { id: 'i-llm', nome: 'LLMs, tokens, contexto e inferência', porque: 'Explica custo, limite e por que o modelo inventa coisas.', onde: 'Hugging Face, LLM Course, cap. 1', link: 'https://huggingface.co/learn/llm-course/pt/chapter1/1', libera: ['contexto'] },
@@ -69,7 +71,7 @@ Catalogo.cursos.ia.roadmap = {
     {
       fase: 3, modulo: 'llms',
       nome: 'Usar LLMs por código',
-      quando: 'Logo depois da Aula 23, antes da POO',
+      quando: 'Depois de "Entender LLMs"',
       meta: 'Um assistente de terminal que responde em JSON.',
       projeto: 'projeto-assistente-de-terminal',
       itens: [
@@ -104,7 +106,7 @@ Catalogo.cursos.ia.roadmap = {
     {
       fase: 5, modulo: 'llms',
       nome: 'RAG com SDK direto',
-      quando: 'Depois da fase 4',
+      quando: 'Depois de "Dados e busca"',
       meta: 'Um chat sobre PDFs que cita a fonte e tem nota de acerto medida por você.',
       projeto: 'projeto-chat-com-pdfs',
       itens: [
@@ -115,7 +117,7 @@ Catalogo.cursos.ia.roadmap = {
     {
       fase: 6, modulo: 'llms',
       nome: 'Agentes',
-      quando: 'Depois da fase 5',
+      quando: 'Depois de "RAG com SDK direto"',
       meta: 'Um agente pequeno com 3 ferramentas, limite de passos e testes de ataque.',
       projeto: 'projeto-4-agente-da-loja',
       itens: [
@@ -129,7 +131,7 @@ Catalogo.cursos.ia.roadmap = {
     {
       fase: 7, modulo: 'llms',
       nome: 'Modelos abertos',
-      quando: 'Depois da fase 6',
+      quando: 'Depois de "Agentes"',
       meta: 'O mesmo RAG rodando em dois modelos locais, com as notas lado a lado.',
       projeto: 'projeto-rag-em-dois-modelos',
       itens: [
@@ -139,7 +141,7 @@ Catalogo.cursos.ia.roadmap = {
     {
       fase: 8, modulo: 'llms',
       nome: 'Colocar no ar',
-      quando: 'Com as fases 5 e 6 funcionando',
+      quando: 'Com o RAG e os agentes funcionando',
       meta: 'Uma API publicada, com uma tela simples na frente.',
       projeto: 'projeto-publicar-a-api',
       itens: [
@@ -187,7 +189,7 @@ Catalogo.cursos.ia.roadmap = {
       ['r-llms', 'LLMs', 'E', 'i-llm', 'É a peça central do trabalho.'],
       ['r-inference', 'Inference', 'E', 'i-llm', 'É o que você paga e espera a cada chamada.'],
       ['r-training', 'Training', 'L', 'i-llm', 'Basta saber o que é. Você vai usar modelos prontos.'],
-      ['r-embeddings-vector-databases-rag-ai-agents-', 'Embeddings, Vector Databases, RAG, AI Agents e Prompt Engineering (só os termos)', 'L', 'i-llm', 'Aqui são definições. O estudo de verdade vem nas fases 3 a 6.'],
+      ['r-embeddings-vector-databases-rag-ai-agents-', 'Embeddings, Vector Databases, RAG, AI Agents e Prompt Engineering (só os termos)', 'L', 'i-llm', 'Aqui são definições. O estudo de verdade vem nas próximas etapas desta fase.'],
     ] },
     { grupo: 'Modelos prontos', lista: [
       ['r-benefits-of-pre-trained-models', 'Benefits of Pre-trained Models', 'L', 'i-llm', 'Ideia simples: usar em vez de treinar.'],
@@ -212,7 +214,7 @@ Catalogo.cursos.ia.roadmap = {
       ['r-pricing-considerations', 'Pricing Considerations', 'E', 'i-tokens', 'Escolher o modelo é equilibrar preço e qualidade.'],
       ['r-openai-playground', 'OpenAI Playground', 'C', '', 'É uma tela de testes. Você já testa pelo código.'],
       ['r-fine-tuning', 'Fine-tuning', 'O', 'i-finetuning', 'Aparece em 8,5% das vagas, e a OpenAI encerrou o serviço aberto em 15/12/2026.'],
-      ['r-prompt-engineering-roadmap', 'Prompt Engineering Roadmap', 'L', 'i-prompts', 'Um roadmap inteiro é exagero. O guia de prompts da fase 3 basta.'],
+      ['r-prompt-engineering-roadmap', 'Prompt Engineering Roadmap', 'L', 'i-prompts', 'Um roadmap inteiro é exagero. O guia de prompts da fase 6 basta.'],
     ] },
     { grupo: 'Segurança e ética', lista: [
       ['r-prompt-injection-attacks', 'Prompt Injection Attacks', 'E', 'i-seguranca', 'Número 1 na lista de riscos da OWASP.'],
@@ -275,7 +277,7 @@ Catalogo.cursos.ia.roadmap = {
     ] },
     { grupo: 'Agentes', lista: [
       ['r-agents-usecases', 'Agents Usecases', 'L', 'i-agente', 'Ajuda a saber quando NÃO usar agente.'],
-      ['r-prompt-engineering-agentes', 'Prompt Engineering (agentes)', 'L', 'i-agente', 'Repete a fase 3.'],
+      ['r-prompt-engineering-agentes', 'Prompt Engineering (agentes)', 'L', 'i-agente', 'Repete o item "Escrever prompts".'],
       ['r-react-prompting', 'ReAct Prompting', 'E', 'i-agente', 'Pensar, agir, observar: a base dos agentes.'],
       ['r-manual-implementation', 'Manual Implementation', 'E', 'i-agente', 'Um laço while e funções. Você já terá tudo.'],
       ['r-openai-functions-tools', 'OpenAI Functions / Tools', 'E', 'i-tools', 'É o tool calling. Vale para todos os provedores.'],
@@ -320,7 +322,7 @@ Catalogo.cursos.ia.roadmap = {
     { nome: 'Orientação a objetos', videos: trecho('ia', 'a2-00', 'e2-40') },
     { nome: 'SQL e SQLite', videos: trecho('ia', 'a3-16', 'a3-22') },
     { nome: 'ORM', videos: trecho('ia', 'a3-23', 'a3-24') },
-    { nome: 'Validação de dados', parcial: 'Falta validar as respostas da IA, na fase 3.', videos: ['e057', 'e104', 'e112', 'e2-39'] },
+    { nome: 'Validação de dados', parcial: 'Falta validar as respostas da IA, na fase 6.', videos: ['e057', 'e104', 'e112', 'e2-39'] },
     { nome: 'Arquivos', parcial: 'O #115b usa arquivos de texto. Falta o JSON, na fase 1.', videos: ['e115b'] },
     { nome: 'Acesso a sites (HTTP)', parcial: 'O #114 é só o primeiro contato. O resto está na fase 1.', videos: ['e114'] },
   ],

@@ -45,7 +45,7 @@ const MEDIDAS = {
   git: [() => Math.floor(cursoPct('git')), n => `Chegue a ${n}% do curso de Git e GitHub`],
   ia: [() => Math.floor(cursoPct('ia')), n => `Chegue a ${n}% do curso Engenharia de IA`],
   missoes: [() => Missoes.semanasCompletas(), n => `Complete as 3 missões em ${n} semanas`],
-  chefaoPython: [() => temConquista('chefao-ia-python'), () => 'Vença o chefão do módulo Python'],
+  chefaoPython: [() => temConquista('chefao-ia-python'), () => 'Vença o chefão do módulo Orientação a objetos'],
   chefaoBanco: [() => temConquista('chefao-ia-banco'), () => 'Vença o chefão do módulo Banco de dados'],
   chefaoGit: [() => temConquista('chefao-git-git'), () => 'Vença o chefão de Git e GitHub'],
   // as secretas

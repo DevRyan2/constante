@@ -1,11 +1,15 @@
 /* =====================================================================
    PALETA DE COMANDOS (Ctrl + K)
    Uma busca para ir a qualquer curso, página ou aula, e para fazer ações.
+   O que combina com o que foi digitado, e em que ordem: js/busca.js.
    ===================================================================== */
 
 const Paleta = {
   achados: [],
   escolhido: 0,
+  ESPERA: 100,   // ms entre a última tecla e a busca
+  espera: null, texto: '',
+  indice: null,  // as aulas já preparadas. Só conteúdo dos cursos: nada pessoal
 
   // Tudo que dá para escolher: { grupo, nome, icone, extra, fazer }
   itens() {
@@ -36,16 +40,36 @@ const Paleta = {
     const modulos = listaDeCursos().filter(c => c.roadmap).flatMap(c => c.modulos.map(m => ({ grupo: `Módulos de ${c.nome}`, nome: m.nome, icone: m.icone, extra: `${porcento(Progresso.percentualModulo(c, m))}`, fazer: () => Acoes.abrirModulo(m.id, null, c) })));
     return [...acoes, ...paginas, ...perfil, ...cursos, ...ajustes, ...modulos];
   },
-  // As aulas só entram quando você digita: são muitas.
+  // As aulas só entram quando você digita: são muitas. icone e extra são funções: só fazem a conta nas linhas mostradas.
   aulas() {
     return listaDeCursos().flatMap(c => c.videos.map(v => ({
-      grupo: `Aulas de ${c.nome}`, nome: v.titulo, icone: Progresso.visto(c, v) ? 'certo' : 'play', extra: Progresso.duracaoTexto(c, v),
+      curso: c, busca: v.topicos.filter(t => !/^aula-\d+$/.test(t)).map(t => c.nomesTopicos?.[t] || t).join(' '),
+      grupo: `Aulas de ${c.nome}`, nome: v.titulo, icone: () => Progresso.visto(c, v) ? 'certo' : 'play', extra: () => Progresso.duracaoTexto(c, v),
       // Abre o vídeo, como o nome da aula nas listas. Sem vídeo, abre a janela da aula.
       fazer: () => { const link = linkAssistir(c, v); if (link?.startsWith('#')) location.hash = link; else if (link) open(link, '_blank', 'noopener'); else { if (rota().curso !== c) location.hash = `#/${c.id}/aulas`; Acoes.abrirVideo(v.id); } },
     }))).concat(listaDeCursos().flatMap(c => Progresso.itensRoadmap(c).map(i => ({
-      grupo: `Tópicos de ${c.nome}`, nome: i.nome, icone: Progresso.itemFeitoEm(c, i) ? 'certo' : 'mapa', extra: `Fase ${i.etapa.fase}`,
+      curso: c, grupo: `Tópicos de ${c.nome}`, nome: i.nome, icone: () => Progresso.itemFeitoEm(c, i) ? 'certo' : 'mapa', extra: `Fase ${Progresso.faseNoMapa(c, i.modulo)}`,
       fazer: () => Acoes.abrirItem(i.id, null, c),
-    }))));
+    }))), this.aulasDoCederj());
+  },
+  // As mini-aulas e os vídeos do Cederj, depois que o conteúdo dele carrega.
+  aulasDoCederj() {
+    if (!PlanoCederj.pronto) return [];
+    const c = CursoCederj, ir = para => () => { location.hash = para; }, visto = id => Boolean(DadosCederj.verVideo(id).visto), aulaDe = {};
+    for (const a of PlanoCederj.aulas) for (const id of a.videos) aulaDe[id] ??= a;
+    const aulas = PlanoCederj.aulas.map(a => ({ curso: c, grupo: `Aulas do ${c.nome}`, nome: a.titulo, busca: `${c.materias[a.materia]} ${(a.partes || []).map(p => p.t).join(' ')}`,
+      icone: () => (PlanoCederj.leituras[a.id] || []).some(id => DadosCederj.tarefaFeita(id)) ? 'certo' : 'livro', extra: `${c.materias[a.materia]}, semana ${a.semana}`, fazer: ir(Cederj.base('aula', a.id)) }));
+    const videos = Object.values(PlanoCederj.videos).map(v => { const a = aulaDe[v.id], daRedacao = !a && PlanoCederj.redacao.videos.includes(v.id);
+      return { curso: c, grupo: `Vídeos do ${c.nome}`, nome: v.titulo, busca: `${v.canal || ''} ${a ? `${a.titulo} ${c.materias[a.materia]}` : daRedacao ? c.materias.redacao : ''}`,
+        icone: () => visto(v.id) ? 'certo' : Cederj.tocaNoSite(v) ? 'play' : 'externo', extra: v.canal, fazer: ir(Cederj.base('assistir', v.id, a ? a.id : daRedacao ? 'redacao' : '')) }; });
+    return [...aulas, ...videos];
+  },
+  comFicha: x => ({ ...x, ficha: Busca.ficha(x.nome, `${x.grupo} ${x.busca || ''}`) }),
+  // As aulas preparadas ficam guardadas: só refaz se a lista de cursos mudar ou o Cederj terminar de carregar.
+  aulasProntas() {
+    const chave = `${listaDeCursos().map(c => `${c.id}:${c.videos.length}`).join()}|${PlanoCederj.pronto}`;
+    if (this.indice?.chave !== chave) this.indice = { chave, itens: this.aulas().map(this.comFicha) };
+    return this.indice.itens;
   },
 
   abrir() {
@@ -55,8 +79,10 @@ const Paleta = {
     fecharAoClicarFora(d, d, () => d.close());
     d.showModal();
     const campo = $('#paleta-texto');
-    campo.oninput = () => this.filtrar(campo.value);
+    this.fixos = null;   // ações e páginas mudam (Pomodoro, tema): preparadas a cada abertura
+    campo.oninput = () => { clearTimeout(this.espera); this.espera = setTimeout(() => this.filtrar(campo.value), this.ESPERA); };
     campo.onkeydown = e => {
+      if (['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key) && campo.value !== this.texto) this.filtrar(campo.value);   // tecla antes da busca terminar: usa o que está escrito
       const passo = { ArrowDown: 1, ArrowUp: -1 }[e.key];
       if (passo) { e.preventDefault(); this.marcar((this.escolhido + passo + this.achados.length) % Math.max(1, this.achados.length)); }
       else if (e.key === 'Enter') { e.preventDefault(); this.usar(this.escolhido); }
@@ -68,16 +94,23 @@ const Paleta = {
     this.filtrar('');
   },
 
-  // Ignora acentos e aceita as palavras em qualquer ordem: "dicionario aula" acha "Aula #19 - Dicionários".
+  // Sem texto: as ações e páginas, por grupo. Com texto: uma lista só, do que mais combina para o que menos combina.
   filtrar(texto) {
-    const simples = t => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(), palavras = simples(texto).split(/\s+/).filter(Boolean);
-    const passa = x => { const alvo = simples(`${x.nome} ${x.grupo} ${x.busca || ''}`); return palavras.every(p => alvo.includes(p)); };
-    this.achados = palavras.length ? [...this.itens().filter(passa), ...this.aulas().filter(passa)].slice(0, 30) : this.itens();
+    clearTimeout(this.espera);
+    this.texto = texto;
+    const buscando = Boolean(texto.trim());
+    if (buscando) {
+      if (!PlanoCederj.pronto && Cederj.trazer()) Cederj.trazendo.then(() => { if ($('#paleta').open && this.texto.trim() && PlanoCederj.pronto) this.filtrar(this.texto); });   // o conteúdo do Cederj chegou: entra na lista
+      this.fixos ??= { itens: this.itens().map(this.comFicha), recente: cursoDaVez() };
+      const { itens, recente } = this.fixos;
+      this.achados = Busca.procurar(texto, [...itens, ...this.aulasProntas()], { desempate: x => x.curso === recente ? 1 : 0 }).slice(0, 30);
+    } else this.achados = this.itens();
+    const valor = x => typeof x === 'function' ? x() : x;
     let grupo = '';
     $('#paleta-lista').innerHTML = this.achados.map((x, i) => {
-      const titulo = x.grupo === grupo ? '' : `<h3>${esc(x.grupo)}</h3>`;
+      const titulo = buscando || x.grupo === grupo ? '' : `<h3>${esc(x.grupo)}</h3>`, extra = [buscando && x.grupo, valor(x.extra)].filter(Boolean).join(' · ');
       grupo = x.grupo;
-      return `${titulo}<div role="option" id="op-${i}" data-n="${i}">${icone(x.icone)}<span>${esc(x.nome)}</span>${x.extra ? `<small>${esc(x.extra)}</small>` : ''}</div>`;
+      return `${titulo}<div role="option" id="op-${i}" data-n="${i}">${icone(valor(x.icone))}<span>${esc(x.nome)}</span>${extra ? `<small>${esc(extra)}</small>` : ''}</div>`;
     }).join('') || '<p class="suave">Nada com esse nome. Tente uma palavra do título da aula.</p>';
     this.marcar(0);
   },

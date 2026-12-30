@@ -43,7 +43,7 @@ Abra **pelo mesmo endereço de sempre**. Na primeira vez, o site guarda uma cóp
 
 O nome da aula, a miniatura, o botão *Assistir* e o *Começar* abrem a página do vídeo aqui mesmo (aula sem vídeo mostra *Abrir*, que abre a janela dela). O lápis ao lado de cada aula abre a janela com anotações e resumo; peso, duração, link e importância ficam recolhidos em *Avançado*, dentro dela. A página do vídeo usa o player oficial do YouTube (pelo domínio `youtube-nocookie.com`). A página é limpa: o vídeo grande, o título, o anel do curso, *Voltar*, *Anotações*, *Modo cinema* e *Abrir no YouTube*. No celular o vídeo ocupa a largura toda.
 
-- **Progresso de verdade:** o site guarda, por vídeo, os trechos que você viu, a última posição e se a aula foi concluída. A posição é salva a cada 5 segundos, ao pausar e ao sair da página. Ao voltar, aparece *Continuar de 12:40*.
+- **Progresso de verdade:** o site guarda, por vídeo, os trechos que você viu, a última posição e se a aula foi concluída. Com o vídeo tocando, a posição é salva a cada 5 segundos, numa gravação pequena só daquele vídeo (`constante:video-agora`), e a barra *Assistido de verdade* anda a cada 30. Ao pausar, terminar, trocar de aula ou sair, tudo vai para o progresso. Se o navegador fechar de repente, a gravação pequena é juntada na próxima abertura. Ao voltar, aparece *Continuar de 12:40*.
 - **Como conta:** a cada segundo o site compara onde o vídeo estava e onde está. Se ele andou no ritmo normal (até a velocidade que você escolheu), o trecho conta. Se você pulou, para a frente ou para trás, o trecho pulado não conta. Rever um trecho não conta duas vezes. Com **90% da duração vista de verdade**, a aula é marcada sozinha, igual ao botão: soma o XP, atualiza a ofensiva e libera os exercícios. Pular para o final não conclui.
 - **Marcar à mão continua valendo.** O XP do vídeo sai da marca, que é uma só: assistir de novo, ou concluir pelo player uma aula que você já marcou, não soma XP outra vez.
 - **Pomodoro:** com ele parado, ao dar play o site pergunta uma vez *Iniciar o Pomodoro junto?*. O vídeo não mexe no contador. O tempo de vídeo **não** vira horas de foco: só o Pomodoro conta nas estatísticas.
@@ -165,6 +165,7 @@ Quando o foco acaba, a pausa começa sozinha e o site escurece de leve, com o te
 
 - **Sair a qualquer momento:** `Esc`, o X, *Pular pausa*, clicar fora do cartão, deslizar o cartão para baixo ou o botão voltar do celular. Fechar não cancela a pausa: o tempo continua num indicador pequeno no canto (*Pausa 03:12*), que reabre a tela. Na página do vídeo, quem faz esse papel é o Pomodoro do topo.
 - **Quando a pausa acaba:** toca o aviso, a tela fecha sozinha e aparece *Pausa acabou. Bora voltar?*, com o botão *Começar o foco*. O foco não começa sozinho e o vídeo não volta sozinho: os dois só voltam quando você toca no botão, porque você pode não estar no computador.
+- **Com o vídeo em tela cheia:** a tela da pausa e o convite aparecem por cima, e o botão funciona sem sair dela (também com `P` ou `Enter`). Clicar no vídeo, ou outra tecla, guarda o convite, que volta ao sair da tela cheia. O clique na notificação do sistema também começa o foco nesse caso; fora da tela cheia, ele só traz o site para a frente.
 - **Frases da pausa:** cada pausa mostra uma frase sorteada (sem repetir as últimas 5), com listas próprias para pausa curta e longa. Para acrescentar frases, abra `js/frases-pausa.js` e escreva uma linha nova entre aspas, com vírgula no fim, na lista `curta` ou `longa`.
 - O tempo usa a hora real: com a aba escondida ou a tela do celular apagada, ao voltar o tempo está certo, ou a tela já fechou. A pausa não soma horas de foco.
 - Para desligar: *Ajustes > Pomodoro > Escurecer a tela na pausa*. Desligada, tudo volta a ser como antes.
@@ -211,7 +212,7 @@ Toda janela, folha e painel fecha com um clique no fundo escuro **só quando o c
 
 | Tecla | O que faz |
 |---|---|
-| `Ctrl + K` | Ir para qualquer curso, página ou aula |
+| `Ctrl + K` | Ir para qualquer curso, página ou aula, também do Cederj. Procura enquanto você digita, sem ligar para acento, plural ou um erro de digitação |
 | `P` / `S` | Iniciar ou pausar o Pomodoro / pular a fase |
 | `M` | Marcar a próxima aula (o aviso tem *Desfazer*) |
 | `1` a `9` | Trocar de página (na ordem do menu) |
@@ -297,15 +298,17 @@ Depois ligue as notificações em *Ajustes > Pomodoro*.
 
 | Módulo de Engenharia de IA | Vale | O que conta |
 |---|---|---|
-| Python | 35% | 183 vídeos |
+| Python | 24,1% | 141 vídeos |
 | Banco de dados | 10% | 10 vídeos |
 | Matemática para ML | 7% | tópicos do mapa |
+| Orientação a objetos | 10,9% | 42 vídeos |
 | Dados com Pandas | 8% | tópicos do mapa |
 | LLMs, RAG e Agentes | 35% | tópicos do mapa |
 | Machine Learning | 5% | tópicos do mapa |
 
+- Python e Orientação a objetos eram um módulo só, de 35%. O peso foi dividido pela importância dos vídeos de cada um: cada aula continua valendo o mesmo.
 - **LangChain, AWS, multimodal e fine-tuning** são extras e não contam em nenhuma barra.
-- Quando um módulo ganha vídeos no arquivo do curso, eles passam a contar no lugar dos tópicos. O que você marcou continua salvo.
+- **Vídeos dos itens do mapa** (os que têm `item` na linha, em `curso.js`) ajudam a estudar, mas não contam na porcentagem: quem conta é o item, quando você marca. Se um módulo ganhar vídeos sem `item`, eles passam a contar no lugar dos tópicos.
 - Para mudar qualquer peso: *Ajustes > Avançado > Editar pesos*. O botão *Ajustar as somas* faz tudo voltar a somar 100%.
 - **Progresso no Roadmap** é outra barra: mede só os tópicos que você marca.
 
@@ -343,7 +346,7 @@ A janela aparece **toda vez que a página é carregada no dia da novidade**, com
 | `cursos/lista.js` | Quais cursos existem e quais estão "em breve" |
 | `cursos/MODELO.js` | Exemplo pronto para copiar e criar um curso |
 | `cursos/ia/curso.js` | Engenharia de IA: módulos, vídeos, durações, importância e cores |
-| `cursos/ia/roadmap.js` | O mapa: rota, fases, tópicos e o que os vídeos cobrem |
+| `cursos/ia/roadmap.js` | O mapa: rota, etapas, tópicos e o que os vídeos cobrem |
 | `cursos/ia/exercicios.js` | Exercícios fixos |
 | `cursos/ia/modelos.js` | Modelos que geram variações |
 | `cursos/ia/desafios.js` | Desafios da semana |
@@ -413,7 +416,8 @@ A janela aparece **toda vez que a página é carregada no dia da novidade**, com
 | `js/telas-constancia.js` | Próximo passo, avisos do topo, plano e arquivo de agenda |
 | `js/telas-memoria.js` | Resumo do vídeo, revisões, vitórias, carta e página Diário |
 | `js/efeitos.js` | Fundo, cartões, números e transições |
-| `js/paleta.js` | A busca do `Ctrl + K` |
+| `js/busca.js` | A regra da pesquisa: o que combina com o que foi digitado, e em que ordem. Usada no `Ctrl + K`, nas Aulas e no Histórico |
+| `js/paleta.js` | A janela do `Ctrl + K` e o que ela pesquisa |
 | `js/player.js`, `css/player.css` | A página do vídeo: player do YouTube, progresso de verdade e anotações com tempo |
 | `js/app.js` | Liga tudo: rotas, cliques e atalhos |
 | `css/base.css`, `css/telas.css`, `css/constancia.css`, `css/memoria.css`, `css/efeitos.css` | Visual |
@@ -598,15 +602,17 @@ Os pesos saem da importância de cada vídeo e já somam 100%. Para mudar: *Ajus
 
 ## Mapa do Roadmap
 
-O mapa é a primeira tela do curso de IA. Clique em um módulo para ver as fases dele, inclusive os que ainda estão mais à frente. Quando você marca um item inteiro, os exercícios daquele assunto passam a aparecer.
+O mapa é a primeira tela do curso de IA. São 7 fases, uma por módulo: Python, Banco de dados, Matemática para ML, Orientação a objetos, Dados com Pandas, LLMs, RAG e Agentes, e Machine Learning. Clique em uma para ver as etapas dela, inclusive as que ainda estão mais à frente. Quando você marca um item inteiro, os exercícios daquele assunto passam a aparecer.
 
-O botão *Continuar* segue a rota recomendada: Python até a Aula 23, os itens da fase 1, as fases 2 e 3 de LLMs, o resto do Python e os outros módulos. Você pode seguir em outra ordem.
+O botão *Continuar* segue a rota recomendada: Python até a Aula 23, os itens da etapa Base, o resto do Python e depois as outras fases, na ordem do mapa. Um item com vídeo abre o vídeo primeiro. Você pode seguir em outra ordem.
 
 Os exercícios com a etiqueta *Com IA de verdade* usam o Ollama, que roda no seu computador. A resposta muda a cada vez, então eles trazem uma lista do que conferir.
 
 ## Adicionar vídeos novos
 
 Em `cursos/ia/curso.js`, copie uma linha da mesma seção e mude os campos. Dê um `id` novo, começando com `a` (aula) ou `e` (exercício). O código do YouTube é o que vem depois de `watch?v=` no link: dele saem o link e a miniatura. Os pesos são refeitos sozinhos. Só os que você editou à mão ficam como estão: nesse caso, use *Ajustes > Avançado > Editar pesos > Ajustar as somas*.
+
+Para ligar um vídeo a um item do mapa, termine a linha com `{ item: 'id-do-item', canal: 'Nome do canal' }`, como os que começam com `av-`. Ele aparece no item e na tela Aulas, sem mexer na porcentagem.
 
 ## Adicionar exercícios
 

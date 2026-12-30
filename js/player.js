@@ -23,8 +23,9 @@ const PLAYER = {
   host: 'https://www.youtube-nocookie.com',
   api: 'https://www.youtube.com/iframe_api',
   concluir: 0.9,          // fração da duração que precisa ser vista de verdade
-  amostraCada: 1000,      // de quanto em quanto tempo olha a posição (ms)
-  salvarCada: 5000,       // de quanto em quanto tempo guarda a posição (ms)
+  amostraCada: 1000,      // de quanto em quanto tempo olha a posição, com o vídeo tocando (ms)
+  salvarCada: 5000,       // de quanto em quanto tempo guarda a posição, com o vídeo tocando (ms). Gravação leve: Estado.salvarVideo
+  mostrarCada: 30000,     // de quanto em quanto tempo a barra "Assistido de verdade" anda na tela, com o vídeo tocando (ms)
   folga: 1.5,             // segundos de tolerância para não confundir um tranco com um pulo
 };
 
@@ -80,7 +81,7 @@ const momentosDe = texto => String(texto || '').split('\n')
 /* ---------- o player ---------- */
 
 const Assistir = {
-  curso: null, video: null, player: null, ultimo: null, relogios: [], perguntou: false, inicio: 0, posSalva: -1, api: null, sobre: '',
+  curso: null, video: null, player: null, ultimo: null, relogio: null, salvouEm: 0, mostrouEm: 0, leve: false, perguntou: false, inicio: 0, posSalva: -1, api: null, sobre: '',
 
   cfg: () => Estado.dados.config.player,
   ver: v => Estado.verVideo(v).player || { pos: 0, dur: 0, vistos: [] },
@@ -111,7 +112,7 @@ const Assistir = {
   // Roda depois que a tela do vídeo é desenhada pela primeira vez.
   async montar(curso, v) {
     this.sair();
-    Object.assign(this, { curso, video: v, perguntou: false, ultimo: null, sobre: '', posSalva: -1 });
+    Object.assign(this, { curso, video: v, perguntou: false, ultimo: null, sobre: '', posSalva: -1, salvouEm: 0, mostrouEm: 0, leve: false });
     const p = this.ver(v), dur = this.duracaoDe(curso, v);
     this.inicio = p.pos > 5 && (!dur || p.pos < dur - 10) ? p.pos : 0;
     if (!navigator.onLine) return this.mostrarSobre('offline');
@@ -122,13 +123,25 @@ const Assistir = {
       playerVars: { rel: 0, playsinline: 1, iv_load_policy: 3, hl: 'pt-BR', start: Math.floor(this.inicio), ...(location.protocol === 'file:' ? {} : { origin: location.origin }) },
       events: { onReady: () => this.pronto(), onStateChange: e => this.estado(e.data), onError: e => this.mostrarSobre('erro', e.data) },
     });
-    this.relogios.push(setInterval(() => this.amostrar(), PLAYER.amostraCada), setInterval(() => this.guardarPosicao(), PLAYER.salvarCada));
   },
   // Salva a posição e desmonta o player. Roda ao sair da página do vídeo.
   sair() {
+    this.pararRelogio();
     if (this.player) { this.amostrar(); this.guardarPosicao(); try { this.player.destroy(); } catch { /* já saiu */ } }
-    this.relogios.forEach(clearInterval);
-    Object.assign(this, { player: null, relogios: [], ultimo: null, video: null, curso: null });
+    Object.assign(this, { player: null, ultimo: null, video: null, curso: null });
+  },
+
+  // O relógio só anda com o vídeo tocando: para ao pausar, terminar, trocar de aula ou sair.
+  ligarRelogio(agora = performance.now()) {
+    this.salvouEm ||= agora; this.mostrouEm ||= agora;
+    this.relogio ??= setInterval(() => this.passo(), PLAYER.amostraCada);
+  },
+  pararRelogio() { clearInterval(this.relogio); this.relogio = null; },
+  // Um segundo de vídeo tocando: conta o trecho e, na hora certa, grava a posição e anda a barra.
+  passo(agora = performance.now()) {
+    this.amostrar(agora);
+    if (agora - this.salvouEm >= PLAYER.salvarCada) { this.salvouEm = agora; this.guardarPosicao({ leve: true }); }
+    if (agora - this.mostrouEm >= PLAYER.mostrarCada) { this.mostrouEm = agora; this.atualizarBarra(); if (typeof Sincronia === 'object') Sincronia.mudou(); }   // a nuvem (se ligada) também recebe, no ritmo dela
   },
 
   pronto() {
@@ -141,14 +154,16 @@ const Assistir = {
   estado(s) {
     if (s === 1) {   // tocando
       this.ultimo = { t: this.player.getCurrentTime(), quando: performance.now() };
+      this.ligarRelogio();
       this.esconderSobre('fim');
       this.perguntarPomodoro();
     } else {
+      this.pararRelogio();
       this.amostrar();
       this.ultimo = null;
       if (s === 2) this.guardarPosicao();
       if (s === 0) {
-        this.dados().pos = 0; this.posSalva = 0; Estado.salvar();
+        this.dados().pos = 0; this.posSalva = 0; this.leve = false; Estado.salvar();
         this.mostrarSobre('fim');
       }
     }
@@ -194,21 +209,23 @@ const Assistir = {
     if (ehCursoPlano(curso)) return Cederj.marcarVideo(v);
     Reuso.marcar(v);
     mudou();
-    const ganho = `+${decimal(Progresso.vale(curso, v), 2)}%`;
-    Interface.aviso(`Aula concluída: você assistiu 90% dela. ${ganho} em ${curso.nome}.`, 'certo', { tempo: 7000 });
-    Efeitos.aula(null, ganho);
+    const ganho = Progresso.ganho(curso, v);
+    if (ganho) Interface.aviso(`Aula concluída: você assistiu 90% dela. ${ganho} em ${curso.nome}.`, 'certo', { tempo: 7000 }); else avisarItemDoVideo(curso, v);
+    Efeitos.aula(null, ganho || 'Assistido');
     pedirResumo(curso, v);
   },
-  guardarPosicao() {
+  // leve: só o registro deste vídeo (tocando, ou a página sumindo). Sem leve, a gravação completa (pausou, terminou, saiu).
+  guardarPosicao({ leve = false } = {}) {
     const pl = this.player;
     if (!pl?.getCurrentTime || !this.video) return;
     const t = Math.round(pl.getCurrentTime()), dur = pl.getDuration?.() || 0;
     if (t < 2 && this.posSalva < 0) return;          // só abriu a página: não grava nada
     const pos = dur && t > dur - 10 ? 0 : t;          // no fim, a próxima vez começa do início
-    if (pos === this.posSalva) return;
+    if (pos === this.posSalva && (leve || !this.leve)) return;
     this.dados().pos = pos;
     this.posSalva = pos;
-    Estado.salvar();
+    this.leve = leve;
+    if (leve) Estado.salvarVideo(this.video, Historico.lista().findLast(h => h.curso === this.curso.id && h.video === this.video.id)); else Estado.salvar();
   },
 
   // Pergunta uma vez por vídeo aberto, só com o Pomodoro parado.
@@ -314,6 +331,11 @@ const Assistir = {
     const caixa = $('.assistir-info');
     if (caixa && this.video) caixa.innerHTML = infoAssistir(this.curso, this.video);
   },
+  // Só a barra e os números: os botões embaixo dela ficam como estão, sem perder o foco.
+  atualizarBarra() {
+    const caixa = $('.assistir-info .assistido');
+    if (caixa && this.video) caixa.outerHTML = assistidoHtml(this.curso, this.video);
+  },
   atualizarMomentos() {
     const lista = $('.momentos');
     if (lista && this.video) lista.innerHTML = momentosHtml(Estado.verVideo(this.video).nota);
@@ -328,7 +350,7 @@ function fichaDaPagina(curso, v) {
   if (ehCursoPlano(curso)) return Cederj.fichaDaPagina(v);
   const proxima = curso.videos[v.ordem + 1];
   return {
-    voltar: `#/${curso.id}/aulas`, rotuloVoltar: 'Voltar às aulas', pct: Progresso.percentual(curso), acima: `${esc(rotuloDoVideo(v))} · ${esc(curso.modulos[v.modulo].nome)}`,
+    voltar: `#/${curso.id}/aulas`, rotuloVoltar: 'Voltar às aulas', pct: Progresso.percentual(curso), acima: `${esc(v.item && v.canal || rotuloDoVideo(v))} · ${esc(curso.modulos[v.modulo].nome)}`,
     visto: Boolean(Estado.verVideo(v).visto), proxima: proxima && { href: linkAssistir(curso, proxima), fora: abreFora(curso, proxima) },
   };
 }
@@ -360,13 +382,17 @@ function acoesAssistir(curso, v) {
       ${proxima ? `<a class="botao" href="${esc(proxima.href)}" ${proxima.fora}${proxima.dica ? ` data-dica="${esc(proxima.dica)}"` : ''}>${proxima.rotulo || 'Próxima aula'}${icone('seta')}</a>` : ''}
     </div>`;
 }
-function infoAssistir(curso, v) {
+// "Assistido de verdade": a barra e os minutos.
+function assistidoHtml(curso, v) {
   const { visto } = fichaDaPagina(curso, v), { seg, pct } = Assistir.assistido(curso, v), dur = Assistir.duracaoDe(curso, v);
-  const continuar = Assistir.inicio > 0 && Assistir.ativo(curso, v) ? `<span class="continuar-de">${icone('iniciar')}Continuar de ${minuto(Assistir.inicio)} <button class="link" data-acao="playerInicio">Começar do início</button></span>` : '';
   return `<div class="assistido">
       <div class="linha"><span>${visto ? `${icone('certo')}Aula assistida` : 'Assistido de verdade'}</span><b>${decimal(pct, 0)}%</b></div>${barra(pct, 'Quanto do vídeo você viu de verdade')}
       <small>${minuto(seg)} de ${dur ? minuto(dur) : 'duração a confirmar'}. ${visto ? '' : `A aula é marcada sozinha aos ${PLAYER.concluir * 100}%. Pular trechos não conta.`}</small>
-    </div>
+    </div>`;
+}
+function infoAssistir(curso, v) {
+  const continuar = Assistir.inicio > 0 && Assistir.ativo(curso, v) ? `<span class="continuar-de">${icone('iniciar')}Continuar de ${minuto(Assistir.inicio)} <button class="link" data-acao="playerInicio">Começar do início</button></span>` : '';
+  return `${assistidoHtml(curso, v)}
     ${continuar}
     ${acoesAssistir(curso, v)}${Reuso.linhaDoVideo(v)}`;
 }

@@ -6,6 +6,7 @@
    ===================================================================== */
 
 const CHAVE = 'constante:plataforma';
+const CHAVE_VIDEO = 'constante:video-agora';     // só o vídeo que está tocando: gravação leve, entre duas gravações completas
 const CHAVE_COPIA = 'constante:plataforma-copia:';   // cópias automáticas dos últimos dias
 
 const CHAVE_ANTES = 'constante:antes-da-v';          // cópia feita antes de cada atualização dos dados. Nunca é apagada
@@ -155,6 +156,8 @@ const Estado = {
       this.tirarFonteAntiga(dados, texto);
       if (dados.versao < Migracao.ATUAL) this.migrar(dados, texto);
       else this.dados = this.ajeitar(dados);
+      this.juntarVideo();
+      if (!this.bloqueado) Reuso.moduloSeparado();
     } catch (erro) {
       // Se os dados estiverem corrompidos, guarda o texto original antes de recomeçar.
       console.error('Não consegui ler o progresso salvo:', erro);
@@ -177,7 +180,7 @@ const Estado = {
   // Preenche o que faltar, para dados salvos por uma versão anterior continuarem servindo.
   ajeitar(dados, { unir = true } = {}) {
     const d = completar(estadoInicial(), dados);
-    if (unir) Reuso.unir(d);   // o que é igual em dois cursos tem um registro só
+    if (unir) { Reuso.unir(d); Reuso.dividirPesos(d); }   // o que é igual em dois cursos tem um registro só; módulo separado divide o peso
     for (const id in d.cursos) {
       const { videos } = d.cursos[id] = completar(fichaCurso(), d.cursos[id]);
       for (const v in videos) if (!videos[v] || typeof videos[v] !== 'object') delete videos[v];   // entrada vazia em um arquivo estranho
@@ -222,6 +225,7 @@ const Estado = {
     if (typeof DadosCederj === 'object') DadosCederj.salvarSeMudou();   // a posição de um vídeo do Cederj
     try {
       localStorage.setItem(CHAVE, JSON.stringify(this.dados));
+      localStorage.removeItem(CHAVE_VIDEO);   // o que estava na gravação leve já foi junto
       this.falhou = false;
       if (typeof Sincronia === 'object') Sincronia.mudou();   // backup na nuvem (só se estiver ligado)
     } catch (erro) {
@@ -229,6 +233,28 @@ const Estado = {
       if (!this.falhou && typeof Interface !== 'undefined') Interface.aviso('O navegador não deixou salvar. Exporte um backup agora em Ajustes.', 'alerta');
       this.falhou = true;
     }
+  },
+
+  // O vídeo que está tocando, a cada poucos segundos: grava só a posição e os trechos dele, sem regravar o progresso inteiro.
+  // linha: a linha dele no Histórico. A próxima gravação completa leva tudo e apaga esta.
+  salvarVideo(video, linha) {
+    if (this.bloqueado) return;
+    const { dono, idDono } = video.plano ? video : video.origem || video, { player } = this.verVideo(video);
+    try { localStorage.setItem(CHAVE_VIDEO, JSON.stringify({ plano: Boolean(video.plano), dono, id: idDono, player, linha })); }
+    catch { /* sem espaço: o vídeo segue, e a gravação completa avisa */ }
+  },
+  // O navegador fechou de repente, ou o vídeo está tocando em outra aba: junta a gravação leve ao progresso. Devolve true se juntou.
+  juntarVideo() {
+    let x; try { x = JSON.parse(localStorage.getItem(CHAVE_VIDEO)); } catch { return false; }
+    const p = x?.player, numero = n => Number.isFinite(n) && n >= 0, h = x?.linha;
+    if (this.bloqueado || !p || typeof x.id !== 'string' || typeof x.dono !== 'string' || !numero(p.pos) || !numero(p.dur) || !Array.isArray(p.vistos)) return false;
+    const registro = this.video(x.plano ? { plano: true, idDono: x.id } : { dono: x.dono, idDono: x.id }), antes = registro.player || {};
+    registro.player = { ...antes, ...p, vistos: [...(antes.vistos || []), ...p.vistos].reduce((l, [a, b]) => Trechos.juntar(l, a, b), []) };
+    if (h && typeof h.id === 'string' && Number.isFinite(h.quando)) {
+      const lista = this.dados.historico, i = lista.findIndex(y => y.id === h.id);
+      if (i < 0) Historico.por(h); else lista[i] = h;
+    }
+    return true;
   },
 
   // Dados de um curso. Cria a ficha vazia na primeira vez.

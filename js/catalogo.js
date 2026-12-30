@@ -223,16 +223,29 @@ function encaixarRoadmap(curso) {
   });
   const perdido = mapa.itens.find(i => !curso.modulos.some(m => m.id === i.modulo));
   if (perdido) Catalogo.problemas.push(`No roadmap de ${curso.nome}, o item "${perdido.nome}" aponta para o módulo "${perdido.modulo}", que não existe.`);
+  // Os vídeos que explicam cada item (campo "item" do vídeo, no arquivo do curso).
+  for (const v of curso.videos) if (v.item) {
+    const item = mapa.itens.find(i => i.id === v.item);
+    if (item) (item.videos ||= []).push(v); else Catalogo.problemas.push(`O vídeo "${v.id}" de ${curso.nome} aponta para o item "${v.item}", que não existe no mapa.`);
+  }
 }
+
+// Vídeo com "item" explica um item do mapa e não conta na porcentagem: quem conta é o item, que você marca.
+const aulasDoModulo = m => m.videos.filter(v => !v.item);
+// O módulo anda pelos vídeos? Senão, anda pelos itens do mapa (mesmo que eles tenham vídeos).
+const contaVideos = m => m.videos.some(v => !v.item);
 
 // "conta" é a lista do que faz o módulo andar: os vídeos ou, se não houver, os tópicos.
 // No fim, a soma de todos os pesos do curso dá exatamente 100.
 function calcularPesos(curso) {
   const soma = (lista, campo) => lista.reduce((t, x) => t + x[campo], 0);
-  for (const m of curso.modulos) m.conta = m.videos.length ? m.videos : m.itens.flatMap(i => i.partes).filter(p => p.proporcao > 0);
+  for (const m of curso.modulos) {
+    m.conta = contaVideos(m) ? aulasDoModulo(m) : m.itens.flatMap(i => i.partes).filter(p => p.proporcao > 0);
+    for (const v of m.videos) if (v.item) v.peso = 0;
+  }
   const cheios = curso.modulos.filter(m => m.conta.length);
   // Sem "peso" nos módulos: cada um vale pela soma dos seus vídeos.
-  const declarou = cheios.some(m => m.peso), soVideos = cheios.every(m => m.videos.length);
+  const declarou = cheios.some(m => m.peso), soVideos = cheios.every(contaVideos);
   const bruto = m => declarou ? m.peso || 0 : soVideos ? soma(m.conta, 'proporcao') : 1;
   const total = cheios.reduce((t, m) => t + bruto(m), 0) || 1;
   for (const m of curso.modulos) m.peso = m.conta.length ? bruto(m) / total * 100 : 0;

@@ -12,9 +12,9 @@ const NOMES_SITUACAO = { feito: 'Concluído', atual: 'Você está aqui', aberto:
 
 // Aparece até você clicar em "Entendi". O valor de antes foi guardado na migração.
 function avisoEscala(curso) {
-  const { escala, escalaLida } = Estado.dados.avisos, semVideo = curso?.modulos.filter(m => !m.videos.length && m.conta.length) || [];
+  const { escala, escalaLida } = Estado.dados.avisos, semVideo = curso?.modulos.filter(m => !contaVideos(m) && m.conta.length) || [];
   if (!escala || escalaLida || !semVideo.length) return '';
-  const comVideo = curso.modulos.filter(m => m.videos.length), vistos = curso.videos.filter(v => Progresso.visto(curso, v)).length;
+  const comVideo = curso.modulos.filter(contaVideos), vistos = curso.videos.filter(v => !v.item && Progresso.visto(curso, v)).length;
   const fatia = comVideo.reduce((t, m) => t + Progresso.pesoModulo(curso, m), 0), agora = Progresso.percentual(curso);
   const caiu = vistos > 0 && escala.antes > agora;
   return `<div class="faixa escala" role="status"><span class="faixa-icone">${icone('grafico')}</span><div>
@@ -68,7 +68,7 @@ function mapaDoCurso(curso) {
 /* ---------- o módulo escolhido ---------- */
 
 function detalheDoModulo(curso, m) {
-  const pct = Progresso.percentualModulo(curso, m), feitos = m.conta.filter(x => Progresso.feito(curso, x)).length, temVideo = m.videos.length > 0;
+  const pct = Progresso.percentualModulo(curso, m), feitos = m.conta.filter(x => Progresso.feito(curso, x)).length, temVideo = contaVideos(m);
   const etapas = [...new Set(Progresso.itensDoModulo(m).map(i => i.etapa))];
   return `<section class="cartao modulo-aberto" id="modulo-aberto">
     <header><span class="no-icone">${icone(m.icone)}</span><div><h2>${esc(m.nome)}: ${contar(pct, 'porcento', `aberto-${curso.id}-${m.id}`)}</h2><p class="suave">${esc(m.descricao || '')}</p></div></header>
@@ -81,7 +81,7 @@ function detalheDoModulo(curso, m) {
 
 // As seções de vídeo do módulo. Clicar abre a lista de aulas já naquele ponto.
 function secoesNoMapa(curso, m) {
-  return `<ul class="secoes-mapa">${m.secoes.map(s => {
+  return `<ul class="secoes-mapa">${m.secoes.filter(s => s.videos.some(v => !v.item)).map(s => {
     const feitos = s.videos.filter(v => Progresso.visto(curso, v)).length, pronto = feitos === s.videos.length;
     return `<li><button data-acao="abrirSecao" data-id="${s.videos[0].id}" class="${pronto ? 'visto' : ''}"><span class="sinal">${icone(pronto ? 'certo' : 'play')}</span><span><strong>${esc(s.nome)}</strong><small>${feitos} de ${s.videos.length}, ${duracao(Progresso.tempoDeVideo(curso, s.videos))}</small></span></button></li>`;
   }).join('')}</ul>`;
@@ -100,8 +100,8 @@ function faseDoMapa(curso, m, e, unica) {
   const dona = e.modulo === m.id;   // o projeto aparece uma vez só, no módulo principal da fase
   const trava = projeto && Recomendador.bloqueio(curso, projeto);   // só abre depois dos vídeos e itens que ele pede
   const abrir = !projeto ? '' : trava ? ` <span class="trava">${icone('cadeado')}${esc(trava.texto)}</span>` : ` <button class="link" data-acao="abrirProjeto" data-id="${projeto.id}">Abrir o projeto</button>`;
-  const legenda = m.videos.length ? 'Para estudar junto com os vídeos. Conta na barra do mapa.' : dona ? e.quando : 'Prepara você para a busca por significado.';
-  return blocoDaFase({ chave, aberta: situacao === 'atual' || unica, situacao, numero: e.fase, titulo: `Fase ${e.fase}: ${e.nome}`, legenda, conta: `${feitos}/${itens.length}`,
+  const nome = Progresso.nomeDaEtapa(curso, m, e), legenda = contaVideos(m) ? 'Para estudar junto com os vídeos. Conta na barra do mapa.' : dona ? e.quando : 'Prepara você para a busca por significado.';
+  return blocoDaFase({ chave, aberta: situacao === 'atual' || unica, situacao, numero: nome.numero, titulo: nome.titulo, legenda, conta: `${feitos}/${itens.length}`,
     corpo: `<div class="temas">${itens.map(i => itemDaRota(curso, i)).join('')}</div>
       ${dona && e.meta ? `<p class="etapa-meta">${icone('bandeira')}<span><strong>${projeto ? 'Mini-projeto:' : 'Termine com:'}</strong> ${esc(e.meta)}${abrir}</span></p>` : ''}` });
 }
@@ -111,6 +111,12 @@ function linhaTopico(curso, p) {
   return `<li class="${ok ? 'visto' : ''}">${marcador('topicoRoadmap', p.id, ok, `Estudado: ${p.nome}`)}<div><strong>${esc(p.nome)}</strong><small>${esc(p.motivo)}</small></div><span class="etiqueta ${p.nivel === 'E' ? 'alto' : ''}">${NOMES_TOPICO[p.nivel]}${vale ? `, ${decimal(vale, 2)}%` : ''}</span></li>`;
 }
 
+// Os vídeos que explicam o item, para assistir aqui no site.
+function linhaVideosDoItem(curso, item) {
+  if (!item.videos?.length) return '';
+  return `<div class="onde videos-do-item">${item.videos.map(v => { const visto = Progresso.visto(curso, v); return `<a class="${visto ? 'visto' : ''}" href="${esc(linkAssistir(curso, v))}" ${abreFora(curso, v)} data-abriu="${v.id}" data-do-curso="${curso.id}">${icone(visto ? 'certo' : 'play')}<span>${esc(v.titulo)} <small>${esc([v.canal, Progresso.duracaoTexto(curso, v)].filter(Boolean).join(', '))}</small></span></a>`; }).join('')}</div>`;
+}
+
 function itemDaRota(curso, item) {
   const feito = Boolean(Progresso.itemFeitoEm(curso, item)), n = item.partes.filter(p => Progresso.topicoFeito(curso, p)).length, chave = `item-${item.id}`;
   const vale = item.partes.reduce((t, p) => t + Progresso.vale(curso, p), 0), outro = Catalogo.cursos[item.curso];
@@ -118,6 +124,7 @@ function itemDaRota(curso, item) {
   return `<article class="tema ${feito ? 'visto' : ''}" data-item="${item.id}">${marcador('itemRoadmap', item.id, feito, `Estudado: ${item.nome}`)}<div>
     <h4>${esc(item.nome)}</h4><p>${esc(item.porque)}</p>
     ${item.opcional ? '<span class="etiqueta">Opcional, fora do curso</span>' : vale ? `<span class="etiqueta">Parte do curso: ${decimal(vale, 2)}%</span>` : ''}
+    ${linhaVideosDoItem(curso, item)}
     <div class="onde">${[item, ...(item.mais || [])].map(link).join('')}${outro ? `<a href="#/${outro.id}">Curso ${esc(outro.nome)}${icone('seta')}</a>` : ''}</div>
     ${item.partes.length > 1 ? `<details class="partes" data-chave="${chave}" ${UI.aberto(chave)}><summary>${icone('abrir', 'giro')}${plural(item.partes.length, 'parte', 'partes')}, ${n} ${n === 1 ? 'estudada' : 'estudadas'}</summary><ul class="topicos-mapa">${item.partes.map(p => linhaTopico(curso, p)).join('')}</ul></details>` : ''}
   </div></article>`;
@@ -139,7 +146,7 @@ function topicosRoadmap(curso) {
   const nomes = { falta: 'Falta aprender', coberto: 'Coberto em parte', opcional: 'Opcional', cortado: 'Cortado' };
   const ok = id => Progresso.topicoFeito(curso, { id });
   const linha = (id, nome, motivo, s, item) => `<li class="${s} ${s === 'falta' && ok(id) ? 'visto' : ''}">${s === 'falta' ? marcador('topicoRoadmap', id, ok(id), `Estudado: ${nome}`) : `<span class="sinal">${icone({ coberto: 'play', opcional: 'relogio', cortado: 'fechar' }[s])}</span>`}
-    <div><strong>${esc(nome)}</strong><small>${esc(motivo)}</small>${item ? `<a href="${esc(item.link)}" target="_blank" rel="noopener">Fase ${item.etapa.fase}: ${esc(item.onde)}${icone('externo')}</a>` : ''}</div><span class="etiqueta ${s === 'falta' ? 'alto' : ''}">${s === 'falta' && ok(id) ? 'Estudado' : nomes[s]}</span></li>`;
+    <div><strong>${esc(nome)}</strong><small>${esc(motivo)}</small>${item ? `<a href="${esc(item.link)}" target="_blank" rel="noopener">Fase ${Progresso.faseNoMapa(curso, item.modulo)}: ${esc(item.onde)}${icone('externo')}</a>` : ''}</div><span class="etiqueta ${s === 'falta' ? 'alto' : ''}">${s === 'falta' && ok(id) ? 'Estudado' : nomes[s]}</span></li>`;
   const cobertos = mostra('coberto') ? cobertura.map(c => {
     const vs = c.videos.map(id => curso.porId[id]), n = vs.filter(v => Progresso.visto(curso, v)).length;
     return `<li class="coberto"><span class="sinal">${icone('play')}</span><div><strong>${esc(c.nome)}</strong><small>${n} de ${plural(vs.length, 'vídeo visto', 'vídeos vistos')}. ${esc(c.parcial || '')}</small>
@@ -161,7 +168,7 @@ function telaRoadmap(curso) {
   const temTopicos = contam.length > 0, modulos = curso.modulos.filter(m => m.conta.length), prontos = modulos.filter(m => Progresso.situacaoModulo(curso, m) === 'feito').length;
   const pct = Progresso.percentual(curso), mapa = Progresso.percentualRoadmap(curso), vista = temTopicos ? UI.vistaRoadmap : 'mapa', extras = nomesDosExtras(curso);
   const fatia = teste => decimal(curso.modulos.filter(m => m.conta.length && teste(m)).reduce((t, m) => t + Progresso.pesoModulo(curso, m), 0));
-  const comVideo = fatia(m => m.videos.length), semVideo = fatia(m => !m.videos.length);
+  const comVideo = fatia(contaVideos), semVideo = fatia(m => !contaVideos(m));
   return `${avisoEscala(curso)}
     <div class="titulo-tela"><div><h1>${esc(curso.nome)}</h1><p class="suave">${esc(curso.roadmap.descricao || 'O caminho do curso, na ordem de estudo.')}</p></div>
       ${vista === 'topicos' ? '<button class="botao" data-acao="vistaRoadmap" data-id="mapa">Voltar ao mapa</button>' : ''}</div>
@@ -171,7 +178,7 @@ function telaRoadmap(curso) {
         : `<div><div class="linha"><h2>Módulos concluídos</h2><b>${prontos} de ${modulos.length}</b></div>${barra(modulos.length ? prontos / modulos.length * 100 : 0, 'Módulos concluídos')}<p class="miudo">Escolha um módulo no mapa para ver as aulas dele.</p></div>`}
       <details class="como-conta" data-chave="como-${curso.id}" ${UI.aberto(`como-${curso.id}`)}><summary>${icone('abrir', 'giro')}Como as porcentagens são calculadas</summary>
         <ul><li>Cada módulo vai de 0 a 100% e vale uma fatia do curso. Somadas, as fatias dão 100%.</li>
-          ${semVideo === '0' ? '' : `<li>Os módulos com vídeos valem ${comVideo}%. Os que ainda não têm valem ${semVideo}%, e neles contam os tópicos.</li>`}
+          ${semVideo === '0' ? '' : `<li>Os módulos que andam pelas aulas em vídeo valem ${comVideo}%. Os que andam pelos itens do mapa valem ${semVideo}%: neles o vídeo ajuda, e o que conta é o item marcado.</li>`}
           ${extras ? `<li>Os extras não contam em nenhuma barra: ${extras}.</li>` : ''}
           ${temTopicos ? '<li>A barra do mapa mede só os tópicos que você marca, sem os vídeos.</li>' : '<li>Um módulo conta como concluído quando chega a 100%.</li>'}</ul></details>
     </section>

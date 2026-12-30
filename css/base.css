@@ -170,6 +170,11 @@ dialog h2 { padding-right: 46px; font-size: 1.4rem; }
 .aviso.certo::before { background: var(--certo); }
 .aviso.alerta::before { background: var(--alerta); }
 .aviso.saindo, .festa.saindo { opacity: 0; transition: opacity .25s; }
+.aviso.guardado { display: none; }
+/* O convite para continuar o foco com o vídeo em tela cheia (Interface.porCima): uma janela invisível, só para ele aceitar clique */
+.avisos-tela-cheia { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: 0; overflow: hidden; }
+.avisos-tela-cheia[open] { animation: none; }
+.avisos-tela-cheia::backdrop { background: none; }
 
 .festa { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgb(3 8 18 / .6); cursor: pointer; animation: aparecer .2s; }
 .festa-cartao { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 38px 46px; max-width: min(480px, calc(100vw - 40px)); border-radius: 30px; background: var(--cartao); border: 1px solid var(--linha-forte); animation: pular .5s cubic-bezier(.2, 1.5, .4, 1); }

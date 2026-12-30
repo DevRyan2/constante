@@ -42,7 +42,7 @@ const Projetos = {
     const ja = new Set(this.lista().map(p => p.ref));
     const fase = listaDeCursos().flatMap(c => (c.roadmap?.etapas || []).filter(e => e.projeto).map(e => {
       const d = (Catalogo.desafios[c.id] || []).find(x => x.id === e.projeto);
-      return d && { origem: 'fase', curso: c.id, ref: d.id, nome: d.titulo, sobre: `Projeto da fase ${e.fase}: ${e.meta}` };
+      return d && { origem: 'fase', curso: c.id, ref: d.id, nome: d.titulo, sobre: `Projeto da fase ${Progresso.faseNoMapa(c, e.modulo)}: ${e.meta}` };
     })).filter(Boolean);
     const missoes = listaDeCursos().flatMap(c => Recomendador.fixos(c).filter(e => e.vitrine).map(e => ({ origem: 'missao', curso: c.id, ref: e.id, nome: e.titulo, sobre: c.nome })));
     return [...fase, ...missoes].filter((s, i, l) => !ja.has(s.ref) && l.findIndex(x => x.ref === s.ref) === i);   // o mesmo projeto em dois cursos: uma vez

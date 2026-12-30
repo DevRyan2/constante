@@ -9,6 +9,9 @@
      código      -> o que vem depois de watch?v= no link. Dele saem o link e a miniatura.
      tópicos     -> o que o vídeo libera no recomendador de exercícios.
                     Os exercícios herdam os tópicos da aula logo acima.
+     { item }    -> (opcional, por último) o vídeo explica um item do roadmap.js. Ele aparece no item e na tela Aulas,
+                    mas não conta na porcentagem: quem conta é o item, que você marca como estudado.
+                    Os ids deles começam com "av-". canal: de quem é o vídeo. "(EN)" no título: em inglês.
    ===================================================================== */
 registrarCurso({
   id: 'ia',
@@ -19,6 +22,7 @@ registrarCurso({
   linguagem: 'python',
   // Proporção entre os vídeos de um mesmo módulo. Quanto o módulo inteiro vale
   // está no "peso" de cada um, em "modulos". A soma dos módulos dá 100.
+  // Um módulo anda pelas aulas em vídeo (Python, Banco e POO) ou pelos itens do roadmap.js (os outros).
   pesos: {
     aula:      { alto: 2.2, medio: 1.35, minimo: 0.1 },
     exercicio: { alto: 0.4, medio: 0.2, minimo: 0.1 },
@@ -31,8 +35,8 @@ registrarCurso({
 
   modulos: [
     {
-      id: 'python', nome: 'Python', peso: 35, icone: 'python',
-      descricao: 'Da primeira linha de código à orientação a objetos',
+      id: 'python', nome: 'Python', peso: 24.11111111111111, icone: 'python',
+      descricao: 'Da primeira linha de código até funções, módulos e erros',
       secoes: [
         { nome: 'Primeiros Passos e Tipos de Dados', parte: 'Fundamentos e lógica', videos: [
           ['a01', 'Aula #01 - Seja um Programador', 'minimo', '29:07', 'S9uPNppGsGo', []],
@@ -194,7 +198,57 @@ registrarCurso({
           ['e115c', '#115c Finalizando o projeto', 'alto', '13:14', '-WZ1ddZK7Tc'],
         ]},
 
-        { nome: 'Classes, Objetos e Atributos', parte: 'Orientação a objetos', aviso: 'Antes desta parte, faça as fases 2 e 3 do mapa: o seu primeiro app com IA. Depois a POO faz mais sentido.', videos: [
+        // Estes não contam na porcentagem: explicam os itens da etapa "Base" do mapa.
+        { nome: 'Vídeos para os itens do mapa', marco: 'ia-python-mapa', nota: 'Um para cada item, para ver junto com as aulas', videos: [
+          ['av-terminal', 'PowerShell: primeiros passos (Windows)', 'medio', '29:09', 'xOdfGoJfr9Q', [], { item: 't-terminal', canal: 'ProfessorRamos' }],
+          ['av-terminal-linux', 'Terminal do Linux: comandos básicos', 'medio', '40:06', 'JEhVB4VHsTI', [], { item: 't-terminal', canal: 'Diolinux' }],
+          ['av-carreira', 'Afinal, o que um AI Engineer faz?', 'medio', '14:34', 'VhAH_r5mqYk', [], { item: 'i-carreira', canal: 'Augusto Galego' }],
+          ['av-comprehensions', 'List comprehension: o que é e como usar', 'medio', '15:22', 'M2zL6LnQwkw', [], { item: 't-listas2', canal: 'Hashtag Programação' }],
+          ['av-sets', 'Sets em Python (conjuntos)', 'medio', '15:30', 'MGGGgrtlu4o', [], { item: 't-listas2', canal: 'Otávio Miranda' }],
+          ['av-arquivos', 'JSON em Python: o que é e para que serve', 'medio', '13:47', '-e7Jh2Cy3Os', [], { item: 't-arquivos', canal: 'Hashtag Programação' }],
+          ['av-venv', 'Ambientes virtuais no Python', 'medio', '13:54', 'stEvUVvYD00', [], { item: 't-venv', canal: 'Hashtag Programação' }],
+          ['av-http', 'Biblioteca Requests: GET, POST, PATCH e DELETE', 'medio', '29:07', 'IdviYZIQLlA', [], { item: 't-http', canal: 'Hashtag Programação' }],
+          ['av-editores', 'Cursor: tutorial completo para iniciantes', 'medio', '33:28', '-9ECOVgsf00', [], { item: 'i-editores', canal: 'Hashtag Programação' }],
+        ]},
+      ],
+    },
+    {
+      id: 'banco', nome: 'Banco de dados', peso: 10, icone: 'banco',
+      descricao: 'SQL, SQLite, CRUD e ORM',
+      secoes: [
+        { nome: 'SQL, CRUD e ORM', aviso: 'As aulas 23 e 24 (ORM) usam classes, que você estuda na fase 4. Se travar nelas, siga em frente e volte depois.', avisoModulo: 'poo', videos: [
+          ['a3-16', 'Aula 16 - Banco de Dados com Python: Aprenda SQL do Zero', 'alto', '23:05', 'lmuRZRwquXg', ['sql']],
+          ['a3-17', 'Aula 17 - Banco de Dados com Python: SQLite, Consultas e SQL Injection', 'alto', '36:24', 'lb1eN-D5v9Y', ['sqlite']],
+          ['e3-41', 'Desafio #41 - Tratamento de Datas e Cálculo de Idade com SQLite', 'medio', '24:36', 'Htj8hDs1GXQ', ['datas']],
+          ['a3-18', 'Aula 18 - O Que é CRUD? Aprenda a Criar um Sistema com Python', 'alto', '29:17', 'FHKZSuS0t1Q', ['crud']],
+          ['a3-19', 'Aula 19 - Aprenda o C de Create: Criando um Cadastro de Pessoas', 'medio', '25:44', '-oFaLr8rI5Y', ['crud']],
+          ['a3-20', 'Aula 20 - Aprenda o R de Read: Como Listar e Buscar Pessoas em Python', 'alto', '23:35', 'xDQsdp_YO2U', ['crud']],
+          ['a3-21', 'Aula 21 - Excluindo Registros com Segurança usando SQLite', 'medio', '17:37', 'LTUHfyeaadc', ['crud']],
+          ['a3-22', 'Aula 22 - Como Alterar Dados de um Cadastro Usando Python', 'medio', '21:11', 'zvDxpSFuYuM', ['crud']],
+          ['a3-23', 'Aula 23 - O Que é ORM? Entenda o Mapeamento Objeto-Relacional em Python', 'medio', '28:49', '171OIBFusMY', ['orm']],
+          ['a3-24', 'Aula 24 - Como Criar um Banco SQLite Usando ORM - Peewee Parte 1', 'minimo', '28:38', '7Q3dQGjJxw4', ['orm']],
+        ]},
+      ],
+    },
+
+    {
+      id: 'matematica', nome: 'Matemática para ML', peso: 7, icone: 'sigma', descricao: 'Só a parte leve: vetores, cosseno e noções de estatística',
+      secoes: [
+        { nome: 'Vetores, estatística e probabilidade', videos: [
+          ['av-algebra', 'Produto escalar entre vetores', 'medio', '20:02', '8X6e1vggouk', [], { item: 't-algebra', canal: 'omatematico.com' }],
+          ['av-cosseno', 'Cosine Similarity, Clearly Explained (EN)', 'medio', '10:13', 'e9U0QAFbfLI', [], { item: 't-cosseno', canal: 'StatQuest with Josh Starmer' }],
+          ['av-estatistica', 'Média, moda, mediana e desvio padrão', 'medio', '10:13', 'mSk2vjGXA90', [], { item: 't-estatistica', canal: 'Dicasdemat Sandro Curió' }],
+          ['av-probabilidade', 'Probabilidade', 'medio', '22:56', 'AZH67sWDW5w', [], { item: 't-probabilidade', canal: 'Gis com Giz' }],
+        ]},
+      ],
+    },
+    // Saiu de dentro do Python em 30/12/2026. Os vídeos, os exercícios e os ids são os mesmos. "marco" guarda
+    // o nome antigo de cada seção em "celebrados", para uma seção já comemorada não comemorar de novo.
+    {
+      id: 'poo', nome: 'Orientação a objetos', peso: 10.88888888888889, icone: 'codigo', saiuDe: 'python',
+      descricao: 'Classes, herança, encapsulamento e polimorfismo',
+      secoes: [
+        { nome: 'Classes, Objetos e Atributos', marco: 'ia-0-9', aviso: 'Esta é a fase 4 do mapa. Antes dela vêm Python, Banco de dados e Matemática para ML.', avisoModulo: 'poo', videos: [
           ['a2-00', 'Python Orientado a Objetos: O Guia Definitivo para Iniciantes - Onde está o Mundo 4 de Python?', 'minimo', '28:21', 'Mim6nnkdOto', []],
           ['a2-01', 'Aula 01 - Crise do Software: O motivo do surgimento da POO', 'minimo', '34:26', 'fjLL4dKqw6U', []],
           ['a2-02', 'Aula 02 - As 6 VANTAGENS da POO: Programação Orientada a Objetos', 'minimo', '24:42', '3mw-2iu4kIc', []],
@@ -211,7 +265,7 @@ registrarCurso({
           ['e2-21', '#21 CANETA que escreve colorido', 'minimo', '13:36', 'i0VEsMtv76U'],
           ['e2-22', '#22 Controle Remoto em Python', 'medio', '23:12', 'F7cQTFzvsfE'],
         ]},
-        { nome: 'Herança e Abstração', videos: [
+        { nome: 'Herança e Abstração', marco: 'ia-0-10', videos: [
           ['a2-07', 'Aula 7 - Herança em Python explicada como nunca fizeram', 'alto', '47:12', 'wZT-nuBMW7o', ['heranca']],
           ['a2-08', 'Aula 8 - Abstração: um dos Pilares Centrais da Programação Orientada a Objetos', 'medio', '39:02', 'XNHNYO7Dt9Q', ['abstracao']],
           ['a2-09', 'Aula 9 - Desafios de Herança, Abstração e Classes', 'medio', '25:52', 'Qcsftqx36d4', ['heranca', 'abstracao']],
@@ -221,7 +275,7 @@ registrarCurso({
           ['e2-26', '#26 Sistema que calcula salário automaticamente', 'medio', '24:46', '6bzrztD_mkc'],
           ['e2-27', '#27 SISTEMA DE BATALHA RPG', 'alto', '29:39', '7rVsfsoapBs'],
         ]},
-        { nome: 'Encapsulamento e Segurança', videos: [
+        { nome: 'Encapsulamento e Segurança', marco: 'ia-0-11', videos: [
           ['a2-10', 'Aula 10 - Encapsulamento: público, protegido e privado (Parte 1)', 'medio', '45:47', 'udn1Hl6bGWU', ['encapsulamento']],
           ['a2-11', 'Aula 11 - Encapsulamento: Getters, Setters e @Property (Parte 2)', 'medio', '30:27', 'GpCKLj0jt_k', ['property']],
           ['a2-12', 'Aula 12 - DOMINE Encapsulamento em Python com Getters, Setters e 6 Projetos Reais', 'medio', '29:02', 'CTbdydT9nlQ', ['encapsulamento', 'property']],
@@ -232,7 +286,7 @@ registrarCurso({
           ['e2-32', '#32 Como Proteger uma Conta Bancária com Hash SHA-256', 'minimo', '22:33', 'F83ZxykGGP8', ['hash']],
           ['e2-33', '#33 Classes Aluno e Professor Utilizando Herança', 'medio', '18:55', 'ClbOeCnVOzA'],
         ]},
-        { nome: 'Polimorfismo e Regex', videos: [
+        { nome: 'Polimorfismo e Regex', marco: 'ia-0-12', videos: [
           ['a2-13', 'Aula 13 - Polimorfismo em Python: Override, Overload e Duck Typing Explicados', 'medio', '41:33', 'qFW7s4WjNNg', ['polimorfismo']],
           ['a2-14', 'Aula 14 - Operator Overloading em Python: Personalizando Operadores na Prática', 'minimo', '52:30', 'Kdp6tuufFAs', ['dunder']],
           ['a2-15', 'Aula 15 - 7 Desafios de Polimorfismo em Python | POO na Prática', 'medio', '33:02', 'PAGg0NgeMX4', ['polimorfismo']],
@@ -247,29 +301,80 @@ registrarCurso({
       ],
     },
     {
-      id: 'banco', nome: 'Banco de dados', peso: 10, icone: 'banco',
-      descricao: 'SQL, SQLite, CRUD e ORM',
+      id: 'dados', nome: 'Dados com Pandas', peso: 8, icone: 'tabela', descricao: 'NumPy, Pandas e gráficos',
       secoes: [
-        { nome: 'SQL, CRUD e ORM', videos: [
-          ['a3-16', 'Aula 16 - Banco de Dados com Python: Aprenda SQL do Zero', 'alto', '23:05', 'lmuRZRwquXg', ['sql']],
-          ['a3-17', 'Aula 17 - Banco de Dados com Python: SQLite, Consultas e SQL Injection', 'alto', '36:24', 'lb1eN-D5v9Y', ['sqlite']],
-          ['e3-41', 'Desafio #41 - Tratamento de Datas e Cálculo de Idade com SQLite', 'medio', '24:36', 'Htj8hDs1GXQ', ['datas']],
-          ['a3-18', 'Aula 18 - O Que é CRUD? Aprenda a Criar um Sistema com Python', 'alto', '29:17', 'FHKZSuS0t1Q', ['crud']],
-          ['a3-19', 'Aula 19 - Aprenda o C de Create: Criando um Cadastro de Pessoas', 'medio', '25:44', '-oFaLr8rI5Y', ['crud']],
-          ['a3-20', 'Aula 20 - Aprenda o R de Read: Como Listar e Buscar Pessoas em Python', 'alto', '23:35', 'xDQsdp_YO2U', ['crud']],
-          ['a3-21', 'Aula 21 - Excluindo Registros com Segurança usando SQLite', 'medio', '17:37', 'LTUHfyeaadc', ['crud']],
-          ['a3-22', 'Aula 22 - Como Alterar Dados de um Cadastro Usando Python', 'medio', '21:11', 'zvDxpSFuYuM', ['crud']],
-          ['a3-23', 'Aula 23 - O Que é ORM? Entenda o Mapeamento Objeto-Relacional em Python', 'medio', '28:49', '171OIBFusMY', ['orm']],
-          ['a3-24', 'Aula 24 - Como Criar um Banco SQLite Usando ORM - Peewee Parte 1', 'minimo', '28:38', '7Q3dQGjJxw4', ['orm']],
+        { nome: 'NumPy, Pandas e gráficos', videos: [
+          ['av-numpy', 'NumPy: como sair do zero', 'medio', '61:45', 'LZDZ0AZmWHI', [], { item: 't-numpy', canal: 'Hashtag Programação' }],
+          ['av-dataframe', 'Introdução ao Pandas: saia do zero', 'medio', '50:58', 'C0aj3FjN5e0', [], { item: 't-dataframe', canal: 'Hashtag Programação' }],
+          ['av-csv', 'Limpeza de dados no Python com Pandas', 'medio', '24:57', 'EdlUaBMlEzE', [], { item: 't-csv', canal: 'Asimov Dados' }],
+          ['av-grupos', 'O poder do GroupBy no Pandas', 'medio', '10:53', 'TRatkPjzHNE', [], { item: 't-grupos', canal: 'Programação Dinâmica' }],
+          ['av-juntar', 'Como juntar informação de 2 tabelas', 'medio', '27:05', 'dlDclS1b7ig', [], { item: 't-grupos', canal: 'Hashtag Programação' }],
+          ['av-graficos', 'Criar gráficos com Python e Matplotlib', 'medio', '26:55', 'unEdvkCjL8U', [], { item: 't-graficos', canal: 'Asimov Dados' }],
         ]},
       ],
     },
-
-    // Os próximos ainda não têm vídeos: contam os itens do roadmap.js.
-    // Quando você tiver os vídeos, crie "secoes" aqui e eles passam a valer no lugar.
-    { id: 'matematica', nome: 'Matemática para ML', peso: 7, icone: 'sigma', descricao: 'Só a parte leve: vetores, cosseno e noções de estatística' },
-    { id: 'dados', nome: 'Dados com Pandas', peso: 8, icone: 'tabela', descricao: 'NumPy, Pandas e gráficos' },
-    { id: 'llms', nome: 'LLMs, RAG e Agentes', peso: 35, icone: 'faisca', descricao: 'O coração do curso: construir produtos com IA' },
-    { id: 'ml', nome: 'Machine Learning', peso: 5, icone: 'rede', descricao: 'scikit-learn e PyTorch, para depois' },
+    {
+      id: 'llms', nome: 'LLMs, RAG e Agentes', peso: 35, icone: 'faisca', descricao: 'O coração do curso: construir produtos com IA',
+      secoes: [
+        { nome: 'Entender LLMs', videos: [
+          ['av-llm', 'Como as LLMs funcionam por dentro', 'medio', '19:11', 'qaQn978_S40', [], { item: 'i-llm', canal: 'Fernanda Kipper' }],
+        ]},
+        { nome: 'Usar LLMs por código', videos: [
+          ['av-env', 'O jeito certo de guardar senhas e chaves de API', 'medio', '14:17', 'fcdH0r9rLLo', [], { item: 't-env', canal: 'Hashtag Programação' }],
+          ['av-api', 'Como integrar Python com Claude, Gemini e ChatGPT', 'medio', '31:09', 'XZiJ6rYWZyw', [], { item: 'i-api', canal: 'Hashtag Programação' }],
+          ['av-prompts', 'Engenharia de prompt, além da tentativa e erro', 'medio', '15:57', 'abJe_kV1cJU', [], { item: 'i-prompts', canal: 'Código Fonte TV' }],
+          ['av-tipos', 'Type hints no Python: aprenda do jeito certo', 'medio', '43:35', '7id535KPHK8', [], { item: 't-tipos', canal: 'Otávio Miranda' }],
+          ['av-pydantic', 'Pydantic: validação de tipos de dados', 'medio', '11:22', 'xcUugzK3nT8', [], { item: 't-tipos', canal: 'Hashtag Programação' }],
+          ['av-saida', 'Structured Output in Python with Instructor (EN)', 'medio', '29:31', 'VllkW63LWbY', [], { item: 'i-saida', canal: 'NeuralNine' }],
+          ['av-tokens', 'O que são tokens?', 'medio', '23:50', 'tAhmBB_LSsc', [], { item: 'i-tokens', canal: 'Fernanda Kipper' }],
+        ]},
+        { nome: 'Dados e busca', videos: [
+          ['av-embeddings', 'Embeddings: como funcionam e a busca por similaridade', 'medio', '47:47', 'J6iyRn_xuAk', [], { item: 'i-embeddings', canal: 'Michelli Brito' }],
+          ['av-chroma', 'Chroma: Python Basics (EN)', 'medio', '8:18', 'yvsmkx-Jaj0', [], { item: 'i-chroma', canal: 'Chroma' }],
+        ]},
+        { nome: 'RAG com SDK direto', videos: [
+          ['av-rag', 'Construindo um RAG próprio do zero', 'medio', '24:26', '8juRvzZg_AI', [], { item: 'i-rag', canal: 'Augusto Galego' }],
+          ['av-evals', 'AI Evals: os conceitos em 15 minutos (EN)', 'medio', '14:23', '3rlYBCDK0K4', [], { item: 't-evals', canal: 'Hamel Husain' }],
+        ]},
+        { nome: 'Agentes', videos: [
+          ['av-tools', 'What is Tool Calling? (EN)', 'medio', '4:56', 'h8gMhXYAv1k', [], { item: 'i-tools', canal: 'IBM Technology' }],
+          ['av-agente', 'Building AI Agents in Pure Python (EN)', 'medio', '37:24', 'c9AnqCeyxbI', [], { item: 'i-agente', canal: 'Tech With Tim' }],
+          ['av-contexto', 'Context engineering explained (EN)', 'medio', '10:05', 'BBPQYtR7oUk', [], { item: 't-contexto', canal: 'Google Cloud Tech' }],
+          ['av-mcp', 'MCP: o USB das IAs', 'medio', '14:12', 'deprLB_y6Ho', [], { item: 't-mcp', canal: 'Código Fonte TV' }],
+          ['av-seguranca', 'OWASP\'s Top 10 Ways to Attack LLMs (EN)', 'medio', '25:11', 'gUNXZMcd2jU', [], { item: 'i-seguranca', canal: 'IBM Technology' }],
+        ]},
+        { nome: 'Modelos abertos', videos: [
+          ['av-ollama', 'Ollama: LLMs no seu computador', 'medio', '37:07', '9Yz42WSISr4', [], { item: 'i-abertos', canal: 'Otávio Miranda' }],
+          ['av-huggingface', 'Hugging Face: models, datasets e spaces', 'medio', '20:46', 'qbT15rcsPlU', [], { item: 'i-abertos', canal: 'Hashtag Programação' }],
+        ]},
+        { nome: 'Colocar no ar', videos: [
+          ['av-fastapi', 'Python FastAPI Tutorial (Part 1): Getting Started (EN)', 'medio', '23:53', '7AMjmCTumuo', [], { item: 't-fastapi', canal: 'Corey Schafer' }],
+          ['av-docker', 'Aprenda Docker do zero, com deploy', 'medio', '44:14', 'DdoncfOdru8', [], { item: 't-docker', canal: 'Fernanda Kipper' }],
+          ['av-pytest', 'PyTest: testes profissionais para Python', 'medio', '59:46', 'FW-mYXr2M8w', [], { item: 't-pytest', canal: 'Hashtag Programação' }],
+          ['av-observabilidade', 'Langfuse Walkthrough: tracing, evals e mais (EN)', 'medio', '14:56', 'THfB4p2xCFY', [], { item: 't-observabilidade', canal: 'Langfuse' }],
+          ['av-custo', 'What is Prompt Caching? (EN)', 'medio', '9:06', 'u57EnkQaUTY', [], { item: 't-custo', canal: 'IBM Technology' }],
+          ['av-ci', 'Criando um workflow de CI com o GitHub Actions', 'medio', '14:58', 'F51HlrEeedw', [], { item: 't-ci', canal: 'Fernanda Kipper' }],
+        ]},
+      ],
+    },
+    {
+      id: 'ml', nome: 'Machine Learning', peso: 5, icone: 'rede', descricao: 'scikit-learn e PyTorch, para depois',
+      secoes: [
+        { nome: 'Machine Learning', videos: [
+          ['av-ml-treino', 'Dados de treino e teste', 'medio', '5:59', 'N2TT2Q83abc', [], { item: 't-ml-metricas', canal: 'Didática Tech' }],
+          ['av-ml-metricas', 'Métricas de um classificador e matriz de confusão', 'medio', '12:57', 'ePZswmBSLvc', [], { item: 't-ml-metricas', canal: 'Programação Dinâmica' }],
+          ['av-ml-modelos', 'Passo a passo de um projeto de Machine Learning', 'medio', '27:28', 'N0wi3f9PCqg', [], { item: 't-ml-modelos', canal: 'Hashtag Programação' }],
+          ['av-ml-validacao', 'Sobreajuste, validação cruzada e desempenho', 'medio', '23:15', 'pohax_OCUbs', [], { item: 't-ml-validacao', canal: 'Canal USP' }],
+          ['av-ml-tensores', 'PyTorch Tutorial: Tensor Basics (EN)', 'medio', '18:28', 'exaWOE8jvy8', [], { item: 't-ml-tensores', canal: 'Patrick Loeber' }],
+          ['av-ml-rede', 'Redes neurais em PyTorch', 'medio', '13:40', 'Vfzm1-cfLuc', [], { item: 't-ml-rede', canal: 'Peixe Babel' }],
+        ]},
+        { nome: 'Extras, fora dos 100%', videos: [
+          ['av-langchain', 'LangChain e LangGraph com Python', 'medio', '45:31', '8LBL28JqXfw', [], { item: 'i-langchain', canal: 'Otávio Miranda' }],
+          ['av-nuvem', 'O básico que você precisa saber de AWS', 'medio', '35:58', 'nOZTyuhCU2k', [], { item: 't-nuvem', canal: 'Augusto Galego' }],
+          ['av-multimodal', 'What is Multimodal AI? (EN)', 'medio', '9:15', 'J51oZYcNvP8', [], { item: 'i-multimodal', canal: 'IBM Technology' }],
+          ['av-finetuning', 'RAG vs Fine-Tuning vs Prompt Engineering (EN)', 'medio', '13:10', 'zYGDpG-pTho', [], { item: 'i-finetuning', canal: 'IBM Technology' }],
+        ]},
+      ],
+    },
   ],
 });

@@ -19,15 +19,15 @@
 const Chefao = {
   // O chefão de um módulo: { curso, modulo, chave, x }. Sem vídeos ou sem conteúdo, null.
   de(curso, m) {
-    const x = curso && m?.videos.length && Catalogo.chefoes[curso.id]?.[m.id];
+    const x = curso && m && contaVideos(m) && Catalogo.chefoes[curso.id]?.[m.id];
     return x ? { curso, modulo: m, chave: `${curso.id}|${m.id}`, x } : null;
   },
   lista() { return listaDeCursos().flatMap(c => c.modulos.map(m => this.de(c, m))).filter(Boolean); },
-  porChave(chave) { return this.lista().find(c => c.chave === chave) || null; },
+  porChave(chave) { const l = this.lista(); return l.find(c => c.chave === chave) || l.find(c => Reuso.chaveChefao(c.chave) === chave) || null; },   // a chave salva também serve
   // O mesmo chefão em dois cursos tem um registro só (js/reuso.js).
   ver: chave => Estado.dados.chefoes[Reuso.chaveChefao(chave)] || { crit: {}, vencido: 0, vezes: 0 },
   // Depois de vencido, continua aberto, mesmo se você desmarcar um vídeo.
-  liberado(c) { return Boolean(this.ver(c.chave).vencido) || c.modulo.videos.every(v => Progresso.visto(c.curso, v)); },
+  liberado(c) { return Boolean(this.ver(c.chave).vencido) || c.modulo.conta.every(v => Progresso.visto(c.curso, v)); },
   vencido(c) { return Boolean(this.ver(c.chave).vencido); },
   marcados(c) { const { crit } = this.ver(c.chave); return c.x.criterios.filter((_, i) => crit[i]).length; },
   pronto(c) { return this.marcados(c) === c.x.criterios.length; },
@@ -42,7 +42,7 @@ const Chefao = {
   vencer(c) {
     if (!this.liberado(c) || !this.pronto(c)) return false;
     const chave = Reuso.chaveChefao(c.chave), d = Estado.dados.chefoes[chave];
-    if (!d.vencido && chave !== c.chave) d.onde = c.chave;   // foi pelo outro curso
+    if (!d.vencido && c.curso.fonte && chave !== c.chave) d.onde = c.chave;   // foi pelo outro curso
     d.vencido ||= Date.now();
     d.vezes++;
     d.crit = {};
@@ -79,7 +79,7 @@ function linhaChefao(curso) {
 function cartaoChefao(curso, m) {
   const c = Chefao.de(curso, m);
   if (!c) return '';
-  const livre = Chefao.liberado(c), venceu = Chefao.vencido(c), faltam = m.videos.filter(v => !Progresso.visto(curso, v)).length;
+  const livre = Chefao.liberado(c), venceu = Chefao.vencido(c), faltam = m.conta.filter(v => !Progresso.visto(curso, v)).length;
   return `<div class="chefao-modulo ${venceu ? 'vencido' : livre ? 'livre' : ''}"><span class="funcao-icone">${icone(venceu ? 'trofeu' : livre ? 'bandeira' : 'cadeado')}</span>
     <div><strong>Chefão do módulo: ${esc(c.x.titulo)}</strong><small>${venceu ? `Chefão vencido em ${dataCurta(chaveDia(new Date(Chefao.ver(c.chave).vencido)))}` : livre ? 'Liberado. É opcional: faça quando quiser.' : `Opcional. Abre quando você terminar os vídeos (${faltam === 1 ? 'falta 1' : `faltam ${faltam}`}).`}</small></div>
     ${livre ? `<button class="botao pequeno" data-acao="abrirChefao" data-id="${esc(c.chave)}">${venceu ? 'Ver de novo' : 'Abrir'}</button>` : ''}</div>`;

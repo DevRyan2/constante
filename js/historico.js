@@ -181,10 +181,10 @@ const abasDeAulas = (curso, ativa) => `<div class="grupo" role="group" aria-labe
 
 function telaHistorico() {
   const todos = Historico.cursos(), filtro = UI.cursoHistorico && UI.cursoHistorico !== 'todos' ? Historico.curso(UI.cursoHistorico) : null;
-  const busca = (UI.buscaHistorico || '').trim().toLowerCase(), cursos = filtro ? [filtro] : todos;
+  const busca = (UI.buscaHistorico || '').trim(), cursos = filtro ? [filtro] : todos;
   const esperando = cursos.includes(CursoCederj) && Historico.lista().some(h => h.curso === CursoCederj.id) && Cederj.trazer();   // os títulos do Cederj ainda estão carregando
-  const linhas = [...Historico.lista()].reverse().map(h => [h, Historico.achar(h)])
-    .filter(([, a]) => a && cursos.includes(a.curso) && (!busca || a.video.titulo.toLowerCase().includes(busca)));
+  const todas = [...Historico.lista()].reverse().map(h => [h, Historico.achar(h)]).filter(([, a]) => a && cursos.includes(a.curso));
+  const combina = Busca.filtro(busca, todas.map(([, a]) => a.video.titulo)), linhas = todas.filter(([, a]) => combina(a.video.titulo));
   const mostrar = linhas.slice(0, UI.histLinhas || HIST_POR_VEZ), porDia = new Map();
   for (const [h, a] of mostrar) { const d = chaveDia(new Date(h.quando)); if (!porDia.has(d)) porDia.set(d, []); porDia.get(d).push(linhaHistorico(h, a)); }
   const continuar = busca ? [] : Historico.continuar(cursos), vazio = !Historico.lista().length;

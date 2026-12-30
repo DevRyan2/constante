@@ -32,6 +32,13 @@
 
 const NOVIDADES = [
   {
+    dia: '2026-12-30', itens: [
+      { versao: 152, titulo: 'Pesquisa mais esperta', destaque: 1, texto: 'Acha sem acento, pela metade e até com erro de digitação.', acao: 'paleta' },
+      { versao: 152, titulo: 'Foco em tela cheia', destaque: 2, texto: 'O convite para voltar ao foco funciona por cima do vídeo.', ir: '#/ajustes/pomodoro' },
+      { versao: 152, titulo: 'Barra do vídeo ao vivo', destaque: 3, texto: 'Ela anda enquanto você assiste, sem precisar pausar.', ir: '#/{curso}/aulas' },
+    ],
+  },
+  {
     dia: '2026-12-28', itens: [
       { versao: 151, titulo: 'Continuar de verdade', destaque: 1, texto: 'O Início segue o seu último estudo, e o Cederj está no Histórico.', ir: '#/historico' },
       { versao: 149, titulo: 'Cartões do Cederj por aula', destaque: 2, texto: 'Aparecem depois de cada aula. No domingo, você revisa tudo.', ir: '#/cederj/cartoes' },

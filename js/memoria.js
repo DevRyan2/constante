@@ -163,7 +163,7 @@ Object.assign(Progresso, {
         if (pct < 100 && Reuso.andouAqui(m.videos)) novos.push({ tipo: 'marco', mini: true, titulo: `${m.nome}: ${marco}%`, texto: CAMINHO_MODULO[marco] });
       }
       for (const [is, s] of m.secoes.entries()) {
-        const id = `${curso.id}-${im}-${is}`;
+        const id = s.marco || `${curso.id}-${im}-${is}`;   // "marco": a seção mudou de lugar e guarda o nome antigo
         if (marcos[id] || s.videos.length < 2 || !s.videos.every(v => this.visto(curso, v))) continue;
         marcos[id] = 1;
         if (pct < 100 && Reuso.andouAqui(s.videos)) novos.push({ tipo: 'marco', mini: true, titulo: 'Seção completa', texto: `${s.nome}, de ${m.nome}.` });

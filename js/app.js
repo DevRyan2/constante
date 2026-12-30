@@ -122,6 +122,7 @@ function sugerirAssunto() {
   // Curso que não existe mais, ou que ainda está "em breve" (sem vídeos): volta para o último curso aberto.
   if (!listaDeCursos().includes(Catalogo.cursos[p.curso])) Object.assign(p, { curso: ultimoCurso().id, modulo: null, video: null });
   const curso = Catalogo.cursos[p.curso], video = curso.porId[p.video], item = Progresso.itensRoadmap(curso).find(i => i.id === p.video);
+  if (video && p.status === 'parado') p.modulo = curso.modulos[video.modulo].id;   // o vídeo pode ter mudado de módulo
   const acabou = video ? Progresso.visto(curso, video) : item ? Boolean(Progresso.itemFeitoEm(curso, item)) : true;
   if (p.status === 'parado' && p.video !== '' && acabou) Object.assign(p, assuntoDe(Progresso.proximo(curso)));
 }
@@ -288,9 +289,9 @@ const Acoes = {
     Interface.fechar();
     mudou();
     if (!d.visto) return;
-    const ganho = `+${decimal(Progresso.vale(curso, v), 2)}%`;
-    Interface.aviso(`${ganho} em ${curso.nome}`, 'certo', { tempo: 2500 });
-    Efeitos.aula(origem, ganho);
+    const ganho = Progresso.ganho(curso, v);
+    if (ganho) Interface.aviso(`${ganho} em ${curso.nome}`, 'certo', { tempo: 2500 }); else avisarItemDoVideo(curso, v);
+    Efeitos.aula(origem, ganho || 'Assistido');
     pedirResumo(curso, v);
   },
   // Atalho M. Como é uma tecla só, o aviso traz o botão de desfazer.
@@ -302,7 +303,7 @@ const Acoes = {
     const desfazer = Reuso.marcar(prox);
     Historico.marcou(curso, prox);
     mudou();
-    Efeitos.aula(null, `+${decimal(Progresso.vale(curso, prox), 2)}%`);
+    Efeitos.aula(null, Progresso.ganho(curso, prox) || 'Assistido');
     Interface.aviso(`Marcada: ${prox.titulo}`, 'certo', { tempo: 8000, acoes: [{ texto: 'Desfazer', fazer: () => { desfazer(); mudou(); } }] });
     pedirResumo(curso, prox);
   },
@@ -568,10 +569,10 @@ const Acoes = {
   // Faz os módulos somarem 100 e as partes de cada módulo somarem o peso dele.
   ajustarPesos() {
     const curso = cursoAtual(), ficha = Estado.curso(curso.id), modulos = curso.modulos.filter(m => m.conta.length);
-    const total = modulos.reduce((t, m) => t + Progresso.pesoModulo(curso, m), 0);
+    const antes = new Map(modulos.map(m => [m, Progresso.pesoModulo(curso, m)])), total = [...antes.values()].reduce((a, b) => a + b, 0);
     if (!total || modulos.some(m => !Progresso.soma(curso, m.conta))) return Interface.aviso('Dê peso a pelo menos um módulo, e a pelo menos uma parte de cada módulo.', 'alerta');
     for (const m of modulos) {
-      const novo = Progresso.pesoModulo(curso, m) / total * 100, soma = Progresso.soma(curso, m.conta);
+      const novo = antes.get(m) / total * 100, soma = Progresso.soma(curso, m.conta);
       const partes = m.conta.map(x => [x.id, Progresso.peso(curso, x) / soma * novo]);
       ficha.pesosModulos[m.id] = novo;
       for (const [id, peso] of partes) ficha.pesos[id] = peso;
@@ -587,6 +588,13 @@ const Acoes = {
     Interface.janela(`<h2>Atalhos de teclado</h2><dl class="atalhos">${[['Ctrl K', 'Ir para qualquer curso, página ou aula'], ['P', 'Iniciar ou pausar o Pomodoro'], ['S', 'Pular a fase'], ['M', 'Marcar a próxima aula como assistida'], ['1 a 6', 'Trocar de página'], ['N', 'Outro exercício'], ['T', 'Tema claro ou escuro'], ['H', 'Tela inicial'], ['?', 'Esta lista']].map(([k, v]) => `<div><dt><kbd>${k}</kbd></dt><dd>${v}</dd></div>`).join('')}</dl>`, { classe: 'estreita' });
   },
 };
+
+// Vídeo de um item do mapa: a barra só anda quando o item é marcado. O aviso já traz o botão.
+function avisarItemDoVideo(curso, v) {
+  const item = Progresso.itensRoadmap(curso).find(i => i.id === v.item);
+  if (!item || Progresso.itemFeitoEm(curso, item)) return Interface.aviso('Vídeo assistido.', 'certo', { tempo: 2500 });
+  Interface.aviso(`Vídeo assistido. Já sabe "${item.nome}"? Marque como estudado para a barra andar.`, 'certo', { tempo: 9000, acoes: [{ texto: 'Já estudei', fazer: () => { if (!Progresso.itemFeitoEm(curso, item)) { const marcas = Reuso.temas(curso); for (const p of item.partes) marcas[p.id] ??= Date.now(); mudou(); } } }] });
+}
 
 // Marcou antes da metade da duração? Só pergunta. Confirmando, o vídeo vale normalmente.
 function confirmarVideo(curso, v) {
@@ -659,7 +667,7 @@ const Mudancas = {
   pomoCurso(id) { const { modulo, video } = assuntoDe(Progresso.proximo(Catalogo.cursos[id])); Pomodoro.escolherAssunto(id, modulo, video); },
   pomoModulo(id) {
     const curso = Catalogo.cursos[Pomodoro.p.curso], m = Progresso.modulo(curso, id);
-    const prox = m?.videos.length ? m.videos.find(v => !Progresso.visto(curso, v)) : m?.itens.find(i => !i.opcional && !Progresso.itemFeitoEm(curso, i));
+    const prox = m && contaVideos(m) ? m.conta.find(v => !Progresso.visto(curso, v)) : m?.itens.find(i => !i.opcional && !Progresso.itemFeitoEm(curso, i));
     Pomodoro.escolherAssunto(curso.id, id || null, prox?.id ?? '');
   },
   cursoHistorico(id) { UI.cursoHistorico = id; desenhar(); },
@@ -675,7 +683,10 @@ const Mudancas = {
     const n = Number(valor);
     if (valor === '' || !Number.isFinite(n) || n < 0 || n > 100) { Interface.aviso('O peso precisa ser um número de 0 a 100.', 'alerta'); return desenhar(); }
     if (onde === 'pesos' && paraTodos()) return gravarParaTodos(id, 'peso', String(Math.round(n * 1e6) / 1e6), () => { delete Estado.curso(cursoAtual().id).pesos[id]; });
-    Estado.curso(cursoAtual().id)[onde][id] = n;
+    const curso = cursoAtual(), ficha = Estado.curso(curso.id);
+    // Módulos separados (campo "saiuDe"): grava o peso dos dois antes da edição, para ele não ser dividido de novo ao reabrir (Reuso.dividirPesos).
+    for (const m of curso.modulos.filter(x => x.saiuDe)) for (const x of [m, Progresso.modulo(curso, m.saiuDe)]) ficha.pesosModulos[x.id] ??= x.peso;
+    ficha[onde][id] = n;
     $('#janela').open ? Estado.salvar() : mudou();
   },
   duracao(valor, id) {
@@ -728,8 +739,10 @@ const Digitacao = {
       if (eventos.length) Interface.comemorar(eventos);
     }, 1200);
   },
-  busca(valor) { UI.busca = valor; desenhar(); },
-  buscaHistorico(valor) { UI.buscaHistorico = valor; desenhar(); },
+  // Procura enquanto você digita, com o mesmo respiro do Ctrl + K.
+  procurar() { clearTimeout(this.buscando); this.buscando = setTimeout(desenhar, Paleta.ESPERA); },
+  busca(valor) { UI.busca = valor; this.procurar(); },
+  buscaHistorico(valor) { UI.buscaHistorico = valor; this.procurar(); },
   nota(valor, id) { if (ehCursoPlano(rota().curso)) DadosCederj.anotar(id, valor); else Estado.video(cursoAtual().porId[id]).nota = valor; clearTimeout(this.espera); this.espera = setTimeout(() => Estado.salvar(), 300); if (rota().aba === 'assistir') Assistir.atualizarMomentos(); },
 };
 
@@ -825,10 +838,13 @@ addEventListener('pageshow', e => { if (e.persisted && !Modo.simples()) { Novida
 addEventListener('hashchange', () => { Pomodoro.salvarTrecho(); Estado.salvar(); abrirExercicioConta(); Efeitos.trocarPagina(desenhar); boasVindasDepois(); MiniCheck.mudouTela(); });   // ao mudar de tela, o foco até aqui já aparece nas estatísticas
 // Outra aba mudou o progresso: recarrega daqui para as duas ficarem iguais.
 addEventListener('storage', e => { if (e.key === CHAVE && e.newValue) { Estado.carregar(); if (!$('#janela').open) desenhar(); } });
+// Um vídeo tocando em outra aba: o ponto dele chega aqui a cada gravação leve. A tela (o card "parei em") só se redesenha de 30 em 30 s.
+let videoDeFora = 0;
+addEventListener('storage', e => { if (e.key === CHAVE_VIDEO && e.newValue && Estado.juntarVideo() && Date.now() - videoDeFora >= PLAYER.mostrarCada) { videoDeFora = Date.now(); if (!$('dialog[open]')) desenhar(); } });
 // Garante que a última anotação digitada seja salva ao sair.
-addEventListener('pagehide', () => { Assistir.amostrar(); Assistir.guardarPosicao(); if (Digitacao.espera) { clearTimeout(Digitacao.espera); Estado.salvar(); } });
+addEventListener('pagehide', () => { Assistir.amostrar(); Assistir.guardarPosicao({ leve: true }); if (Digitacao.espera) { clearTimeout(Digitacao.espera); Estado.salvar(); } });
 // Aba escondida ou celular bloqueado: guarda onde o vídeo estava.
-document.addEventListener('visibilitychange', () => { if (document.hidden) { Assistir.amostrar(); Assistir.guardarPosicao(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { Assistir.amostrar(); Assistir.guardarPosicao({ leve: true }); } });
 
 // Entrar na tela de exercícios conta como "abrir o exercício do dia".
 function abrirExercicioConta() {
@@ -838,6 +854,11 @@ function abrirExercicioConta() {
   const eventos = Progresso.verificar();
   if (eventos.length) Interface.comemorar(eventos);
 }
+
+// Tela cheia: o convite para continuar o foco muda de lugar para aceitar clique, e volta ao normal quando ela acaba.
+document.addEventListener('fullscreenchange', () => Interface.mudouTelaCheia());
+// Clicou na notificação do sistema (sw.js).
+navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.notificacao === 'string') Aviso.clicou(e.data.notificacao); });
 
 /* ---------- pomodoro -> tela ---------- */
 
@@ -856,7 +877,8 @@ Pomodoro.aoTerminar = ({ fase, proxima, atrasado, fim, segundos, id, curta }) =>
     if (Pausa.ligada()) return Pausa.acabou(atrasado);
     if (atrasado) return;
     Som.tocar();
-    Aviso.mostrar('Fim da pausa', 'A pausa acabou. Hora de voltar ao foco.');
+    Aviso.mostrar('Fim da pausa', 'A pausa acabou. Hora de voltar ao foco.', { clique: () => Pausa.aceitar() });
+    if (document.fullscreenElement) return Pausa.convidar('A pausa acabou. Hora de voltar ao foco.');   // em tela cheia não dá para alcançar o botão do Pomodoro: ele vem no aviso
     return Interface.aviso('A pausa acabou. Hora de voltar ao foco.', 'certo', { tempo: 10000 });
   }
   if (atrasado) {   // acabou há pouco mais de 1 minuto, com o site aberto (aba em segundo plano)
@@ -875,7 +897,7 @@ Pomodoro.aoTerminar = ({ fase, proxima, atrasado, fim, segundos, id, curta }) =>
 // O foco acabou com o site fechado: aviso discreto, sem som e sem tela de pausa.
 Pomodoro.aoInterromper = ({ segundos }) => {
   const texto = segundos ? `Seu foco foi interrompido. Salvei ${duracao(segundos)}.` : 'Seu foco foi interrompido.';
-  Interface.aviso(texto, '', { tempo: 15000, acoes: [{ texto: 'Começar novo foco', fazer: () => { Pomodoro.escolherFase('foco'); Pomodoro.iniciar(); } }] });
+  Interface.aviso(texto, '', { tempo: 15000, foco: true, acoes: [{ texto: 'Começar novo foco', fazer: () => { Pomodoro.escolherFase('foco'); Pomodoro.iniciar(); } }] });
 };
 
 // Acabou uma sessão curta: continuar é um convite, e parar também está certo.
@@ -883,10 +905,16 @@ function perguntarSeContinua(curta) {
   const mais = Math.max(5, Pomodoro.config.foco - curta), titulo = `${curta} minutos feitos`, texto = 'Começar era a parte mais difícil. Quer continuar?';
   // Com a extensão, as duas partes juntas valem um Pomodoro completo.
   const continuar = () => { if (Pomodoro.p.status === 'parado') { Pomodoro.escolherFase('foco'); Pomodoro.iniciar({ minutos: mais, completa: true }); } };
-  Aviso.mostrar(titulo, texto);
-  if ($('.festa') || $('#janela').open) return Interface.aviso(`${titulo}. ${texto}`, 'certo', { tempo: 0, acoes: [{ texto: `Mais ${mais} minutos`, fazer: continuar }, { texto: 'Parar por aqui' }] });
+  let aceitar = () => {};   // o clique na notificação do sistema, em tela cheia
+  Aviso.mostrar(titulo, texto, { clique: () => aceitar() });
+  if ($('.festa') || $('#janela').open) {
+    const el = Interface.aviso(`${titulo}. ${texto}`, 'certo', { tempo: 0, foco: true, acoes: [{ texto: `Mais ${mais} minutos`, fazer: continuar }, { texto: 'Parar por aqui' }] });
+    aceitar = () => $('button', el).click();
+    return;
+  }
   const d = Interface.janela(`<h2>${titulo}</h2><p class="suave">${texto} Se parar agora, o tempo já está salvo.</p><div class="acoes fim"><button class="botao" data-acao="fecharJanela">Parar por aqui</button><button class="botao principal" id="continuar-foco">${icone('iniciar')}Mais ${mais} minutos</button></div>`, { classe: 'estreita' });
   $('#continuar-foco', d).onclick = () => { Interface.fechar(); continuar(); };
+  aceitar = () => $('#continuar-foco')?.click();
 }
 
 /* ---------- início ---------- */

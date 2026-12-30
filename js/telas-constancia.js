@@ -49,10 +49,11 @@ function passoDeAgora(curso) {
     const vazio = !curso.videos.length;
     return { titulo: vazio ? 'Aguardando seus vídeos' : 'Você passou por tudo neste curso', detalhe: vazio ? `Quando a lista de ${curso.nome} chegar, o próximo vídeo aparece aqui. O Pomodoro já funciona.` : 'Agora é a vez de praticar o que você aprendeu.', botao: `<button class="botao principal grande" data-acao="pomoComecar">${icone('iniciar')}Começar um foco</button>` };
   }
-  const { modulo, video, item } = prox, link = video ? linkAssistir(curso, video) : item.link, fora = video ? abreFora(curso, video) : 'target="_blank" rel="noopener"';
-  const detalhe = video ? [modulo.nome, Progresso.duracaoTexto(curso, video)].join(', ') : `${modulo.nome}, fase ${item.etapa.fase}`;
+  // Item do mapa com vídeo ainda não visto: o botão abre o vídeo. Depois dele, abre o material de leitura.
+  const { modulo, item } = prox, video = prox.video || Progresso.videoDoItem(curso, item), link = video ? linkAssistir(curso, video) : item.link, fora = video ? abreFora(curso, video) : 'target="_blank" rel="noopener"';
+  const detalhe = [modulo.nome, item && `fase ${Progresso.faseNoMapa(curso, modulo.id)}`, item && video && `vídeo: ${video.titulo}`, video && Progresso.duracaoTexto(curso, video)].filter(Boolean).join(', ');
   const miolo = `${icone('iniciar')}Começar`;
-  return { prox, titulo: video ? video.titulo : item.nome, detalhe, miniatura: video ? miniatura(curso, video, 'grande') : '',
+  return { prox, titulo: item ? item.nome : video.titulo, detalhe, miniatura: video ? miniatura(curso, video, 'grande') : '',
     botao: link ? `<a class="botao principal grande" href="${esc(link)}" ${fora} data-acao="comecar" data-id="${curso.id}" data-dica="Abre ${video ? 'o vídeo' : 'o material'} e liga o Pomodoro" ${video ? `data-abriu="${video.id}" data-do-curso="${curso.id}"` : ''}>${miolo}</a>` : `<button class="botao principal grande" data-acao="comecar" data-id="${curso.id}">${miolo}</button>` };
 }
 

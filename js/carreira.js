@@ -22,7 +22,7 @@ const GRUPOS_HABILIDADE = ['Linguagens', 'Ferramentas', 'Bancos de dados', 'Bibl
 const MAXIMO_VERSOES = 5;   // além da principal
 // O que um módulo concluído permite sugerir. Você confirma, um por um.
 const HABILIDADES_DO_MODULO = {
-  'ia|python': [['Python', 'Linguagens'], ['Orientação a objetos', 'Conhecimentos']], 'ia|banco': [['SQL', 'Linguagens'], ['SQLite', 'Bancos de dados']],
+  'ia|python': [['Python', 'Linguagens']], 'ia|poo': [['Orientação a objetos', 'Conhecimentos']], 'ia|banco': [['SQL', 'Linguagens'], ['SQLite', 'Bancos de dados']],
   'ia|dados': [['Pandas', 'Bibliotecas'], ['NumPy', 'Bibliotecas']], 'ia|matematica': [['Estatística básica', 'Conhecimentos']], 'ia|llms': [['APIs de IA', 'Conhecimentos'], ['RAG', 'Conhecimentos']], 'ia|ml': [['scikit-learn', 'Bibliotecas']],
   // Curso Python: os mesmos nomes do módulo de IA, para a sugestão não vir repetida.
   'py|fundamentos': [['Lógica de programação', 'Conhecimentos']], 'py|estruturas': [['Lógica de programação', 'Conhecimentos']], 'py|funcoes': [['Python', 'Linguagens']], 'py|objetos': [['Python', 'Linguagens'], ['Orientação a objetos', 'Conhecimentos']],

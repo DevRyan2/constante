@@ -65,7 +65,7 @@ function camposAssunto(local) {
   const opcao = (id, nome) => `<option value="${id}" ${p.video === id ? 'selected' : ''}>${esc(nome)}</option>`;
   const bloco = (nome, opcoes) => `<optgroup label="${esc(nome)}">${opcoes.join('')}</optgroup>`;
   const estudos = !modulo ? '' : modulo.secoes.map(s => bloco(s.nome, s.videos.map(v => opcao(v.id, v.titulo)))).join('')
-    + [...new Set(modulo.itens.map(i => i.etapa))].map(e => bloco(`Fase ${e.fase}: ${e.nome}`, modulo.itens.filter(i => i.etapa === e).map(i => opcao(i.id, i.nome)))).join('');
+    + [...new Set(modulo.itens.map(i => i.etapa))].map(e => bloco(Progresso.nomeDaEtapa(curso, modulo, e).titulo, modulo.itens.filter(i => i.etapa === e).map(i => opcao(i.id, i.nome)))).join('');
   return `<label class="campo"><span>Curso</span><select data-mudou="pomoCurso" data-id="${local}">${listaDeCursos().map(c => `<option value="${c.id}" ${c === curso ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}${cursosEmBreve().map(c => `<option disabled>${esc(c.nome)} (em breve)</option>`).join('')}</select></label>
         ${curso.modulos.length > 1 ? `<label class="campo"><span>Módulo</span><select data-mudou="pomoModulo" data-id="${local}"><option value="" ${modulo ? '' : 'selected'}>Nenhum</option>${curso.modulos.map(m => `<option value="${m.id}" ${m === modulo ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select></label>` : ''}
         ${modulo ? `<label class="campo"><span>Estudando</span><select data-mudou="pomoVideo" data-id="${local}"><option value="" ${p.video ? '' : 'selected'}>Estudo livre</option>${estudos}</select></label>` : ''}`;
@@ -200,7 +200,7 @@ function linhaVideo(curso, v, tempo) {
     ${marcador('video', v.id, visto, `Assistido: ${v.titulo}`)}
     ${miniatura(curso, v)}
     ${nomeDaAula(curso, v, `<span>${esc(v.titulo)}</span>
-      <small>${[esc(Progresso.duracaoTexto(curso, v)), tempo[v.id] ? `${duracao(tempo[v.id])} de foco` : ''].filter(Boolean).join(' · ')}</small>`)}
+      <small>${[esc(Progresso.duracaoTexto(curso, v)), tempo[v.id] ? `${duracao(tempo[v.id])} de foco` : '', esc(v.canal || '')].filter(Boolean).join(' · ')}</small>`)}
     ${faltaDados(v).length ? `<span class="a-confirmar" data-dica="Ainda a confirmar: ${esc(faltaDados(v).join(', '))}">a confirmar</span>` : ''}
     ${dados.nota?.trim() ? `<span class="tem-nota" data-dica="Tem anotação">${icone('nota')}</span>` : ''}
     ${botaoEditar(v)}
@@ -220,15 +220,15 @@ const botaoEditar = v => Dono.ligado() ? `<button class="botao-icone editar" dat
 
 function telaAulas(curso) {
   const prox = Progresso.proximoVideo(curso), tempo = Object.fromEntries(Progresso.tempoPorVideo(curso.id));
-  const busca = UI.busca.trim().toLowerCase(), vistos = curso.videos.filter(v => Progresso.visto(curso, v)).length;
+  const busca = UI.busca.trim(), combina = Busca.filtro(busca, curso.videos.map(v => v.titulo)), vistos = curso.videos.filter(v => Progresso.visto(curso, v)).length;
   const resta = Progresso.tempoDeVideo(curso, curso.videos.filter(v => !Progresso.visto(curso, v)));
-  const passa = v => (!busca || v.titulo.toLowerCase().includes(busca)) && (UI.filtro === 'todos' || (UI.filtro === 'faltam' && !Progresso.visto(curso, v)) || (UI.filtro === 'essenciais' && v.nivel === 'alto') || (UI.filtro === 'notas' && Estado.verVideo(v).nota?.trim()));
+  const passa = v => combina(v.titulo) && (UI.filtro === 'todos' || (UI.filtro === 'faltam' && !Progresso.visto(curso, v)) || (UI.filtro === 'essenciais' && v.nivel === 'alto') || (UI.filtro === 'notas' && Estado.verVideo(v).nota?.trim()));
   const filtrando = busca || UI.filtro !== 'todos', todas = Reuso.linhaDasAulas(curso, curso.videos);
   if (!curso.videos.length) return `<div class="titulo-tela"><h1>Aulas</h1></div><section class="cartao">${cursoVazio(curso)}</section>`;
   const modulos = curso.modulos.map((m, im) => {
     let parte = '';   // título que separa blocos de seções, como "Orientação a objetos"
     const secoes = m.secoes.map((s, is) => {
-      if (s.parte) parte = `<h3 class="parte">${esc(s.parte)}</h3>${s.aviso && curso.roadmap ? `<p class="recado">${icone('ideia')}<span>${esc(s.aviso)} <a href="#/${curso.id}/roadmap">Abrir o mapa</a></span></p>` : ''}`;
+      if (s.parte || s.aviso) parte = `${s.parte ? `<h3 class="parte">${esc(s.parte)}</h3>` : ''}${s.aviso && curso.roadmap ? `<p class="recado">${icone('ideia')}<span>${esc(s.aviso)} <button class="link" data-acao="abrirModulo" data-id="${s.avisoModulo || m.id}">Abrir o mapa</button></span></p>` : ''}`;
       const lista = s.videos.filter(passa);
       if (!lista.length) return '';
       const titulo = parte, chave = `sec-${curso.id}-${im}-${is}`, feitos = s.videos.filter(v => Progresso.visto(curso, v)).length;
@@ -238,7 +238,7 @@ function telaAulas(curso) {
     }).join('');
     if (!secoes) return '';
     const pct = Progresso.percentualModulo(curso, m), semDuracao = m.videos.filter(v => !Progresso.duracaoVideo(curso, v)).length;
-    return `<section class="cartao modulo" id="modulo-${m.id}"><header><div><h2>${esc(m.nome)}</h2><p class="suave">${plural(m.videos.length, 'vídeo', 'vídeos')}, ${duracao(Progresso.tempoDeVideo(curso, m.videos))}${semDuracao ? ` (sem contar ${semDuracao} com duração a confirmar)` : ''}.${todas ? '' : ` ${Reuso.linhaDasAulas(curso, m.videos)}`}</p></div>${anel(pct, { tamanho: 64, traco: 6, dentro: `<b>${decimal(pct, 0)}%</b>` })}</header>${secoes}${filtrando ? '' : cartaoChefao(curso, m)}</section>`;
+    return `<section class="cartao modulo" id="modulo-${m.id}"><header><div><h2>${esc(m.nome)}</h2><p class="suave">${plural(m.videos.length, 'vídeo', 'vídeos')}, ${duracao(Progresso.tempoDeVideo(curso, m.videos))}${semDuracao ? ` (sem contar ${semDuracao} com duração a confirmar)` : ''}.${todas ? '' : ` ${Reuso.linhaDasAulas(curso, m.videos)}`}${!contaVideos(m) ? ' A porcentagem anda quando você marca os itens deste módulo no mapa.' : ''}</p></div>${anel(pct, { tamanho: 64, traco: 6, dentro: `<b>${decimal(pct, 0)}%</b>` })}</header>${secoes}${filtrando ? '' : cartaoChefao(curso, m)}</section>`;
   }).join('');
   const semVideo = curso.modulos.filter(m => !m.videos.length && m.conta.length);
   return `<div class="titulo-tela"><div><h1>Aulas</h1><p class="suave">${vistos} de ${curso.videos.length} vídeos assistidos${resta ? `, faltam ${duracao(resta)}` : ''}.${todas ? ` ${todas}` : ''}</p></div>${abasDeAulas(curso, 'aulas')}</div>
@@ -267,7 +267,7 @@ function janelaVideo(curso, v) {
       <div class="campos">
         ${Dono.porNuvem() ? `<label class="campo"><span>Importância</span><select data-mudou="importancia" data-id="${v.id}">${Object.entries(NOMES_IMPORTANCIA).map(([k, n]) => `<option value="${k}" ${v.nivel === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`
           : `<label class="campo"><span>Importância</span><input type="text" value="${NOMES_IMPORTANCIA[v.nivel]}" readonly aria-readonly="true"></label>`}
-        <label class="campo"><span>Peso no curso (%)</span><input type="number" min="0" max="100" step="any" value="${Math.round(Progresso.peso(curso, v) * 1000) / 1000}" data-mudou="peso" data-id="${v.id}"></label>
+        ${v.item ? '' : `<label class="campo"><span>Peso no curso (%)</span><input type="number" min="0" max="100" step="any" value="${Math.round(Progresso.peso(curso, v) * 1000) / 1000}" data-mudou="peso" data-id="${v.id}"></label>`}
         <label class="campo"><span>Duração</span><input type="text" maxlength="12" placeholder="ex.: 24:10" value="${esc(Progresso.duracaoVideo(curso, v))}" data-mudou="duracao" data-id="${v.id}"></label>
         <label class="campo largo"><span>Link do vídeo</span><input type="url" placeholder="https://" value="${esc(d.link || Progresso.linkVideo(curso, v))}" data-mudou="link" data-id="${v.id}"></label>
       </div>

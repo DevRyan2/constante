@@ -18,6 +18,8 @@ const Progresso = {
   peso(curso, x) {
     return Estado.curso(curso.id).pesos[x.id] ?? x.peso;
   },
+  // Vídeo de um item do mapa não move a barra: quem move é o item.
+  ganho(curso, v) { return v.item ? '' : `+${decimal(this.vale(curso, v), 2)}%`; },
   pesoModulo(curso, modulo) {
     return Estado.curso(curso.id).pesosModulos[modulo.id] ?? modulo.peso;
   },
@@ -59,7 +61,8 @@ const Progresso = {
     return total ? this.soma(curso, curso.videos.filter(v => this.visto(curso, v))) / total * 100 : 0;
   },
   proximoVideo(curso) {
-    return curso.videos.find(v => !this.visto(curso, v)) || null;
+    const itens = this.itensRoadmap(curso), jaSabe = v => v.item && this.itemFeitoEm(curso, itens.find(i => i.id === v.item));   // item já marcado não pede o vídeo dele
+    return curso.videos.find(v => !this.visto(curso, v) && !jaSabe(v)) || null;
   },
   // A duração que você digitou vale mais que a da lista.
   duracaoVideo(curso, video) {
@@ -121,6 +124,17 @@ const Progresso = {
   /* ---------- onde você está no mapa ---------- */
 
   modulo: (curso, id) => curso.modulos.find(m => m.id === id),
+  // "Fase N" na tela é sempre a posição do módulo no mapa.
+  faseNoMapa: (curso, moduloId) => curso.modulos.findIndex(m => m.id === moduloId) + 1,
+  // Um bloco dentro do módulo: { numero, titulo }. Com "nomeEtapa" no mapa, conta dentro do módulo ("Etapa 2: ..."); sem ele, é "Fase N: ...".
+  nomeDaEtapa(curso, modulo, e) {
+    const palavra = curso.roadmap.nomeEtapa;
+    if (!palavra) return { numero: e.fase, titulo: `Fase ${e.fase}: ${e.nome}` };
+    const lista = [...new Set(this.itensDoModulo(modulo).map(i => i.etapa))], numero = lista.indexOf(e) + 1;
+    return { numero: numero || 1, titulo: lista.length > 1 && numero ? `${palavra} ${numero}: ${e.nome}` : e.nome };
+  },
+  // O primeiro vídeo deste item que você ainda não viu.
+  videoDoItem(curso, item) { return (item.videos || []).find(v => !this.visto(curso, v)) || null; },
   // Itens obrigatórios de um módulo em certas fases. Sem fases, todos.
   itensDoModulo: (modulo, fases) => modulo.itens.filter(i => !i.opcional && (!fases || fases.includes(i.etapa.fase))),
 
@@ -150,7 +164,7 @@ const Progresso = {
     const itens = this.itensDoModulo(modulo, [etapa.fase]);
     if (itens.every(i => this.itemFeitoEm(curso, i))) return 'feito';
     const atual = this.passoAtual(curso);
-    if (modulo.videos.length && !(atual?.modulo === modulo.id && atual.fases)) return this.situacaoModulo(curso, modulo) === 'futuro' ? 'futuro' : 'aberto';
+    if (contaVideos(modulo) && !(atual?.modulo === modulo.id && atual.fases)) return this.situacaoModulo(curso, modulo) === 'futuro' ? 'futuro' : 'aberto';
     if (atual?.modulo === modulo.id && (!atual.fases || atual.fases.includes(etapa.fase))) {
       const primeira = modulo.itens.find(i => !i.opcional && !this.itemFeitoEm(curso, i) && (!atual.fases || atual.fases.includes(i.etapa.fase)));
       if (primeira?.etapa === etapa) return 'atual';
@@ -162,7 +176,7 @@ const Progresso = {
     const atual = this.passoAtual(curso);
     if (!atual) return null;
     const modulo = this.modulo(curso, atual.modulo);
-    if (modulo.videos.length && !atual.fases) return { modulo, video: modulo.videos.find(v => !this.visto(curso, v)) };
+    if (contaVideos(modulo) && !atual.fases) return { modulo, video: modulo.conta.find(v => !this.visto(curso, v)) };
     const itens = this.itensDoModulo(modulo, atual.fases);
     return { modulo, item: itens.find(i => !this.itemFeitoEm(curso, i)) || itens[0] };
   },
@@ -328,7 +342,9 @@ const Progresso = {
   // Segundos de foco em cada módulo de um curso: [[moduloId, segundos]]
   tempoPorModulo(cursoId) {
     const mapa = {};
-    for (const s of this.sessoes(cursoId)) mapa[s.modulo || ''] = (mapa[s.modulo || ''] || 0) + s.seg;
+    // Vale o módulo em que o vídeo está hoje: ele pode ter mudado de módulo depois do foco.
+    const curso = Catalogo.cursos[cursoId], onde = s => curso?.modulos[curso.porId[s.video]?.modulo]?.id || s.modulo || '';
+    for (const s of this.sessoes(cursoId)) mapa[onde(s)] = (mapa[onde(s)] || 0) + s.seg;
     return Object.entries(mapa).sort((a, b) => b[1] - a[1]);
   },
   // Os vídeos mais estudados, de um curso ou de todos: [[cursoId, videoId, segundos]]
