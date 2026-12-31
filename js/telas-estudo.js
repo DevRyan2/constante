@@ -58,19 +58,6 @@ function cartaoFoguinho() {
 
 /* ---------- pomodoro ---------- */
 
-// Curso, módulo e aula. Em módulo sem vídeos, a aula é um item do roadmap.
-function camposAssunto(local) {
-  if (Pomodoro.p.curso === CursoCederj.id || Pomodoro.p.status === 'parado' && ehCursoPlano(rota().curso)) return `<p class="suave">Este foco conta para <b>${esc(CursoCederj.nome)}</b>.</p>`;
-  const p = Pomodoro.p, curso = Catalogo.cursos[p.curso], modulo = Progresso.modulo(curso, p.modulo);
-  const opcao = (id, nome) => `<option value="${id}" ${p.video === id ? 'selected' : ''}>${esc(nome)}</option>`;
-  const bloco = (nome, opcoes) => `<optgroup label="${esc(nome)}">${opcoes.join('')}</optgroup>`;
-  const estudos = !modulo ? '' : modulo.secoes.map(s => bloco(s.nome, s.videos.map(v => opcao(v.id, v.titulo)))).join('')
-    + [...new Set(modulo.itens.map(i => i.etapa))].map(e => bloco(Progresso.nomeDaEtapa(curso, modulo, e).titulo, modulo.itens.filter(i => i.etapa === e).map(i => opcao(i.id, i.nome)))).join('');
-  return `<label class="campo"><span>Curso</span><select data-mudou="pomoCurso" data-id="${local}">${listaDeCursos().map(c => `<option value="${c.id}" ${c === curso ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}${cursosEmBreve().map(c => `<option disabled>${esc(c.nome)} (em breve)</option>`).join('')}</select></label>
-        ${curso.modulos.length > 1 ? `<label class="campo"><span>Módulo</span><select data-mudou="pomoModulo" data-id="${local}"><option value="" ${modulo ? '' : 'selected'}>Nenhum</option>${curso.modulos.map(m => `<option value="${m.id}" ${m === modulo ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select></label>` : ''}
-        ${modulo ? `<label class="campo"><span>Estudando</span><select data-mudou="pomoVideo" data-id="${local}"><option value="" ${p.video ? '' : 'selected'}>Estudo livre</option>${estudos}</select></label>` : ''}`;
-}
-
 // local: 'hoje' (grande), 'painel' ou 'inicio'. Serve para diferenciar os botões repetidos.
 // Dicas curtas para quem nunca usou um Pomodoro.
 const DICA_FASE = { foco: 'Tempo de estudo sem distração. Ele vira as suas estatísticas', curta: 'Descanso curto entre um foco e outro', longa: 'Descanso maior, depois de alguns focos' };
@@ -85,7 +72,7 @@ function cartaoPomodoro({ local = 'hoje' } = {}) {
     <div class="pomodoro-corpo">
       ${anel(pct, { tamanho: 232, traco: 10, classe: 'anel-pomo', dentro: `<time class="pomo-tempo">${relogio(Pomodoro.restante())}</time><span class="pomo-estado">${parado ? `${c[p.fase]} min` : rodando ? `termina às ${hora(p.fim)}` : 'pausado'}</span>` })}
       <div class="pomodoro-lado">
-        ${camposAssunto(local)}
+        ${Contexto.linha()}
         <div class="pomodoro-ciclos" data-dica="${noCiclo} de ${c.ciclos} até a pausa longa"><span>Ciclo</span>${Array.from({ length: c.ciclos }, (_, i) => `<i class="${i < noCiclo ? 'feito' : i === noCiclo && p.fase === 'foco' && !parado ? 'atual' : ''}"></i>`).join('')}</div>
         <div class="acoes">
           <button class="botao principal grande" data-acao="pomoAlternar" data-id="${local}">${icone(rodando ? 'pausar' : 'iniciar')}${rodando ? 'Pausar' : parado ? (p.fase === 'foco' ? 'Iniciar foco' : 'Iniciar pausa') : 'Continuar'}</button>

@@ -34,10 +34,14 @@ const MelhorHorario = {
   // coletando: { situacao, dias }. Pronto: { blocos: [12 números, em minutos], melhor, uteis, fds, dias }
   calcular(agora = Date.now()) {
     const foco = {}, video = {}, itens = {}, desde = agora - HORARIO.janela * 864e5, d = Estado.dados;
+    const andou = {};   // trechos do mesmo foco vêm um depois do outro, não todos a partir da mesma hora
     for (const s of d.sessoes) {
       let inicio = Number(s.id);
       if (!inicio || inicio < 1e12) continue;   // sessão antiga, sem a hora em que começou
       if (chaveDia(new Date(inicio)) !== s.dia) inicio = dataDaChave(s.dia).getTime();   // a parte que passou da meia-noite
+      const k = `${s.id}|${s.dia}`, antes = andou[k] || 0;
+      andou[k] = antes + s.seg;
+      inicio += antes * 1000;
       if (inicio >= desde && inicio <= agora) this.repartir(foco, inicio, inicio + s.seg * 1000, s.seg);
     }
     for (const h of d.historico) if (h.origem === 'player' && h.seg > 0 && h.quando >= desde && h.quando <= agora) this.repartir(video, h.quando, h.ate || h.quando + h.seg * 1000, h.seg);

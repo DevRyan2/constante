@@ -52,12 +52,9 @@ const Cederj = {
   ehHoje(diaId) { const s = PlanoCederj.situacao(); return s.tipo === 'dia' && PlanoCederj.idDoDia(s.i) === diaId; },
   voltar(t) { return !t ? this.base('hoje') : this.ehHoje(t.doDia) ? this.base('hoje') : this.base('dia', t.doDia); },
   tarefaAberta() { return PlanoCederj.pronto ? PlanoCederj.tarefa(rota().tarefa) : null; },
-  // O Pomodoro iniciado aqui conta para o Cederj.
-  assuntoDoPomodoro(p) { if (ehCursoPlano(rota().curso)) Object.assign(p, { curso: CursoCederj.id, modulo: null, video: '' }); },
   // Chamado por desenhar() ao trocar de tela.
   mudouDeTela() {
     SessaoCederj.limpar(); SessaoCards.sair(); Provas.sair(); RedacaoCederj.sair(); UI.recordarCederj = '';
-    if (Pomodoro.p.curso === CursoCederj.id) sugerirAssunto();   // saiu do Cederj com o Pomodoro parado: ele volta ao último curso
   },
   // Terminou uma tarefa: marca, comemora e devolve se mudou algo. Contas de sequência, XP e missões em mudou().
   concluir(id) { const fez = PlanoCederj.concluir(id); if (fez) AndamentoCederj.tirar(id); return fez; },
@@ -572,7 +569,6 @@ const AcoesCederj = {
     if (!t) return;
     Cederj.concluir(id);
     const prox = Cederj.depoisDe(t), eventos = Progresso.verificar();
-    sugerirAssunto();
     irPara(prox ? Cederj.link(prox) : Cederj.voltar(t));
     if (eventos.length) Interface.comemorar(eventos);
   },

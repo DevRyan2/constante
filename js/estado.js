@@ -67,7 +67,7 @@ function estadoInicial() {
     // por curso: vídeos, pesos, temas e tarefas. Em cada vídeo: visto, em, nota, resumo { texto, em }, rev { passo, proxima, feitas }
     // e player { pos, dur, vistos: [[início, fim]], conc } (o que você viu de verdade no player do site)
     cursos: {},
-    sessoes: [],        // cada bloco de foco: { id, dia, seg, curso, modulo, video, completo }
+    sessoes: [],        // cada trecho de foco: { id, dia, seg, curso, modulo, video, completo }. Um foco com dois cursos tem duas linhas com o mesmo id. curso null: foco livre
     dias: {},           // por dia: { fechado, congelado (true ou 'ganho'), descanso, dificil, plano, aprendi, listas: { ia: { tarefas, exercicio, checklist } } }
     // Plano se-então: Se [gatilho], então eu estudo [minutos] em [local].
     plano: { gatilho: '', hora: '', minutos: 25, local: '', obstaculo: '', saida: '', lembrar: false, criadoEm: null },

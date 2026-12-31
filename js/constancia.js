@@ -169,7 +169,7 @@ Object.assign(Progresso, {
   marcouCedo(curso, video) {
     const total = segundosDe(this.duracaoVideo(curso, video)), { abriu } = Estado.verVideo(video), p = Estado.dados.pomo;
     if (!apoio().perguntarVideo || !total || Estado.dados.celebrados.semPergunta === chaveDia()) return false;
-    const agora = p?.fase === 'foco' && p.status !== 'parado' && p.curso === curso.id && p.video === video.id ? (Pomodoro.total() - Pomodoro.restante()) / 1000 : 0;
+    const agora = p?.fase === 'foco' && p.status === 'rodando' && p.curso === curso.id && p.video === video.id ? (Date.now() - p.inicioTrecho) / 1000 : 0;   // o que ainda não foi para as sessões
     const foco = this.sessoes(curso.id).filter(s => s.video === video.id).reduce((t, s) => t + s.seg, agora);
     const noPlayer = Trechos.soma(Estado.verVideo(video).player?.vistos);   // o que você viu de verdade no player do site
     return Math.max(foco, noPlayer, abriu ? (Date.now() - abriu) / 1000 : 0) < total / 2;

@@ -71,7 +71,9 @@ const Comparar = {
     }
     // O Inglês não entra aqui: ele é juntado antes de comparar (conferirNuvem), então nunca decide o "Qual manter?".
     // Ele entra só na impressão (hash): mudou um cartão, o bloco é enviado.
-    for (const s of d.sessoes) num(`foco:${s.id}`, s.seg);
+    const focos = {};   // um foco pode ter vários trechos (um por curso ou aula): vale a soma deles
+    for (const s of d.sessoes) if (s.seg > 0) focos[s.id] = (focos[s.id] || 0) + s.seg;
+    for (const id in focos) num(`foco:${id}`, focos[id]);
     for (const [dia, r] of Object.entries(d.dias)) {
       num(`dia:${dia}`, r.fechado ? 3 : r.descanso ? 2 : r.congelado ? 1 : 0);   // um dia estudado vale mais que um congelado
       txt(`aprendi:${dia}`, r.aprendi);

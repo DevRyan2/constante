@@ -239,7 +239,6 @@ const Provas = {
     }
     if (c.t) Cederj.concluir(c.t.id);
     const eventos = Progresso.verificar();
-    sugerirAssunto();
     if (destino) location.replace(destino); else { UI.provaFiltro = null; desenhar(); $('.cj-corpo')?.scrollTo(0, 0); $('.cj-cartao h2')?.focus(); }   // voltar do resultado não cai na prova já finalizada
     if (eventos.length) Interface.comemorar(eventos);
   },

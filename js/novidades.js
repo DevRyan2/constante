@@ -32,6 +32,11 @@
 
 const NOVIDADES = [
   {
+    dia: '2026-12-31', itens: [
+      { versao: 154, titulo: 'Foco automático', destaque: 1, texto: 'O foco sabe o que você estuda e divide o tempo entre os cursos.', ir: '#/{curso}/hoje' },
+    ],
+  },
+  {
     dia: '2026-12-30', itens: [
       { versao: 152, titulo: 'Pesquisa mais esperta', destaque: 1, texto: 'Acha sem acento, pela metade e até com erro de digitação.', acao: 'paleta' },
       { versao: 152, titulo: 'Foco em tela cheia', destaque: 2, texto: 'O convite para voltar ao foco funciona por cima do vídeo.', ir: '#/ajustes/pomodoro' },

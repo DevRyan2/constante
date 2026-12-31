@@ -317,6 +317,7 @@ function formularioDesafio(curso, x) {
 
 // A janela da prática: primeiro as 3 opções, depois a escolhida.
 function abrirPratica(curso, { escolhido = '', relampago = false } = {}) {
+  Contexto.abriu(curso, null, '', { janela: true });
   const s = relampago ? { tipo: 'desafio', relampago: true } : Pratica.trava(curso) || Pratica.situacao(curso, 'exercicio');
   const desafio = s.tipo === 'desafio';
   if (escolhido) return mostrarEscolhido(curso, s, escolhido);
@@ -421,6 +422,7 @@ function cartaoDesafiosPraticos(curso) {
 function abrirDesafioPratico(curso, id) {
   const x = Pratica.desafio(curso, id);
   if (!x || Recomendador.bloqueio(curso, x)) return;
+  Contexto.abriu(curso, null, '', { janela: true });
   const d = Interface.janela(`<h2>${esc(x.titulo)}</h2>${corpoDesafio(curso, x)}${formularioDesafio(curso, x)}`, { classe: 'larga', aoFechar: desenhar });
   ligarJanelaPratica(d, curso, { tipo: 'desafio' });
 }

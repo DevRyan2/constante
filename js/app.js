@@ -61,6 +61,7 @@ function desenhar() {
   if (aba !== 'historico') UI.histEndereco = '';
   // Link direto de um módulo: #/javascript/roadmap/dom abre o mapa já nele, também depois de recarregar a página.
   if (aba === 'roadmap' && trocou && Progresso.modulo(curso, id)) { UI.modulo[curso.id] = id; UI.vistaRoadmap = 'mapa'; UI.focar ??= 'modulo-aberto'; }
+  Contexto.conferir();   // o que você está estudando nesta tela (js/contexto.js)
   if (curso?.modulos.length && Estado.dados.ultimoCurso !== curso.id) { Estado.dados.ultimoCurso = curso.id; Estado.salvar(); }
   linguagemDoCodigo = (curso || ultimoCurso()).linguagem || 'python';
   // Guarda onde estava o foco e a rolagem, para a tela não "pular" ao se redesenhar.
@@ -110,24 +111,9 @@ function atualizarTitulo() {
 // Depois de qualquer mudança no progresso: refaz as contas, desenha e comemora.
 function mudou() {
   const eventos = Progresso.verificar();
-  sugerirAssunto();
   desenhar();
   if (eventos.length) Interface.comemorar(eventos);
 }
-
-// Aponta o Pomodoro para o próximo passo da rota, se você não escolheu outra coisa.
-function sugerirAssunto() {
-  const p = Pomodoro.p;
-  if (p.curso === CursoCederj.id && (p.status !== 'parado' || ehCursoPlano(rota().curso))) return;   // o foco de agora é do Cederj, que fica fora desta lista
-  // Curso que não existe mais, ou que ainda está "em breve" (sem vídeos): volta para o último curso aberto.
-  if (!listaDeCursos().includes(Catalogo.cursos[p.curso])) Object.assign(p, { curso: ultimoCurso().id, modulo: null, video: null });
-  const curso = Catalogo.cursos[p.curso], video = curso.porId[p.video], item = Progresso.itensRoadmap(curso).find(i => i.id === p.video);
-  if (video && p.status === 'parado') p.modulo = curso.modulos[video.modulo].id;   // o vídeo pode ter mudado de módulo
-  const acabou = video ? Progresso.visto(curso, video) : item ? Boolean(Progresso.itemFeitoEm(curso, item)) : true;
-  if (p.status === 'parado' && p.video !== '' && acabou) Object.assign(p, assuntoDe(Progresso.proximo(curso)));
-}
-// { modulo, video } do jeito que o Pomodoro guarda. Sem próximo passo, é estudo livre.
-const assuntoDe = prox => ({ modulo: prox?.modulo.id || null, video: prox ? (prox.video || prox.item)?.id ?? '' : '' });
 
 /* ---------- ações dos botões (data-acao) ---------- */
 
@@ -186,15 +172,16 @@ const Acoes = {
 
   // Botão grande do próximo passo: o link abre o material, e aqui o foco começa.
   comecar(id) {
-    const curso = Catalogo.cursos[id] || cursoAtual(), prox = Progresso.proximo(curso), { modulo, video } = assuntoDe(prox);
+    const curso = Catalogo.cursos[id] || cursoAtual(), prox = Progresso.proximo(curso), estudo = [curso, prox?.modulo.id, (prox?.video || prox?.item)?.id];
     // Espera o clique terminar, para o link abrir antes de a tela ser refeita.
     setTimeout(() => {
+      Contexto.abriu(...estudo);   // o material abre fora do site: a tela sozinha não diria o que é
       const p = Pomodoro.p;
       // Já existe um foco: ele continua do jeito que estava (pausado volta a rodar).
       if (p.fase === 'foco' && p.status !== 'parado') { if (p.status === 'pausado') Pomodoro.iniciar(); return; }
       if (p.status !== 'parado') Pomodoro.pular();   // no meio de uma pausa: sai dela, sem contar como foco
-      Pomodoro.escolherAssunto(curso.id, modulo, video);
       this.pomoComecar();
+      Contexto.abriu(...estudo);   // começar pode ter levado à tela Hoje
     }, 0);
   },
   // Na tela inicial, antes do primeiro vídeo: leva até a lista de cursos.
@@ -438,8 +425,8 @@ const Acoes = {
   estudarVideo(id) {
     Interface.fechar();
     const curso = cursoAtual();
-    Pomodoro.escolherAssunto(curso.id, curso.modulos[curso.porId[id].modulo].id, id);
     this.pomoComecar();
+    Contexto.abriu(curso, curso.modulos[curso.porId[id].modulo].id, id);
   },
   // Marca ou desmarca um item inteiro do mapa, com todos os tópicos dentro dele.
   async itemRoadmap(id, el) {
@@ -648,7 +635,7 @@ function mudarDescanso(dia) {
 function trocarDados(fazer, aviso = 'Progresso restaurado.') {
   try { fazer(); } catch (erro) { return Interface.aviso(erro.message, 'alerta', { tempo: 8000 }); }
   Progresso.verificar({ silencioso: true });
-  sugerirAssunto();
+  Contexto.conferir({ forcar: true });
   desenhar();
   Interface.aviso(aviso, 'certo');
 }
@@ -663,20 +650,12 @@ const Mudancas = {
   // A chave "Modo simples" de Ajustes > Aparência (js/descoberta.js). Só muda o que aparece, nunca os dados.
   modoSimples(_, __, el) { Modo.trocar(el.checked ? 'simples' : 'tudo'); },
   lembrar(_, __, el) { Estado.dados.plano.lembrar = el.checked; Estado.salvar(); if (el.checked) liberarLembrete(); },
-  // Trocar de curso ou de módulo já sugere o próximo passo dele. Vídeo vazio quer dizer estudo livre.
-  pomoCurso(id) { const { modulo, video } = assuntoDe(Progresso.proximo(Catalogo.cursos[id])); Pomodoro.escolherAssunto(id, modulo, video); },
-  pomoModulo(id) {
-    const curso = Catalogo.cursos[Pomodoro.p.curso], m = Progresso.modulo(curso, id);
-    const prox = m && contaVideos(m) ? m.conta.find(v => !Progresso.visto(curso, v)) : m?.itens.find(i => !i.opcional && !Progresso.itemFeitoEm(curso, i));
-    Pomodoro.escolherAssunto(curso.id, id || null, prox?.id ?? '');
-  },
   cursoHistorico(id) { UI.cursoHistorico = id; desenhar(); },
   retroMes(mes) { UI.retroMes = mes; desenhar(); },
   // Um critério do chefão: marca e atualiza só o pé da janela, para não perder o lugar.
   criterioChefao(_, id) { const corte = id.lastIndexOf('|'), c = Chefao.porChave(id.slice(0, corte)); Chefao.marcar(c, id.slice(corte + 1)); $('[data-chefao-pe]').innerHTML = peChefao(c); },
   praticaCada(valor) { Estado.curso(cursoAtual().id).praticaCada = limitar(Math.round(Number(valor)) || 0, 0, 50); Estado.salvar(); desenhar(); },
   desafioCada(valor) { Estado.curso(cursoAtual().id).desafioCada = limitar(Math.round(Number(valor)) || 0, 0, 100); Estado.salvar(); desenhar(); },
-  pomoVideo(id) { Pomodoro.escolherAssunto(Pomodoro.p.curso, Pomodoro.p.modulo, id); },
   pesoModulo(valor, id) { this.peso(valor, id, 'pesosModulos'); },
   peso(valor, id, quem) {
     const onde = typeof quem === 'string' ? quem : 'pesos';   // vindo da tela, o 3º valor é o próprio campo (não o lugar)
@@ -781,9 +760,12 @@ document.addEventListener('click', e => {
 // Guarda quando o vídeo foi aberto pela primeira vez. O botão do meio do mouse também abre.
 for (const tipo of ['click', 'auxclick']) document.addEventListener(tipo, e => {
   const link = e.target.closest('[data-abriu]'), curso = link && Catalogo.cursos[link.dataset.doCurso], v = curso && e.button !== 2 && curso.porId[link.dataset.abriu];   // o Cederj não está no Catálogo: a página dele anota
+  // O material de leitura de um item do mapa abre em outra aba: o foco passa a ser dele.
+  const material = e.button !== 2 && !link && e.target.closest('[data-item] a[target="_blank"]'), naTela = material && rota().curso, item = naTela && Progresso.itensRoadmap(naTela).find(i => i.id === material.closest('[data-item]').dataset.item);
+  if (item) Contexto.abriu(naTela, item.modulo, item.id);
   if (!v) return;
   if (!Estado.verVideo(v).abriu) Estado.video(v).abriu = Date.now();
-  if (abreFora(curso, v)) Historico.abriu(curso, v);   // vai para o YouTube: a página do vídeo não abre aqui
+  if (abreFora(curso, v)) { Historico.abriu(curso, v); Contexto.abriu(curso, curso.modulos[v.modulo].id, v.id); }   // vai para o YouTube: a página do vídeo não abre aqui
   Estado.salvar();
 }, true);
 document.addEventListener('change', e => {
@@ -835,7 +817,7 @@ function boasVindasDepois() {
 // Aba que o navegador guardou inteira na memória (voltar, reabrir): também conta como abrir o site.
 // Modo "Mostrar tudo": as novidades abrem como na v116. Modo simples: só o pontinho na bolinha do perfil.
 addEventListener('pageshow', e => { if (e.persisted && !Modo.simples()) { Novidades.mostradaNestaAbertura = false; setTimeout(() => Novidades.talvezMostrar(), 800); } });
-addEventListener('hashchange', () => { Pomodoro.salvarTrecho(); Estado.salvar(); abrirExercicioConta(); Efeitos.trocarPagina(desenhar); boasVindasDepois(); MiniCheck.mudouTela(); });   // ao mudar de tela, o foco até aqui já aparece nas estatísticas
+addEventListener('hashchange', () => { Contexto.conferir(); Pomodoro.salvarTrecho(); Estado.salvar(); abrirExercicioConta(); Efeitos.trocarPagina(desenhar); boasVindasDepois(); MiniCheck.mudouTela(); });   // ao mudar de tela, o foco até aqui já aparece nas estatísticas
 // Outra aba mudou o progresso: recarrega daqui para as duas ficarem iguais.
 addEventListener('storage', e => { if (e.key === CHAVE && e.newValue) { Estado.carregar(); if (!$('#janela').open) desenhar(); } });
 // Um vídeo tocando em outra aba: o ponto dele chega aqui a cada gravação leve. A tela (o card "parei em") só se redesenha de 30 em 30 s.
@@ -862,7 +844,7 @@ navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.n
 
 /* ---------- pomodoro -> tela ---------- */
 
-Pomodoro.aoMudar = () => { sugerirAssunto(); desenhar(); };
+Pomodoro.aoMudar = () => desenhar();
 Pomodoro.aoTick = () => {
   const texto = relogio(Pomodoro.restante());
   $$('.pomo-tempo').forEach(el => { if (el.textContent !== texto) el.textContent = texto; });
@@ -988,7 +970,7 @@ function iniciarSite() {
   const avisoVisual = Estado.dados.visual.aviso;
   virouODia();
   if (Estado.sincronizados) Estado.dados.visual.aviso = avisoVisual;   // juntar dois cursos não abre janela: só a linha de aviso abaixo
-  sugerirAssunto();
+  Contexto.ligado = true;
   Estado.salvar();
   abrirExercicioConta();
   desenhar();

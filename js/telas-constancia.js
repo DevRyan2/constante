@@ -63,7 +63,7 @@ function focoDeAgora() {
   if (p.status === 'parado') return null;
   const tempo = `<time class="pomo-tempo">${relogio(Pomodoro.restante())}</time>`, rodando = p.status === 'rodando';
   if (p.fase === 'foco') {
-    const assunto = p.video ? `, em ${esc(Progresso.nomeDoEstudo(Catalogo.cursos[p.curso], p.video))}` : '';
+    const assunto = `. Estudando: <span data-contexto="livre">${esc(Contexto.texto() || 'livre')}</span>`;
     return {
       linha: `${icone('relogio')}<span>${rodando ? `Foco rodando: faltam ${tempo}` : `Foco pausado, com ${tempo} pela frente`}${assunto}.</span>`,
       botao: `<button class="botao grande" data-acao="pomoAlternar" data-id="passo">${icone(rodando ? 'pausar' : 'iniciar')}${rodando ? 'Pausar o foco' : 'Continuar o foco'}</button>`,

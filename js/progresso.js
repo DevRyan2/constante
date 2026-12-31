@@ -180,10 +180,6 @@ const Progresso = {
     const itens = this.itensDoModulo(modulo, atual.fases);
     return { modulo, item: itens.find(i => !this.itemFeitoEm(curso, i)) || itens[0] };
   },
-  // Nome do que foi estudado em uma sessão de foco: um vídeo ou um item do roadmap.
-  nomeDoEstudo(curso, id) {
-    return curso?.porId[id]?.titulo || this.itensRoadmap(curso || {}).find(i => i.id === id)?.nome || 'Estudo livre';
-  },
 
   /* ---------- o que aconteceu em cada dia ---------- */
   // Em todas estas contas o curso é opcional: sem ele, soma a plataforma inteira.

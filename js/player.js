@@ -240,7 +240,6 @@ const Assistir = {
   },
   iniciarPomodoro() {
     if (Pomodoro.p.status !== 'parado' || !this.video) return;
-    if (!ehCursoPlano(this.curso)) Pomodoro.escolherAssunto(this.curso.id, this.curso.modulos[this.video.modulo].id, this.video.id);
     Pomodoro.escolherFase('foco');
     Pomodoro.iniciar();
   },
