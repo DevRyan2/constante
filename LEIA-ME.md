@@ -357,6 +357,7 @@ A janela aparece **toda vez que a página é carregada no dia da novidade**, com
 | `cursos/ia/projetos.js` | Mini-projetos que fecham as fases |
 | `cursos/python.js` | Python: lê as aulas e os exercícios de Python do curso de IA, sem copiar |
 | `cursos/cederj/` | O Vestibular Cederj: `curso.js` (a ficha) e o conteúdo em `.json` (roadmap, aulas, exercícios, testes, vídeos, gabaritos das provas, cards e o guia da redação) |
+| `cursos/quimfis/` | Química e Física: base: `curso.js` (a ficha) e o conteúdo em `.json` (roadmap, aulas, exercícios, testes, vídeos e cartões) |
 | `cursos/ingles/deck/` | O deck público do Inglês: `indice.json` e um arquivo por nível do vocabulário, mais `colecoes.json`, `slang.json` e `phrasal.json` (gerados, não edite à mão) |
 | `cursos/LEIA-ME.md` | Os três jeitos de fazer um curso e como funciona o reaproveitamento |
 | `cursos/git.js` | Git e GitHub: os 13 vídeos em lista de texto, o que cada um ensina, missões e "Falta aprender" |
@@ -397,6 +398,7 @@ A janela aparece **toda vez que a página é carregada no dia da novidade**, com
 | `js/dono.js`, `js/boas-vindas.js` | Modo dono (com *Exportar alterações dos cursos*) e as boas-vindas de 3 passos (só no *Mostrar tudo*) |
 | `js/fsrs.js` | O algoritmo FSRS-6 (repetição espaçada) |
 | `js/cederj-dados.js`, `js/cederj-gerador.js`, `js/telas-cederj.js`, `css/cederj.css` | O curso Vestibular Cederj: datas e progresso, o treino infinito e as telas |
+| `js/quimfis.js`, `js/quimfis-gerador.js` | O curso Química e Física: base: o registro, os desenhos das aulas (com o diagrama de Linus Pauling) e o treino infinito. As telas são as do Cederj |
 | `js/cederj-aulas.js` | As aulas do Cederj em partes: a conta armada, a divisão na chave, os desenhos em SVG e o enunciado com o texto de Inglês |
 | `js/cederj-cards.js`, `js/cederj-redacao.js` | Os cards (com o motor e o visual do Inglês, em gaveta própria) e a redação do Cederj |
 | `provas/` | Os 9 cadernos de prova do Vestibular Cederj, em PDF (públicos, do Cecierj). A lista fica em `cursos/cederj/curso.js` |
@@ -566,6 +568,23 @@ Um terceiro tipo de curso: um **plano de 24 semanas (168 dias)**, com as tarefas
 - **Ajustes do curso:** a data de início, a data da prova e a retenção dos cards. Mudar o início move o plano inteiro.
 - **Dados:** o formato está na versão 18 (`VERSAO_DADOS_CEDERJ`, só do Cederj). Ao abrir um progresso mais antigo, o site guarda uma cópia (`constante:cederj-copia:`), confere os totais e só então grava. O progresso fica em `constante:cederj` e vai na cópia de segurança e na nuvem (dois aparelhos se juntam por união). A sessão no meio (`constante:cederj-andamento`) fica só no aparelho.
 - **Mudar o conteúdo:** edite o `.json` em `cursos/cederj/` sem mexer nos `id` e troque o resumo dele em `arquivos`, no `curso.js`. Sem isso, o navegador continua usando o arquivo antigo.
+
+## Curso Química e Física: base (6 semanas)
+
+Do zero às ligações químicas, com 30 a 45 minutos por dia. Usa o mesmo motor e as mesmas telas do Cederj, com tema, ícone, conquistas e progresso próprios. Não tem nada do vestibular (provas, nota, redação, data da prova).
+
+- **Começo:** ao abrir o curso pela primeira vez, a pessoa escolhe *Começar hoje* ou *Começar na segunda*. Outra data: *Ajustes* do curso. Mudar a data move o plano inteiro e não apaga nada.
+- **Conteúdo:** 12 aulas, 246 exercícios e 42 dias. Semana 1: potências de 10, unidades do SI e prefixos. Semana 2: regra de três e conversão. Semana 3: átomo e tabela, distribuição eletrônica, camada de valência. Semana 4: raio atômico, energia de ionização e eletronegatividade. Semana 5: íons, octeto e ligações químicas. Semana 6: revisão, dois simulados curtos e teste final. Há dias só de prática e de revisão, sem assunto novo. As de apoio têm `apoio: true` e mostram "apoio" na lista.
+- **O dia:** mini-aula, vídeo, exercícios, treino infinito, caderno de erros e cartões, nesta ordem. Nos dias de prática não há mini-aula. No 7º dia, um teste e a revisão acumulada dos cartões.
+- **Cartões:** a mesma regra do Cederj. Cada um é de uma aula e só aparece depois que ela é concluída.
+- **Testes:** sem nota de corte. Mostram os acertos por aula e o que vale rever. Teste sem o campo `meta` funciona assim em qualquer curso deste tipo.
+- **Treino infinito** (`js/quimfis-gerador.js`): as 12 aulas têm gerador. Cromo, cobre e os pares que fogem da tendência da tabela ficam de fora. Não dá XP.
+- **Dados:** `constante:quimfis`, formato versão 2, com cópia antes de qualquer mudança de formato. O progresso do plano de 4 semanas (versão 1) passa sozinho para o de 6: cada dia antigo continua inteiro em outro lugar (`QuimFisDe4Para6`, em `js/quimfis.js`). Não mude essa lista. Vai em *Exportar tudo*, volta em *Importar* e vai no mesmo bloco da nuvem, sem mudança de SQL. Backup antigo continua importando.
+- **Mudar o conteúdo:** como no Cederj: edite o `.json` sem mexer nos `id` e troque o resumo em `arquivos`, no `curso.js`.
+
+### Outro curso deste tipo
+
+`Planos`, no fim de `js/cederj-dados.js`, guarda todos os cursos de plano. Para criar mais um: uma pasta em `cursos/` com a ficha (`tipo: 'plano'`) e os `.json`, um arquivo com `Planos.novo(ficha, { chave: 'constante:id', versao: 1, gerador })` (se um dia os dias mudarem de lugar, suba a `versao` e passe também `virar`, que converte o progresso antigo) e as linhas no `index.html` (a ficha antes, o registro depois de `cederj-aulas.js`). Em `sw.js`, ponha a pasta em `caixaPropria`. As provas, a nota e a redação só aparecem com `vestibular: true`. Sem `inicio` na ficha, a pessoa escolhe a data.
 
 ## Adicionar um curso
 

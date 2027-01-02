@@ -21,7 +21,7 @@ const cursoDoPasso = () => Historico.atividades().find(a => listaDeCursos().incl
 function videoDaVez(curso) {
   if (ehCursoCartoes(curso)) return null;
   const aberto = Historico.emAberto(curso);
-  if (ehCursoPlano(curso)) return aberto && aberto.quando >= DadosCederj.ultimaAtividade() ? aberto : null;
+  if (ehCursoPlano(curso)) return aberto && aberto.quando >= Planos.por[curso.id].dados.ultimaAtividade() ? aberto : null;
   return aberto && !Pratica.bloqueia(curso, aberto.video) ? aberto : continuarVideo([curso]);
 }
 // "a Aula #07", "o Exercício #12" ou o título entre aspas.
@@ -39,7 +39,7 @@ function passoDeAgora(curso) {
     return { prox: { video: v, continuar: true }, link, titulo: `Continuar: ${rotulo}${pos ? `, parei em ${minuto(pos)}` : ''}`, detalhe: rotulo !== v.titulo ? v.titulo : pos ? 'Você parou no meio deste vídeo.' : 'O último vídeo que você abriu.',
       miniatura: miniatura(curso, v, 'grande', tarefa), botao: `<a class="botao principal grande" href="${esc(link)}" ${abreFora(curso, v)} data-dica="Abre o vídeo${pos ? ` em ${minuto(pos)}` : ''}">${icone('iniciar')}Continuar</a>` };
   }
-  if (ehCursoPlano(curso)) return passoDoCederj();   // js/telas-cederj.js
+  if (ehCursoPlano(curso)) return Planos.com(curso.id, passoDoCederj);   // js/telas-cederj.js
   // Prática pendente: o próximo passo é ela (o vídeo novo espera).
   const trava = Pratica.trava(curso);
   if (trava) return { titulo: trava.tipo === 'desafio' ? 'Antes de seguir: 1 desafio' : 'Antes de seguir: 1 prática de 10 min', detalhe: `Você concluiu ${trava.feitos} vídeos. Aulas já vistas, revisões e o Pomodoro continuam abertos.`,

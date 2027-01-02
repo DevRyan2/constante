@@ -27,7 +27,7 @@
      Ajustes > Cópias; o da nuvem, nas 3 versões anteriores dela
      (precisa de nuvem/migracao-perfil.sql; sem ela, fica uma cópia aqui).
 
-   CEDERJ (plano): vai no mesmo bloco (js/cederj-dados.js) e, como o Inglês, sempre junta por união.
+   CEDERJ e QUÍMICA E FÍSICA (planos): vão no mesmo bloco, cada um com o seu nome (js/cederj-dados.js) e, como o Inglês, sempre juntam por união.
    INGLÊS (cartões): vai no mesmo bloco, no formato compacto (js/ingles-dados.js),
    pela mesma fila e com o mesmo limite. Não entra no "Qual manter?": antes de
    comparar, o Inglês da nuvem é JUNTADO ao daqui (por cartão e modo vence a
@@ -51,7 +51,7 @@ const Comparar = {
     const { app, pomo, ultimoCurso: u, ...resto } = dados;
     // Do Inglês, fica de fora o que é de cada aparelho (quando mudou, quando começou, a versão do deck que ele viu).
     if (resto.ingles) { const { mudouEm, criadoEm, deck, ...ingles } = resto.ingles; resto.ingles = ingles; }
-    if (resto.cederj) { const { mudouEm, criadoEm, ...cederj } = resto.cederj; resto.cederj = cederj; }
+    for (const { curso: { id } } of Planos.lista()) if (resto[id]) { const { mudouEm, criadoEm, ...bloco } = resto[id]; resto[id] = bloco; }
     return JSON.stringify(ordenar(resto));
   },
   // Tudo o que conta como progresso: números (quanto maior, mais avançado) e textos escritos.
@@ -85,7 +85,7 @@ const Comparar = {
     for (const p of d.projetos) { num(`projeto:${p.id}`, 1); txt(`projeto:${p.id}`, p.nome); }
     for (const c of d.cartas) { num(`carta:${c.id}`, 1); txt(`carta:${c.id}`, c.texto); }
     for (const [s, x] of Object.entries(d.semanas)) txt(`semana:${s}`, x?.texto);
-    for (const h of d.historico) if (h.origem !== 'aberto' && h.curso !== CursoCederj.id) num(`historico:${h.id}`, 1 + (h.seg || 0));   // só abrir não é progresso, e o Cederj junta por união
+    for (const h of d.historico) if (h.origem !== 'aberto' && !Planos.tem(h.curso)) num(`historico:${h.id}`, 1 + (h.seg || 0));   // só abrir não é progresso, e os planos juntam por união
     for (const id of Object.keys(d.ambiente || {})) num(`ambiente:${id}`, d.ambiente[id] ? 1 : 0);
     // Caderno de erros: revisões e itens dominados só crescem.
     for (const i of d.caderno.itens) { num(`caderno:${i.chave}`, 1 + (i.n || 0) + (i.vezes || 0)); txt(`caderno-erro:${i.chave}`, i.erro); txt(`caderno-solucao:${i.chave}`, i.solucao); }
@@ -138,8 +138,8 @@ const Sincronia = {
   gravar(mais) { try { localStorage.setItem(CHAVE_SYNC, JSON.stringify({ ...this.ler(), ...mais })); } catch { /* sem espaço */ } },
   ligado: () => Boolean(Estado.dados.config.nuvemBackup && Nuvem.logado() && !Estado.bloqueado),
   // Com o Inglês junto, a não ser que o bloco já tenha passado do limite (aí o Inglês fica só aqui).
-  comIngles() { const ingles = DadosIngles.dados(); return this.semIngles || this.ler().semIngles || !(ingles.revisoes.length || Object.keys(ingles.cartoes).length) ? { ...this.comCederj() } : { ...this.comCederj(), ingles: Pacote.empacotar(ingles) }; },
-  comCederj: () => ({ ...Estado.dados, ...(DadosCederj.usado() ? { cederj: DadosCederj.paraSair() } : {}) }),
+  comIngles() { const ingles = DadosIngles.dados(); return this.semIngles || this.ler().semIngles || !(ingles.revisoes.length || Object.keys(ingles.cartoes).length) ? { ...this.comPlanos() } : { ...this.comPlanos(), ingles: Pacote.empacotar(ingles) }; },
+  comPlanos: () => ({ ...Estado.dados, ...Planos.blocos() }),
   textoLocal() { return JSON.stringify({ app: 'constante', ...this.comIngles() }); },
   textoPrincipal: () => JSON.stringify({ app: 'constante', ...Estado.dados }),   // sem o Inglês: para as cópias locais
   normalLocal() { return Comparar.normal(this.comIngles()); },
@@ -281,7 +281,7 @@ const Sincronia = {
     Modo.juntarDaNuvem(la);   // o modo: "tudo" vence, e o menu do simples junta por união (js/descoberta.js)
     Pratica.juntarDaNuvem(la);   // desafios feitos e "Ainda não fiz": união dos dois lados (js/pratica.js)
     if (la.ingles) { try { DadosIngles.mesclar(await DadosIngles.abrirQualquer(la.ingles)); } catch (e) { console.error('Inglês da nuvem:', e); } }   // o Inglês sempre junta
-    if (la.cederj) { try { DadosCederj.mesclar(la.cederj); } catch (e) { console.error('Cederj da nuvem:', e); } }   // o Cederj também
+    for (const { curso, dados } of Planos.lista()) if (la[curso.id]) { try { dados.mesclar(la[curso.id]); } catch (e) { console.error(`${curso.sigla} da nuvem:`, e); } }   // o Cederj e o Química e Física também
     Historico.juntarDaNuvem(la);   // e as linhas dele no Histórico (js/historico.js)
     const aqui = this.comIngles(), hash = await this.hashDe(aqui), hashLa = await this.hashDe(la), remoto = { texto, nuvem, hash: hashLa };
     if (hashLa === hash) { this.gravar({ uid: eu, revisao: nuvem.revisao, hash }); this.pausado = false; return 'enviar'; }   // iguais: o envio vê que não há nada a mandar
@@ -300,7 +300,7 @@ const Sincronia = {
   // A versão da nuvem que vai sair: fica nas versões anteriores dela e numa cópia neste aparelho.
   async guardarDaNuvem(remoto) {
     let texto = remoto.texto;
-    try { const o = JSON.parse(texto); if (o.ingles || o.cederj) { delete o.ingles; delete o.cederj; texto = JSON.stringify(o); } } catch { /* fica o texto como veio */ }   // o Inglês e o Cederj já foram juntados aqui
+    try { const o = JSON.parse(texto); const fora = ['ingles', ...Object.keys(Planos.por)].filter(k => o[k]); if (fora.length) { for (const k of fora) delete o[k]; texto = JSON.stringify(o); } } catch { /* fica o texto como veio */ }   // o Inglês e os planos já foram juntados aqui
     this.guardarTexto('constante:nuvem-substituida', texto);
     await Nuvem.guardarVersaoAtual();   // sem a migração, responde "não existe" e vale só a cópia daqui
   },

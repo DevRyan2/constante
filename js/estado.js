@@ -222,7 +222,7 @@ const Estado = {
 
   salvar() {
     if (this.bloqueado) return;
-    if (typeof DadosCederj === 'object') DadosCederj.salvarSeMudou();   // a posição de um vídeo do Cederj
+    if (typeof Planos === 'object') for (const p of Planos.lista()) p.dados.salvarSeMudou();   // a posição de um vídeo do Cederj ou do Química e Física
     try {
       localStorage.setItem(CHAVE, JSON.stringify(this.dados));
       localStorage.removeItem(CHAVE_VIDEO);   // o que estava na gravação leve já foi junto
@@ -248,7 +248,8 @@ const Estado = {
     let x; try { x = JSON.parse(localStorage.getItem(CHAVE_VIDEO)); } catch { return false; }
     const p = x?.player, numero = n => Number.isFinite(n) && n >= 0, h = x?.linha;
     if (this.bloqueado || !p || typeof x.id !== 'string' || typeof x.dono !== 'string' || !numero(p.pos) || !numero(p.dur) || !Array.isArray(p.vistos)) return false;
-    const registro = this.video(x.plano ? { plano: true, idDono: x.id } : { dono: x.dono, idDono: x.id }), antes = registro.player || {};
+    if (x.plano && !Planos.tem(x.dono)) return false;
+    const registro = this.video({ plano: x.plano, dono: x.dono, idDono: x.id }), antes = registro.player || {};
     registro.player = { ...antes, ...p, vistos: [...(antes.vistos || []), ...p.vistos].reduce((l, [a, b]) => Trechos.juntar(l, a, b), []) };
     if (h && typeof h.id === 'string' && Number.isFinite(h.quando)) {
       const lista = this.dados.historico, i = lista.findIndex(y => y.id === h.id);
@@ -263,13 +264,13 @@ const Estado = {
   },
   // O que está salvo de um vídeo. Um vídeo que vem de outro curso (emprestado ou com "fonte") fica salvo lá, um registro só.
   verVideo(video) {
-    if (video.plano) return DadosCederj.verVideo(video.idDono);   // vídeo do Cederj: na gaveta dele
+    if (video.plano) return Planos.por[video.dono].dados.verVideo(video.idDono);   // vídeo do Cederj ou do Química e Física: na gaveta do curso
     const { dono, idDono } = video.origem || video;
     return this.curso(dono).videos[idDono] || {};
   },
   // Igual, mas cria o registro se não existir. Use para gravar. Para marcar e desmarcar: Reuso.marcar e Reuso.desmarcar.
   video(video) {
-    if (video.plano) return DadosCederj.video(video.idDono);
+    if (video.plano) return Planos.por[video.dono].dados.video(video.idDono);
     const { dono, idDono } = video.origem || video;
     return this.curso(dono).videos[idDono] ??= {};
   },
@@ -314,7 +315,7 @@ const Estado = {
     this.salvar();
     let ingles = null;
     try { if (Object.keys(DadosIngles.dados().cartoes).length || DadosIngles.dados().revisoes.length) ingles = await DadosIngles.comprimido(); } catch (erro) { console.error('Inglês fora do backup:', erro); }
-    baixarTexto(JSON.stringify({ app: 'constante', ...this.dados, ...(ingles ? { ingles } : {}), ...(DadosCederj.usado() ? { cederj: DadosCederj.paraSair() } : {}) }, null, 1), `constante-backup-${chaveDia()}.json`);
+    baixarTexto(JSON.stringify({ app: 'constante', ...this.dados, ...(ingles ? { ingles } : {}), ...Planos.blocos() }, null, 1), `constante-backup-${chaveDia()}.json`);
   },
 
   // Recebe o texto do arquivo. Lança um erro claro se não for um backup válido.
@@ -331,9 +332,9 @@ const Estado = {
     delete novo.app;
     const blocoIngles = novo.ingles;
     delete novo.ingles;
-    const blocoCederj = novo.cederj;   // como o Inglês: fica na gaveta dele, e um arquivo sem Cederj não mexe no daqui. A conversão ainda lê o bloco (versão 17)
+    const blocos = Object.fromEntries(Planos.lista().map(p => [p.curso.id, novo[p.curso.id]]));   // Cederj e Química e Física: como o Inglês, ficam na gaveta deles, e um arquivo sem o curso não mexe no daqui. A conversão ainda lê o do Cederj (versão 17)
     const juntar = novo.versao < 13, limpo = this.ajeitar(Migracao.executar(novo));   // backup de uma versão anterior é convertido aqui
-    delete limpo.cederj;
+    for (const id of Object.keys(blocos)) delete limpo[id];
     // Só aceita o que tem o formato esperado, para um arquivo estranho não quebrar as telas.
     const diaOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d);
     limpo.sessoes = limpo.sessoes.filter(s => s && diaOk(s.dia) && Number.isFinite(s.seg) && s.seg > 0);
@@ -357,7 +358,7 @@ const Estado = {
     if (!/^[0-6]$/.test(limpo.config.descanso.dia)) limpo.config.descanso = { dia: '', desde: '' };
     limpo.historico = limpo.historico.filter(h => h && typeof h.curso === 'string' && typeof h.video === 'string' && Number.isFinite(h.quando));
     for (const h of limpo.historico) if ('tarefa' in h && !/^[\w-]{1,40}$/.test(h.tarefa)) delete h.tarefa;
-    if (!blocoCederj || modoIngles === 'mesclar') limpo.historico = Historico.juntarCederj(limpo.historico, this.dados.historico);   // o Cederj daqui fica: as linhas dele também
+    limpo.historico = Historico.juntarPlanos(limpo.historico, this.dados.historico, Object.keys(blocos).filter(id => !blocos[id] || modoIngles === 'mesclar'));   // o curso que não veio no arquivo fica como está aqui: as linhas dele também
     limpo.projetos = limpo.projetos.filter(p => p && typeof p.nome === 'string');
     limpo.refazer = Array.isArray(limpo.refazer) ? limpo.refazer.filter(r => r && typeof r.chave === 'string') : [];
     if (!limpo.ambiente || typeof limpo.ambiente !== 'object' || Array.isArray(limpo.ambiente)) limpo.ambiente = {};
@@ -385,7 +386,7 @@ const Estado = {
     if (juntar) Reuso.darConquistas();
     this.bloqueado = '';
     this.salvar();
-    if (blocoCederj) DadosCederj.importar(blocoCederj, modoIngles);
+    for (const [id, bloco] of Object.entries(blocos)) if (bloco) Planos.por[id].dados.importar(bloco, modoIngles);
     if (blocoIngles) this.inglesImportado = this.importarIngles(blocoIngles, modoIngles);
   },
   // Depois da troca (a descompressão é assíncrona). Erro aqui não desfaz o resto: só avisa.

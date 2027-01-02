@@ -32,6 +32,11 @@
 
 const NOVIDADES = [
   {
+    dia: '2027-01-01', itens: [
+      { versao: 155, titulo: 'Química e Física: base', destaque: 1, texto: 'Curso novo, do zero às ligações químicas, em 6 semanas.', ir: '#/quimfis' },
+    ],
+  },
+  {
     dia: '2026-12-31', itens: [
       { versao: 154, titulo: 'Foco automático', destaque: 1, texto: 'O foco sabe o que você estuda e divide o tempo entre os cursos.', ir: '#/{curso}/hoje' },
     ],

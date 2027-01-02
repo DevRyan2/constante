@@ -81,6 +81,13 @@ const DESENHOS = {
   'cederj-acima': '<path d="M3 28h26"/><path d="M6 28v-6h4v6M14 28V18h4v10M22 28V5h4v23"/><path d="M3 13h16" stroke-dasharray="2 3.500" opacity=".85"/>',
   'cederj-pico': '<path d="M2.500 28L13 11l5.500 8.500L22 15l7.500 13z"/><path d="M13 11V3l7 2.600-7 2.600"/><path d="M9 17.500l2.500 2 2-2 2.700 2" opacity=".7"/>',
   'cederj-fim': '<path d="M16 4L2.500 10 16 16l13.500-6z"/><path d="M8 12.800V19c4.500 3.500 11.500 3.500 16 0v-6.200M28 11v8"/><path d="M10.500 26l3.500 3 7.500-6" opacity=".85"/>',
+  'quimfis-passo': '<path d="M12 4h8M13.500 4v8L6 25a2 2 0 0 0 1.800 3h16.400a2 2 0 0 0 1.800-3l-7.500-13V4"/><path d="M9.500 20h13l3 5.500a1 1 0 0 1-.9 1.500H7.400a1 1 0 0 1-.9-1.500z" fill="currentColor" fill-opacity=".4" stroke="none"/><path d="M14 23.500h.1M18.500 22h.1" stroke-width="2.800"/>',
+  'quimfis-semana': '<rect x="4" y="6" width="24" height="21" rx="3"/><path d="M10 3.500v5M22 3.500v5M4 12h24" /><path d="M9.500 19.500l4 4 9-8" opacity=".85"/>',
+  'quimfis-prefixo': '<path d="M3 11h26v10H3z"/><path d="M8 11v5M13 11v3.500M18 11v5M23 11v3.500"/><path d="M6 26h20M9 23.500L6 26l3 2.500M23 23.500l3 2.500-3 2.500" opacity=".7"/>',
+  'quimfis-diagonal': '<path d="M25 4L7 22M25 13L13 25M16 4L7 13"/><path d="M7 17v5h5M13 20v5h5M7 8v5h5" opacity=".8"/>',
+  'quimfis-ligacao': '<circle cx="11" cy="16" r="8"/><circle cx="21" cy="16" r="8"/><path d="M16 13.500h.1M16 18.500h.1" stroke-width="3.400"/>',
+  'quimfis-teste': '<rect x="6" y="4" width="20" height="25" rx="2.500"/><path d="M11 11l1.800 1.800L16 9.500M11 19l1.800 1.800L16 17.500M19 11.500h3M19 19.500h3"/><path d="M11 25.500h11" opacity=".6"/>',
+  'quimfis-fim': '<path d="M12.500 13.500L9 10M19.500 13.500L23 10M16 20v4"/><circle cx="16" cy="15.500" r="5" fill="currentColor" fill-opacity=".4"/><circle cx="7" cy="8" r="3"/><circle cx="25" cy="8" r="3"/><circle cx="16" cy="27" r="3"/>',
   escada: '<path d="M4 27h6v-6h6v-6h6V9h6"/><path d="M22 5l4 0 0 4" opacity=".8"/><path d="M26 5l-5 5" opacity=".8"/>',
 };
 

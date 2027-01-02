@@ -449,6 +449,7 @@ body:has(.cj-prova-tela) .pausa-mini { right: auto; left: 14px; bottom: calc(20p
 .cj-desenho .terra { fill: color-mix(in oklab, var(--acento) 30%, var(--cartao2)); stroke: var(--acento-texto); stroke-width: 2; }
 .cj-desenho .agua { fill: color-mix(in oklab, #3b82f6 30%, var(--cartao2)); stroke: none; }
 .cj-desenho circle { fill: var(--acento-texto); }
+.cj-desenho .qf-casas text { font-size: 15px; paint-order: stroke; stroke: var(--cartao); stroke-width: 7px; stroke-linejoin: round; }   /* o texto do diagrama de Pauling fica por cima das setas */
 
 /* Texto em inglês, em cima da pergunta. */
 .cj-texto { display: grid; gap: 8px; padding: 14px 16px; border-left: 4px solid var(--acento); border-radius: var(--raio-p); background: var(--cartao2); }

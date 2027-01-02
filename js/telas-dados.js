@@ -29,7 +29,7 @@ function cartaoConstancia() {
 
 // A mesma tela serve para a plataforma e para cada curso. O que muda é o filtro.
 function telaEstatisticas(curso) {
-  if (Estado.dados.sessoes.some(s => s.curso === CursoCederj.id && s.video)) Cederj.trazer();   // os nomes das aulas do Cederj
+  for (const { curso: { id } } of Planos.lista()) if (Estado.dados.sessoes.some(s => s.curso === id && s.video)) Planos.com(id, () => Cederj.trazer());   // os nomes das aulas do Cederj e do Química e Física
   const so = recorte(curso), id = so?.id, geral = Progresso.totais();
   const t = Progresso.totais(id), meta = Estado.dados.config.metaMinutos, g = dadosDoPeriodo(UI.periodo, id);
   const segundos = Progresso.segundosPorDia(id), videos = Progresso.videosPorDia(id);
@@ -47,7 +47,7 @@ function telaEstatisticas(curso) {
         ${graficoBarras(g.dados, { meta: g.meta, resumo: `Foco no período: ${duracao(totalPeriodo)}. Os valores por dia estão no histórico abaixo.` })}</section>
       <section class="cartao c12"><div class="titulo-secao"><h2>Calendário de constância</h2><span class="suave">${plural(t.diasAtivos, 'dia com foco', 'dias com foco')}</span></div>${calendario(id)}<p class="miudo">A cor compara o dia com a sua meta. Cada vídeo assistido vale como 10 minutos.</p></section>
       ${cartaoMelhorHorario()}
-      ${so ? '' : cartaoInglesNasEstatisticas() + cartaoCederjNasEstatisticas()}
+      ${so ? '' : cartaoInglesNasEstatisticas() + planosNasEstatisticas()}
       ${so && so.modulos.length > 1 ? `<section class="cartao c6"><h2>Tempo por módulo</h2>${ranking(porModulo, m => Progresso.modulo(so, m)?.nome || 'Estudo livre')}</section>`
         : `<section class="cartao c6"><h2>Tempo por curso</h2>${ranking(porCurso, c => Contexto.curso(c) || 'Estudo livre')}</section>`}
       <section class="cartao c6"><h2>Tempo por aula ou tópico</h2>${ranking(porVideo, (c, v) => Contexto.aula(c, v) || (Catalogo.cursos[c] ? `${Catalogo.cursos[c].nome}, sem aula aberta` : Contexto.curso(c) || 'Estudo livre'))}</section>
@@ -74,7 +74,7 @@ function cartaoSessoesHoje(cursoId) {
 const quantoFalta = c => c.meta === 1 ? 'Falta 1 passo' : `${decimal(c.valor)} de ${decimal(c.meta, 0)}`;
 
 function telaConquistas(curso) {
-  if (DadosCederj.usado() && !PlanoCederj.pronto && !PlanoCederj.erro) PlanoCederj.carregar().then(() => { if (rota().aba === 'conquistas' && !$('dialog[open]')) desenhar(); }).catch(() => {});   // sem o conteúdo, o "quanto falta" do Cederj ficaria em 0
+  for (const { plano } of Planos.usados()) if (!plano.pronto && !plano.erro) plano.carregar().then(() => { if (rota().aba === 'conquistas' && !$('dialog[open]')) desenhar(); }).catch(() => {});   // sem o conteúdo, o "quanto falta" do curso ficaria em 0
   const so = recorte(curso), lista = Progresso.listaConquistas(so), ganhas = lista.filter(c => c.ganhou).length;
   const grupos = [...new Set(lista.map(c => c.grupo))], [proxima] = Progresso.proximasConquistas(so, 1);
   return `<div class="titulo-tela"><div><h1>Conquistas</h1><p class="suave">${ganhas} de ${lista.length} conquistadas. Uma conquista ganha é sua para sempre.</p></div>${filtroDeCurso(curso)}</div>

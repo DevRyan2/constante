@@ -33,7 +33,7 @@ const MOTIVOS_CADERNO = { travado: 'Pediu uma ajudinha', dificil: 'Dia difícil'
 const TIPOS_CADERNO = { q: ['capelo', 'Questão', 'Refazer a questão'], c: ['idioma', 'Cartão de Inglês', 'Ver o cartão'], v: ['play', 'Vídeo', 'Abrir a aula'], e: ['codigo', 'Exercício', 'Abrir o exercício'], d: ['ferramenta', 'Desafio prático', 'Abrir o desafio'], s: ['bandeira', 'Projeto da semana', 'Abrir o projeto'] };
 // As conquistas do caderno são só suas: nunca vão para a nuvem pública nem para a ficha que os outros veem.
 // Inglês: o seu ritmo de palavras fica só com você. Insígnias: as do Inglês só se você destacar (js/perfil-selos.js).
-const conquistaPublica = id => String(id).startsWith(INSIGNIA_PREFIXO) ? Selos.publica(String(id).slice(INSIGNIA_PREFIXO.length)) : !/^(caderno|carreira|ingles|cederj)-/.test(String(id));
+const conquistaPublica = id => String(id).startsWith(INSIGNIA_PREFIXO) ? Selos.publica(String(id).slice(INSIGNIA_PREFIXO.length)) : !/^(caderno|carreira|ingles|cederj|quimfis)-/.test(String(id));
 
 const Caderno = {
   dados: () => Estado.dados.caderno,
@@ -42,26 +42,27 @@ const Caderno = {
   item: chave => Estado.dados.caderno.itens.find(i => Caderno.mesma(i.chave, chave)),
   mesma: (a, b) => a === b || Reuso.chaveCaderno(a) === Reuso.chaveCaderno(b),
   aberto(chave) { const i = this.item(chave); return i && !i.dominadoEm ? i : null; },
-  // Os títulos do Cederj vêm do conteúdo do curso, que só carrega quando precisa.
-  buscarCederj() { if (!PlanoCederj.erro) PlanoCederj.carregar().then(() => { if (rota().aba === 'caderno' && !$('dialog[open]')) desenhar(); }).catch(() => {}); },
+  // Os títulos do Cederj e do Química e Física vêm do conteúdo do curso, que só carrega quando precisa.
+  buscarPlano(plano) { if (!plano.erro) plano.carregar().then(() => { if (rota().aba === 'caderno' && !$('dialog[open]')) desenhar(); }).catch(() => {}); },
   // O vídeo ou exercício de um item: { curso, tipo, id, x, titulo }. x vazio: saiu da lista do curso.
   achar(chave) {
     const [cursoId, tipo, ...resto] = chave.split('|'), id = resto.join('|');
     // Cartão de Inglês ('ingles|c|ENG-000123'): o nome vem do deck ou, sem ele carregado, do seu registro do cartão.
     if (cursoId === CursoIngles.id && tipo === 'c') { const c = DeckIngles.cartao(id), reg = DadosIngles.registro(id), palavra = c?.palavra || reg?.w; return { curso: CursoIngles, tipo, id, x: palavra && !DadosIngles.removido(id) ? { id, titulo: palavra } : null, titulo: palavra || 'Cartão que saiu do deck' }; }
-    // Questão do Cederj ('cederj|q|m01-02'): o texto vem do conteúdo do curso, que só carrega quando precisa.
-    if (cursoId === CursoCederj.id && tipo === 'q') {
-      if (!PlanoCederj.pronto) { this.buscarCederj(); return { curso: CursoCederj, tipo, id, x: { id }, titulo: 'Questão do Cederj', aula: '' }; }
-      const daProva = questaoDeProva(id);
-      if (daProva) return { curso: CursoCederj, tipo, id, x: daProva, titulo: nomeDaQuestao(daProva), aula: '', daProva };
-      const q = PlanoCederj.questoes[id];
-      return { curso: CursoCederj, tipo, id, x: q || null, titulo: q?.enunciado || 'Questão que saiu do curso', aula: q ? PlanoCederj.porAula[q.aula]?.titulo || PlanoCederj.testes[q.teste]?.titulo || '' : '' };
+    const { curso: doPlano, plano } = Planos.por[cursoId] || {};
+    // Questão do Cederj ou do Química e Física ('cederj|q|m01-02'): o texto vem do conteúdo do curso, que só carrega quando precisa.
+    if (plano && tipo === 'q') {
+      if (!plano.pronto) { this.buscarPlano(plano); return { curso: doPlano, tipo, id, x: { id }, titulo: `Questão ${doPlano.doCurso}`, aula: '' }; }
+      const daProva = doPlano.vestibular && questaoDeProva(id);
+      if (daProva) return { curso: doPlano, tipo, id, x: daProva, titulo: nomeDaQuestao(daProva), aula: '', daProva };
+      const q = plano.questoes[id];
+      return { curso: doPlano, tipo, id, x: q || null, titulo: q?.enunciado || 'Questão que saiu do curso', aula: q ? plano.porAula[q.aula]?.titulo || plano.testes[q.teste]?.titulo || '' : '' };
     }
-    // Vídeo ou mini-aula do Cederj ('cederj|v|gis_eq1', 'cederj|v|m01').
-    if (cursoId === CursoCederj.id && tipo === 'v') {
-      if (!PlanoCederj.pronto) { this.buscarCederj(); return { curso: CursoCederj, tipo, id, x: { id }, titulo: 'Aula do Cederj' }; }
-      const x = Cederj.item(id);
-      return { curso: CursoCederj, tipo, id, x, titulo: x?.titulo || 'Aula que saiu do curso', rotulo: PlanoCederj.porAula[id] ? 'Mini-aula' : '' };
+    // Vídeo ou mini-aula ('cederj|v|gis_eq1', 'cederj|v|m01').
+    if (plano && tipo === 'v') {
+      if (!plano.pronto) { this.buscarPlano(plano); return { curso: doPlano, tipo, id, x: { id }, titulo: `Aula ${doPlano.doCurso}` }; }
+      const x = Cederj.itemDe(cursoId, id);
+      return { curso: doPlano, tipo, id, x, titulo: x?.titulo || 'Aula que saiu do curso', rotulo: plano.porAula[id] ? 'Mini-aula' : '' };
     }
     const curso = Catalogo.cursos[cursoId];
     const x = !curso ? null : tipo === 'v' ? curso.porId[id] : Travado.achar(chave).x;
@@ -84,20 +85,21 @@ const Caderno = {
     return i;
   },
 
-  /* ---------- questões do Cederj: a regra dos 2 dias ---------- */
+  /* ---------- questões do Cederj e do Química e Física: a regra dos 2 dias ---------- */
 
-  ehQuestao: i => i.chave.startsWith(`${CursoCederj.id}|q|`),
-  questaoAberta: id => Estado.dados.caderno.itens.find(i => i.chave === `${CursoCederj.id}|q|${id}` && !i.dominadoEm) || null,
+  // curso: o id do curso da questão. Sem ele, o que está aberto (ou o Cederj, fora de um curso).
+  ehQuestao: i => Planos.tem(i.chave.split('|')[0]) && i.chave.split('|')[1] === 'q',
+  questaoAberta: (id, curso = Planos.id) => Estado.dados.caderno.itens.find(i => i.chave === `${curso}|q|${id}` && !i.dominadoEm) || null,
   // As que ainda não saíram: primeiro as que já dá para refazer hoje, das mais antigas para as mais novas.
-  questoesAbertas() { return this.dados().itens.filter(i => this.ehQuestao(i) && !i.dominadoEm).sort((a, b) => a.proxima.localeCompare(b.proxima) || a.quando - b.quando); },
-  questoesParaHoje() { const hoje = chaveDia(); return this.questoesAbertas().filter(i => i.proxima <= hoje && !(i.acertos || []).includes(hoje)); },
-  errouQuestao(id, motivo) {
-    const i = this.anotar(`${CursoCederj.id}|q|${id}`, motivo);
+  questoesAbertas(curso = Planos.id) { return this.dados().itens.filter(i => i.chave.startsWith(`${curso}|q|`) && !i.dominadoEm).sort((a, b) => a.proxima.localeCompare(b.proxima) || a.quando - b.quando); },
+  questoesParaHoje(curso = Planos.id) { const hoje = chaveDia(); return this.questoesAbertas(curso).filter(i => i.proxima <= hoje && !(i.acertos || []).includes(hoje)); },
+  errouQuestao(id, motivo, curso = Planos.id) {
+    const i = this.anotar(`${curso}|q|${id}`, motivo);
     Object.assign(i, { acertos: [], passo: 0, proxima: somarDias(chaveDia(), 1) });   // errou de novo: a conta recomeça
     Estado.salvar();
   },
-  acertouQuestao(id) {
-    const i = this.questaoAberta(id), hoje = chaveDia();
+  acertouQuestao(id, curso = Planos.id) {
+    const i = this.questaoAberta(id, curso), hoje = chaveDia();
     if (!i || (i.acertos ||= []).includes(hoje)) return;   // dois acertos no mesmo dia valem um
     i.acertos.push(hoje); i.n++; i.passo = i.acertos.length;
     if (i.acertos.length >= ACERTOS_CEDERJ) { i.dominadoEm = hoje; i.proxima = ''; this.dados().dominados[i.chave] ??= hoje; } else i.proxima = somarDias(hoje, 2);
@@ -160,7 +162,7 @@ const Caderno = {
     d.dominados[Reuso.chaveCaderno(i.chave)] ??= hoje;   // dominar de novo o mesmo item não soma outra vez
     return { dominou: true, xp: this.xp() - antes };
   },
-  dominadosComXP() { return Object.entries(this.dados().dominados).filter(([chave]) => !chave.startsWith(`${CursoCederj.id}|q|`)).map(([, dia]) => dia); },   // as questões do Cederj já deram o XP delas
+  dominadosComXP() { return Object.entries(this.dados().dominados).filter(([chave]) => !this.ehQuestao({ chave })).map(([, dia]) => dia); },   // as questões do Cederj e do Química e Física já deram o XP delas
   xp() {
     const porDia = {};
     for (const dia of this.dominadosComXP()) porDia[dia] = (porDia[dia] || 0) + 1;
@@ -208,7 +210,7 @@ const Caderno = {
     Interface.fechar();
     if (tipo === 'c') return abrirCartaoIngles(id);   // js/telas-ingles.js
     if (tipo === 'q') return irPara(`#/${curso.id}/${ehDeProva(id) ? 'treinoprova' : 'erros'}/${id}`);   // js/telas-cederj.js
-    if (tipo === 'v' && curso === CursoCederj) return irPara(Cederj.linkDoItem(id));
+    if (tipo === 'v' && ehCursoPlano(curso)) return irPara(Planos.com(curso.id, () => Cederj.linkDoItem(id)));
     if (tipo === 'v') {
       const link = linkAssistir(curso, x);
       if (link?.startsWith('#')) return irPara(link);
@@ -251,7 +253,7 @@ const AcoesDoCaderno = {
 /* ---------- a tela ---------- */
 
 function telaCaderno() {
-  const nomeDe = id => id === CursoCederj.id ? CursoCederj.nome : Catalogo.cursos[id]?.nome;
+  const nomeDe = id => Planos.por[id]?.curso.nome || Catalogo.cursos[id]?.nome;
   const todos = [...Caderno.dados().itens].sort((a, b) => b.quando - a.quando), filtro = UI.filtroCaderno === 'dominados' ? 'dominados' : 'abertos';
   const cursos = [...new Set(todos.map(i => i.chave.split('|')[0]))].filter(nomeDe), doCurso = cursos.includes(UI.cursoCaderno) ? UI.cursoCaderno : 'todos';
   const noCurso = todos.filter(i => doCurso === 'todos' || i.chave.startsWith(`${doCurso}|`)), abertos = noCurso.filter(i => !i.dominadoEm), dominados = noCurso.filter(i => i.dominadoEm);
@@ -267,7 +269,7 @@ function telaCaderno() {
     ${lista.length ? `<ul class="lista-caderno">${lista.map(i => {
       const { curso, tipo, titulo, aula } = Caderno.achar(i.chave);
       return `<li><button class="cartao" data-acao="verCaderno" data-id="${esc(i.chave)}"><span class="funcao-icone">${icone(i.dominadoEm ? 'certo' : TIPOS_CADERNO[tipo]?.[0] || 'nota')}</span><span><strong>${esc(titulo)}</strong>
-        <small>${esc(tipo === 'q' ? `Cederj${aula ? `: ${aula}` : ''}` : curso?.nome || '')} · ${MOTIVOS_CADERNO[i.motivo]} · ${dataCurta(i.dia)}</small>${i.erro.trim() ? `<small class="nota-caderno">${esc(i.erro)}</small>` : ''}
+        <small>${esc(tipo === 'q' ? `${curso.curto || curso.sigla}${aula ? `: ${aula}` : ''}` : curso?.nome || '')} · ${MOTIVOS_CADERNO[i.motivo]} · ${dataCurta(i.dia)}</small>${i.erro.trim() ? `<small class="nota-caderno">${esc(i.erro)}</small>` : ''}
         <small>${i.dominadoEm ? `Dominado em ${dataCurta(i.dominadoEm)}!` : quandoVolta(i)}</small></span></button></li>`;
     }).join('')}</ul>` : `<section class="cartao hist-vazio">${icone('caderno')}<h2>${vazio[0]}</h2><p class="suave">${vazio[1]}</p></section>`}`;
 }
@@ -276,12 +278,12 @@ const quandoVolta = i => Caderno.ehQuestao(i) ? `Acertos em dias diferentes: ${(
 function janelaCaderno(chave) {
   const i = Caderno.item(chave);
   if (!i) return;
-  const { curso, tipo, x, titulo, aula, rotulo, daProva } = Caderno.achar(chave), [, nomeTipo, abrir] = TIPOS_CADERNO[tipo] || ['', '', 'Abrir'];
+  const { curso, tipo, x, titulo, aula, rotulo, daProva } = Caderno.achar(chave), [, nomeTipo, abrir] = TIPOS_CADERNO[tipo] || ['', '', 'Abrir'], virar = tipo === 'q' && Planos.com(curso.id, () => botaoVirarCard(chave.split('|')[2]));
   const campo = (nome, rotulo, dica) => `<label class="campo"><span>${rotulo}</span><textarea rows="2" maxlength="600" data-digitou="caderno" data-id="${esc(`${nome}:${chave}`)}" placeholder="${dica}">${esc(i[nome])}</textarea></label>`;
-  Interface.janela(`<div class="item-caderno"><div><p class="suave">${esc(tipo === 'q' ? `Cederj${aula ? `: ${aula}` : ''}` : curso?.nome || '')} · ${rotulo || nomeTipo}</p><h2>${esc(titulo)}</h2></div>
+  Interface.janela(`<div class="item-caderno"><div><p class="suave">${esc(tipo === 'q' ? `${curso.curto || curso.sigla}${aula ? `: ${aula}` : ''}` : curso?.nome || '')} · ${rotulo || nomeTipo}</p><h2>${esc(titulo)}</h2></div>
     <div class="etiquetas"><span class="etiqueta">${MOTIVOS_CADERNO[i.motivo]}</span><span class="etiqueta">${dataCurta(i.dia)}</span>${i.n ? `<span class="etiqueta">${plural(i.n, 'revisão', 'revisões')}</span>` : ''}</div>
     <p class="miudo">${i.dominadoEm ? `${icone('certo', 'ic-linha')}Dominado em ${dataCurta(i.dominadoEm)}!` : quandoVolta(i)}</p>
-    ${tipo === 'q' && botaoVirarCard(chave.split('|')[2]) ? `<p>${botaoVirarCard(chave.split('|')[2])}</p>` : ''}
+    ${virar ? `<p>${virar}</p>` : ''}
     ${daProva ? `${daProva.q.aulasParaRevisar.length ? `<p>Rever: ${linksDasAulas(daProva.q.aulasParaRevisar)}</p>` : ''}${i.dominadoEm ? '' : '<p class="miudo">Sai daqui quando você abrir o PDF de novo e acertar no treino, em 2 dias diferentes.</p>'}` : ''}
     ${campo('erro', 'O que eu errei (opcional)', 'Ex.: confundi a ordem dos passos')}${campo('solucao', 'Como eu resolvi (opcional)', 'Ex.: fiz um exemplo pequeno no papel')}
     <div class="acoes fim"><button class="link" data-acao="tirarCaderno" data-id="${esc(chave)}">Tirar do caderno</button>${x ? `<button class="botao principal" data-acao="abrirDoCaderno" data-id="${esc(chave)}">${icone('seta')}${abrir}</button>` : ''}</div></div>`, { classe: 'estreita', aoFechar: () => { Estado.salvar(); if (rota().aba === 'caderno') desenhar(); } });

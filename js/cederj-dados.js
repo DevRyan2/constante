@@ -45,25 +45,29 @@ const ACERTOS_CEDERJ = 2;       // um erro sai do caderno depois de acertar em 2
 const MAX_REDACAO = 8000;       // letras de uma redação (25 linhas dão umas 2.000)
 const DIA_OK = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && chaveDia(dataDaChave(d)) === d;
 
-const cederjInicial = () => ({
-  versao: VERSAO_DADOS_CEDERJ, criadoEm: Date.now(), mudouEm: 0,
-  config: { inicio: CursoCederj.inicio, dataProva: CursoCederj.dataProva, estimada: CursoCederj.dataProvaEstimada, desloc: [], pulado: 0, retencao: 0.9, em: 0 },
+// Curso sem data de fábrica (inicio vazio): quem estuda escolhe o dia de começar.
+const gavetaInicial = (curso, versao) => ({
+  versao, criadoEm: Date.now(), mudouEm: 0,
+  config: { inicio: curso.inicio || '', dataProva: curso.dataProva || '', estimada: Boolean(curso.dataProvaEstimada), desloc: [], pulado: 0, retencao: 0.9, em: 0 },
   tarefas: {}, dias: {}, ruins: {}, desfeitas: {}, ex: {}, treino: {}, videos: {}, recordar: {}, testes: {}, provas: {}, cartoes: {}, redacoes: {}, datas: {},
 });
 
 /* ---------- o progresso ---------- */
 
+// Os métodos usam sempre this.curso, this.gaveta e this.plano: é assim que outro curso do mesmo tipo herda tudo daqui (Planos.novo, no fim do arquivo).
 const DadosCederj = {
+  curso: CursoCederj, gaveta: { chave: CHAVE_CEDERJ, copia: CHAVE_CEDERJ_COPIA, versao: VERSAO_DADOS_CEDERJ },
+  get plano() { return Planos.por[this.curso.id].plano; },
   d: null, sujo: false,
 
   carregar() {
     try {
-      const texto = localStorage.getItem(CHAVE_CEDERJ), bruto = JSON.parse(texto || 'null');
-      this.textoAntigo = bruto && !(bruto.versao >= VERSAO_DADOS_CEDERJ) ? texto : null;   // versão antiga: vira cópia antes da primeira gravação
+      const texto = localStorage.getItem(this.gaveta.chave), bruto = JSON.parse(texto || 'null');
+      this.textoAntigo = bruto && !(bruto.versao >= this.gaveta.versao) ? texto : null;   // versão antiga: vira cópia antes da primeira gravação
       this.d = this.limpar(bruto);
       this.ilegivel = false;
-      if (this.textoAntigo) { const antes = this.totais(bruto), depois = this.totais(this.d); if (JSON.stringify(antes) !== JSON.stringify(depois)) console.warn('Cederj: a versão nova leu menos do que havia. O original fica na cópia.', antes, depois); }
-    } catch (erro) { console.error('Progresso do Cederj ilegível:', erro); this.d = cederjInicial(); this.ilegivel = true; }   // não grava por cima do que não conseguiu ler
+      if (this.textoAntigo) { const antes = this.totais(bruto), depois = this.totais(this.d); if (JSON.stringify(antes) !== JSON.stringify(depois)) console.warn(`${this.curso.sigla}: a versão nova leu menos do que havia. O original fica na cópia.`, antes, depois); }
+    } catch (erro) { console.error(`Progresso de ${this.curso.sigla} ilegível:`, erro); this.d = gavetaInicial(this.curso, this.gaveta.versao); this.ilegivel = true; }   // não grava por cima do que não conseguiu ler
     return this.d;
   },
   dados() { return this.d || this.carregar(); },
@@ -75,13 +79,13 @@ const DadosCederj = {
     this.sujo = false;
     if (this.ilegivel) return;
     this.dados().mudouEm = Date.now();
-    if (PlanoCederj.pronto) Provas.anotarResumos(this.d);
+    if (this.curso.vestibular && this.plano.pronto) Provas.anotarResumos(this.d);
     if (this.textoAntigo) {
-      try { localStorage.setItem(`${CHAVE_CEDERJ_COPIA}${Date.now()}:antes-da-versao-${VERSAO_DADOS_CEDERJ}`, this.textoAntigo); this.textoAntigo = null; }
+      try { localStorage.setItem(`${this.gaveta.copia}${Date.now()}:antes-da-versao-${this.gaveta.versao}`, this.textoAntigo); this.textoAntigo = null; }
       catch (erro) { console.error('Sem espaço para a cópia:', erro); Interface.aviso('Sem espaço no navegador para guardar a cópia de antes da atualização. Nada foi gravado: exporte um backup em Ajustes.', 'alerta'); return; }
     }
-    try { localStorage.setItem(CHAVE_CEDERJ, JSON.stringify(this.d)); }
-    catch (erro) { console.error('Não consegui salvar o Cederj:', erro); Interface.aviso('O navegador não deixou salvar o progresso do Cederj. Exporte um backup em Ajustes.', 'alerta'); }
+    try { localStorage.setItem(this.gaveta.chave, JSON.stringify(this.d)); }
+    catch (erro) { console.error(`Não consegui salvar ${this.curso.sigla}:`, erro); Interface.aviso(`O navegador não deixou salvar o progresso ${this.curso.doCurso}. Exporte um backup em Ajustes.`, 'alerta'); }
     if (typeof Sincronia === 'object') Sincronia.mudouIngles?.();   // mesmo ritmo dos cartões: no máximo um envio a cada 2 minutos
   },
   // Chamado por Estado.salvar(): o player grava a posição do vídeo por lá.
@@ -89,13 +93,14 @@ const DadosCederj = {
 
   // Só aceita o formato esperado: um arquivo estranho não quebra as telas.
   limpar(bruto) {
-    const d = completar(cederjInicial(), bruto && typeof bruto === 'object' ? bruto : {}), num = n => Number.isFinite(n) && n > 0, padrao = cederjInicial().config;
+    if (this.virar && bruto && typeof bruto === 'object' && !(bruto.versao >= this.gaveta.versao)) bruto = this.virar(bruto);   // gaveta, backup ou nuvem de uma versão anterior
+    const d = completar(gavetaInicial(this.curso, this.gaveta.versao), bruto && typeof bruto === 'object' ? bruto : {}), num = n => Number.isFinite(n) && n > 0, padrao = gavetaInicial(this.curso, this.gaveta.versao).config;
     const filtrar = (o, fazer) => Object.fromEntries(Object.entries(o || {}).filter(([id]) => /^[\w-]{1,40}$/.test(id)).map(([id, x]) => [id, fazer(x, id)]).filter(([, x]) => x));
     const c = d.config;
     if (!DIA_OK(c.inicio)) c.inicio = padrao.inicio;
     if (!DIA_OK(c.dataProva)) c.dataProva = padrao.dataProva;
-    c.pulado = limitar(Math.floor(Number(c.pulado)) || 0, 0, CursoCederj.dias);
-    c.desloc = c.desloc.filter(x => x && Number.isInteger(x.apartir) && x.apartir >= 0 && x.apartir < CursoCederj.dias && Number.isInteger(x.dias) && x.dias > 0 && x.dias < 4000).slice(0, 400).map(x => ({ apartir: x.apartir, dias: x.dias }));
+    c.pulado = limitar(Math.floor(Number(c.pulado)) || 0, 0, this.curso.dias);
+    c.desloc = c.desloc.filter(x => x && Number.isInteger(x.apartir) && x.apartir >= 0 && x.apartir < this.curso.dias && Number.isInteger(x.dias) && x.dias > 0 && x.dias < 4000).slice(0, 400).map(x => ({ apartir: x.apartir, dias: x.dias }));
     c.retencao = Number.isFinite(c.retencao) ? limitar(c.retencao, ...LIMITES_INGLES.retencao) : padrao.retencao;
     if (!num(c.em)) c.em = 0;
     const marca = x => x && num(x.em) && DIA_OK(x.dia) ? { em: x.em, dia: x.dia } : null;
@@ -121,7 +126,7 @@ const DadosCederj = {
     });
     d.recordar = filtrar(d.recordar, x => x && typeof x.texto === 'string' && x.texto.trim() && num(x.em) ? { texto: x.texto.slice(0, 6000), em: x.em } : null);
     d.testes = filtrar(d.testes, x => { const l = (Array.isArray(x) ? x : []).filter(r => r && num(r.em) && num(r.total) && r.certas >= 0).map(r => ({ em: r.em, certas: r.certas, total: r.total })); return l.length ? l : null; });
-    const nota = red => red && num(red.em) ? { ...Object.fromEntries(CursoCederj.criteriosRedacao.filter(k => Number.isFinite(red[k.id])).map(k => [k.id, limitar(red[k.id], 0, k.max)])), ...(red.curta ? { curta: true } : {}), em: red.em } : null;
+    const nota = red => red && num(red.em) ? { ...Object.fromEntries((this.curso.criteriosRedacao || []).filter(k => Number.isFinite(red[k.id])).map(k => [k.id, limitar(red[k.id], 0, k.max)])), ...(red.curta ? { curta: true } : {}), em: red.em } : null;
     d.provas = filtrar(d.provas, (x, id) => {
       if (!x || typeof x !== 'object' || !/^\d{4}\.\d$/.test(x.p)) return null;
       const em = num(x.em) ? x.em : Number(/_(\d{13})$/.exec(id)?.[1]) || (num(x.ini) ? x.ini : 0);   // sem data: a da chave ou a do começo. 0: nenhuma, e vale a ordem salva
@@ -149,7 +154,7 @@ const DadosCederj = {
       if (/^\d{4}-\d_\d+$/.test(x.prova)) y.prova = x.prova;
       return y;
     });
-    d.versao = VERSAO_DADOS_CEDERJ;
+    d.versao = this.gaveta.versao;
     return d;
   },
 
@@ -157,12 +162,12 @@ const DadosCederj = {
 
   paraSair() { return { ...this.dados() }; },   // o progresso inteiro; o que está em andamento não vai
   copiar(motivo) {
-    const texto = localStorage.getItem(CHAVE_CEDERJ);
+    const texto = localStorage.getItem(this.gaveta.chave);
     if (!texto || !this.usado()) return;
     try {
-      localStorage.setItem(`${CHAVE_CEDERJ_COPIA}${Date.now()}:${motivo}`, texto);
-      Object.keys(localStorage).filter(k => k.startsWith(CHAVE_CEDERJ_COPIA)).sort().slice(0, -3).forEach(k => localStorage.removeItem(k));
-    } catch (erro) { console.error('Cópia do Cederj:', erro); }
+      localStorage.setItem(`${this.gaveta.copia}${Date.now()}:${motivo}`, texto);
+      Object.keys(localStorage).filter(k => k.startsWith(this.gaveta.copia)).sort().slice(0, -3).forEach(k => localStorage.removeItem(k));
+    } catch (erro) { console.error(`Cópia de ${this.curso.sigla}:`, erro); }
   },
   // modo 'trocar' (arquivo importado): o do arquivo substitui o daqui, com cópia antes. 'mesclar' (nuvem): união.
   importar(bloco, modo = 'trocar') {
@@ -247,7 +252,7 @@ const DadosCederj = {
   responder(id, letra, certa) {
     const ganhou = this.registrar(id, letra, certa);
     this.salvar();
-    if (certa) Caderno.acertouQuestao(id); else Caderno.errouQuestao(id, letra === 'N' ? 'naosei' : 'errei');
+    if (certa) Caderno.acertouQuestao(id, this.curso.id); else Caderno.errouQuestao(id, letra === 'N' ? 'naosei' : 'errei', this.curso.id);
     return { xp: ganhou ? XP_CEDERJ : 0 };
   },
   // Só anota a resposta e o XP. Quem chama salva e cuida do caderno (as provas registram várias de uma vez).
@@ -285,9 +290,9 @@ const DadosCederj = {
   tarefasDoDia(dia) { const { tarefas } = this.dados(); return Object.keys(tarefas).filter(id => tarefas[id].dia === dia && this.tarefaFeita(id)).length; },
   fechaODia(dia) { return this.tarefasDoDia(dia) > 0; },   // uma tarefa feita já conta como dia de estudo
   diasDeEstudo() { const { tarefas } = this.dados(); return new Set(Object.keys(tarefas).filter(id => this.tarefaFeita(id)).map(id => tarefas[id].dia)); },
-  diasFeitos([de, ate] = [1, CursoCederj.semanas]) { return Object.keys(this.dados().dias).filter(id => { const s = Number(id.slice(1, 3)); return s >= de && s <= ate && this.diaFeito(id); }).length; },
+  diasFeitos([de, ate] = [1, this.curso.semanas]) { return Object.keys(this.dados().dias).filter(id => { const s = Number(id.slice(1, 3)); return s >= de && s <= ate && this.diaFeito(id); }).length; },
   // A barra do curso: cada dia do plano vale igual.
-  percentual(semanas = [1, CursoCederj.semanas]) { return this.diasFeitos(semanas) / ((semanas[1] - semanas[0] + 1) * 7) * 100; },
+  percentual(semanas = [1, this.curso.semanas]) { return this.diasFeitos(semanas) / ((semanas[1] - semanas[0] + 1) * 7) * 100; },
   ultimoUso() { return Object.entries(this.dados().tarefas).reduce((m, [id, x]) => this.tarefaFeita(id) ? Math.max(m, x.em) : m, 0); },
   // A última coisa feita no curso, de qualquer tipo. Decide o "Próximo passo" (Historico.atividades). Abrir um vídeo fica no Histórico.
   ultimaAtividade() {
@@ -297,13 +302,14 @@ const DadosCederj = {
 };
 
 // Outra aba mudou o progresso: relê, para uma não gravar por cima da outra.
-addEventListener('storage', e => { if (e.key === CHAVE_CEDERJ) { DadosCederj.d = null; if (typeof rota === 'function' && ehCursoPlano(rota().curso) && !$('#janela')?.open && !document.activeElement?.matches('input, textarea')) desenhar(); } });
+addEventListener('storage', e => { const p = Planos.lista().find(x => x.dados.gaveta.chave === e.key); if (p) { p.dados.d = null; if (typeof rota === 'function' && rota().curso === p.curso && !$('#janela')?.open && !document.activeElement?.matches('input, textarea')) desenhar(); } });
 
 /* ---------- a sessão no meio: só deste aparelho ---------- */
 
 const AndamentoCederj = {
-  ler() { try { const x = JSON.parse(localStorage.getItem(CHAVE_CEDERJ_ANDAMENTO) || '{}'); return x && typeof x === 'object' ? x : {}; } catch { return {}; } },
-  gravar(tudo) { try { localStorage.setItem(CHAVE_CEDERJ_ANDAMENTO, JSON.stringify(tudo)); } catch { /* sem espaço: a sessão recomeça se a página fechar */ } },
+  chave: CHAVE_CEDERJ_ANDAMENTO,
+  ler() { try { const x = JSON.parse(localStorage.getItem(this.chave) || '{}'); return x && typeof x === 'object' ? x : {}; } catch { return {}; } },
+  gravar(tudo) { try { localStorage.setItem(this.chave, JSON.stringify(tudo)); } catch { /* sem espaço: a sessão recomeça se a página fechar */ } },
   // Só continua uma sessão do mesmo dia.
   pegar(chave) { const x = this.ler()[chave]; return x?.dia === chaveDia() ? x : null; },
   guardar(chave, x) { const hoje = chaveDia(), tudo = Object.fromEntries(Object.entries(this.ler()).filter(([, v]) => v?.dia === hoje)); tudo[chave] = { ...x, dia: hoje }; this.gravar(tudo); },
@@ -312,22 +318,27 @@ const AndamentoCederj = {
 
 /* ---------- o plano: conteúdo e datas ---------- */
 
-const PlanoCederj = {
-  pronto: false, erro: '', pedido: null,
+const conteudoVazio = () => ({
+  pronto: false, erro: '', pedido: null, trazendo: null, semConteudo: false,
   semanas: [], dias: [], tarefas: {}, aulas: [], porAula: {}, leituras: {}, ordemDaAula: {}, questoes: {}, daAula: {}, testes: {}, videos: {}, provas: {}, cards: [], porCard: {}, redacao: { estrutura: [], checklist: [], temas: [], videos: [] },
+});
+const PlanoCederj = {
+  ...conteudoVazio(),
+  curso: CursoCederj,
+  get dados() { return Planos.por[this.curso.id].dados; },
 
   // Carrega tudo de uma vez (uns 700 KB, menos de 200 KB pela rede) na primeira tela do curso. O endereço leva o resumo do conteúdo,
   // e o service worker guarda numa caixa própria: depois da primeira vez, funciona sem internet.
   carregar() {
     if (this.pronto) return Promise.resolve();
-    return this.pedido ??= Promise.all(Object.entries(CursoCederj.arquivos).map(([nome, h]) => fetch(`${CursoCederj.pasta}${nome}.json?h=${h}`).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }).then(x => [nome, x])))
+    return this.pedido ??= Promise.all(Object.entries(this.curso.arquivos).map(([nome, h]) => fetch(`${this.curso.pasta}${nome}.json?h=${h}`).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }).then(x => [nome, x])))
       .then(partes => { this.montar(Object.fromEntries(partes)); this.guardarSemInternet(); })
-      .catch(e => { this.pedido = null; this.erro = 'Não consegui abrir o curso. Confira a internet: depois da primeira vez, ele funciona sem ela.'; console.warn('Cederj:', e); throw e; });
+      .catch(e => { this.pedido = null; this.erro = 'Não consegui abrir o curso. Confira a internet: depois da primeira vez, ele funciona sem ela.'; console.warn(`${this.curso.sigla}:`, e); throw e; });
   },
-  montar({ roadmap, aulas, exercicios, testes, videos, provas, cards, redacao }) {
+  montar({ roadmap, aulas, exercicios, testes, videos, provas = [], cards, redacao = this.redacao }) {   // só o vestibular tem provas e redação
     this.semanas = roadmap; this.aulas = aulas;
     this.dias = roadmap.flatMap(s => s.dias.map(d => Object.assign(d, { semana: s.numero, fase: s.fase })));
-    if (this.dias.length !== CursoCederj.dias) throw new Error(`o plano tem ${this.dias.length} dias`);
+    if (this.dias.length !== this.curso.dias) throw new Error(`o plano tem ${this.dias.length} dias`);
     this.tarefas = {};
     for (const d of this.dias) for (const t of d.tarefas) this.tarefas[t.id] = Object.assign(t, { doDia: d.id });
     // O avançado e os extras: aparecem no dia, mas não entram na conta dele (nem nos minutos, nem no "dia feito").
@@ -346,17 +357,17 @@ const PlanoCederj = {
     this.videos = Object.fromEntries(videos.map(v => [v.id, v]));
     this.cards = cards; this.porCard = Object.fromEntries(cards.map(c => [c.id, c])); this.redacao = redacao;
     // Vídeos e mini-aulas guardam anotação e marca do mesmo jeito que os vídeos dos outros cursos (Estado.video).
-    for (const x of [...videos, ...aulas]) Object.assign(x, { plano: true, dono: CursoCederj.id, idDono: x.id });
+    for (const x of [...videos, ...aulas]) Object.assign(x, { plano: true, dono: this.curso.id, idDono: x.id });
     for (const v of videos) v.rotulo = v.titulo.length > 60 ? `${v.titulo.slice(0, 58)}…` : v.titulo;   // o título mesmo: "2ª lei de Newton" não vira "Aula 2" (rotuloDoVideo)
     // Os de tipo "video" tocam no player do site: ele pede estes campos (js/player.js). Playlist, canal e busca abrem fora.
-    CursoCederj.porId = Object.fromEntries(videos.filter(v => v.tipo === 'video' && this.idDoVideo(v)).map(v => [v.id, Object.assign(v, { youtube: this.idDoVideo(v), ordem: 0, modulo: 0 })]));
+    this.curso.porId = Object.fromEntries(videos.filter(v => v.tipo === 'video' && this.idDoVideo(v)).map(v => [v.id, Object.assign(v, { youtube: this.idDoVideo(v), ordem: 0, modulo: 0 })]));
     this.pronto = true; this.erro = '';
   },
   idDoVideo: v => v.url.match(/youtube\.com\/watch\?v=([\w-]{11})/)?.[1] || '',
   guardarSemInternet() {
     if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
-    if (!Object.keys(CursoCederj.provasNoSite).length) caches.delete('provas-cederj').catch(() => {});   // os PDFs saíram do site: as cópias guardadas também saem
-    const urls = Object.entries(CursoCederj.arquivos).map(([nome, h]) => new URL(`${CursoCederj.pasta}${nome}.json?h=${h}`, location.href).href);
+    if (this.curso.vestibular && !Object.keys(this.curso.provasNoSite).length) caches.delete('provas-cederj').catch(() => {});   // os PDFs saíram do site: as cópias guardadas também saem
+    const urls = Object.entries(this.curso.arquivos).map(([nome, h]) => new URL(`${this.curso.pasta}${nome}.json?h=${h}`, location.href).href);
     navigator.serviceWorker.ready.then(reg => reg.active?.postMessage({ guardar: urls })).catch(() => {});
   },
 
@@ -364,13 +375,16 @@ const PlanoCederj = {
 
   idDoDia: i => `s${String(Math.floor(i / 7) + 1).padStart(2, '0')}d${i % 7 + 1}`,
   // Em que data cai cada dia do plano: o início, mais o que foi empurrado até ali.
-  data(i) { const c = DadosCederj.dados().config; return somarDias(c.inicio, i + c.desloc.reduce((t, x) => x.apartir <= i ? t + x.dias : t, 0)); },
-  fim() { return this.data(CursoCederj.dias - 1); },
-  passaDaProva() { return Math.max(0, diasEntre(DadosCederj.dados().config.dataProva, this.fim())); },
-  // Onde você está: { tipo: 'antes' | 'dia' | 'atrasado' | 'concluido', i }. i: o dia do plano (0 a 167) que cai hoje.
+  data(i) { const c = this.dados.dados().config; return somarDias(c.inicio || chaveDia(), i + c.desloc.reduce((t, x) => x.apartir <= i ? t + x.dias : t, 0)); },
+  fim() { return this.data(this.curso.dias - 1); },
+  passaDaProva() { const { dataProva } = this.dados.dados().config; return dataProva ? Math.max(0, diasEntre(dataProva, this.fim())) : 0; },
+  // Curso sem data de fábrica: o plano só começa quando a pessoa escolhe o dia.
+  temInicio() { return Boolean(this.dados.dados().config.inicio); },
+  // Onde você está: { tipo: 'escolher' | 'antes' | 'dia' | 'atrasado' | 'concluido', i }. i: o dia do plano (0 a 167) que cai hoje.
   // atrasado: "de" é o primeiro dia que ficou para trás. Os dias pulados não contam.
   situacao(hoje = chaveDia()) {
-    const n = CursoCederj.dias, { pulado } = DadosCederj.dados().config, feito = i => DadosCederj.diaFeito(this.idDoDia(i));
+    const n = this.curso.dias, { pulado } = this.dados.dados().config, feito = i => this.dados.diaFeito(this.idDoDia(i));
+    if (!this.temInicio()) return { tipo: 'escolher', i: 0 };
     if (hoje < this.data(0)) return { tipo: 'antes', i: 0, data: this.data(0), faltam: diasEntre(hoje, this.data(0)) };
     let i = 0;
     while (i + 1 < n && this.data(i + 1) <= hoje) i++;
@@ -380,12 +394,12 @@ const PlanoCederj = {
     if (acabou) return { tipo: 'concluido', i: n - 1, faltou: de < n ? de : null };
     return de < i ? { tipo: 'atrasado', i, de, dias: i - de } : { tipo: 'dia', i, feito: feito(i) };
   },
-  mudarConfig(novo) { const d = DadosCederj.dados(); d.config = { ...d.config, ...novo, em: Date.now() }; DadosCederj.salvar(); },
+  mudarConfig(novo) { const d = this.dados.dados(); d.config = { ...d.config, ...novo, em: Date.now() }; this.dados.salvar(); },
   // "Continuar de onde parei": o dia que ficou para trás passa a cair hoje, e os seguintes andam junto.
   continuar(hoje = chaveDia()) {
     const s = this.situacao(hoje), de = s.tipo === 'concluido' ? s.faltou : s.de;
     if (de == null) return;
-    this.mudarConfig({ desloc: [...DadosCederj.dados().config.desloc, { apartir: de, dias: diasEntre(this.data(de), hoje) }] });
+    this.mudarConfig({ desloc: [...this.dados.dados().config.desloc, { apartir: de, dias: diasEntre(this.data(de), hoje) }] });
   },
   pular(hoje = chaveDia()) { this.mudarConfig({ pulado: this.situacao(hoje).i }); },
   mudarInicio(dia) { this.mudarConfig({ inicio: dia, desloc: [], pulado: 0 }); },   // o dia 1 passa a ser esta data, e o plano inteiro anda junto
@@ -394,55 +408,55 @@ const PlanoCederj = {
 
   // No "Dia ruim", o dia vira duas coisas pequenas: 10 minutos de cards e 1 exercício.
   tarefasDe(dia) {
-    if (!DadosCederj.diaRuim(dia.id)) return dia.tarefas;
+    if (!this.dados.diaRuim(dia.id)) return dia.tarefas;
     return [{ id: `${dia.id}r1`, doDia: dia.id, tipo: 'cards', minutos: 10, texto: 'Revisar cards por 10 minutos' }, { id: `${dia.id}r2`, doDia: dia.id, tipo: 'exercicios', minutos: 5, texto: 'Fazer 1 exercício', ruim: true }];
   },
-  tarefa(id) { const m = /^(s\d\dd\d)r[12]$/.exec(id || ''); return m ? this.porDia[m[1]] && DadosCederj.diaRuim(m[1]) && this.tarefasDe(this.porDia[m[1]]).find(t => t.id === id) || null : this.tarefas[id] || null; },
-  proxima(dia) { return this.tarefasDe(dia).find(t => !DadosCederj.tarefaFeita(t.id)) || null; },
+  tarefa(id) { const m = /^(s\d\dd\d)r[12]$/.exec(id || ''); return m ? this.porDia[m[1]] && this.dados.diaRuim(m[1]) && this.tarefasDe(this.porDia[m[1]]).find(t => t.id === id) || null : this.tarefas[id] || null; },
+  proxima(dia) { return this.tarefasDe(dia).find(t => !this.dados.tarefaFeita(t.id)) || null; },
   // Depois de qualquer marca: o dia está completo? Só reabrir uma tarefa (ou desligar o "Dia ruim") desfaz um dia feito.
   conferirDia(id, desfaz = true) {
     const dia = this.porDia[id], completo = !this.proxima(dia);
-    if (completo) DadosCederj.marcar('dias', id); else if (desfaz && DadosCederj.diaFeito(id)) DadosCederj.desmarcar('dias', id);
+    if (completo) this.dados.marcar('dias', id); else if (desfaz && this.dados.diaFeito(id)) this.dados.desmarcar('dias', id);
   },
   // Juntou dois aparelhos: um dia pode ter ficado completo só com as tarefas dos dois.
   conferirDias() {
     let mudou = false;
-    for (const d of this.dias) if (!DadosCederj.diaFeito(d.id) && !this.proxima(d)) { DadosCederj.marcar('dias', d.id); mudou = true; }
-    if (mudou) DadosCederj.salvar();
+    for (const d of this.dias) if (!this.dados.diaFeito(d.id) && !this.proxima(d)) { this.dados.marcar('dias', d.id); mudou = true; }
+    if (mudou) this.dados.salvar();
   },
   // Tarefa de vídeo: o vídeo fica assistido junto e entra no Histórico. Ao reabrir, ele só desmarca se nenhuma outra tarefa feita for dele.
-  concluir(id) { const t = this.tarefa(id); if (!t || DadosCederj.tarefaFeita(id)) return false; DadosCederj.marcar('tarefas', id); if (t.video) { DadosCederj.viuVideo(t.video); if (this.videos[t.video]) Historico.marcou(CursoCederj, this.videos[t.video]); } this.conferirDia(t.doDia, false); DadosCederj.salvar(); return true; },
-  reabrir(id) { const t = this.tarefa(id); if (!t) return; DadosCederj.desmarcar('tarefas', id); if (t.video && !Object.values(this.tarefas).some(x => x.video === t.video && DadosCederj.tarefaFeita(x.id))) DadosCederj.desviuVideo(t.video); if (!t.opcional) this.conferirDia(t.doDia); DadosCederj.salvar(); },
-  ruim(id, ligar) { if (ligar) DadosCederj.marcar('ruins', id, `ruim-${id}`); else DadosCederj.desmarcar('ruins', id, `ruim-${id}`); this.conferirDia(id); DadosCederj.salvar(); },
+  concluir(id) { const t = this.tarefa(id); if (!t || this.dados.tarefaFeita(id)) return false; this.dados.marcar('tarefas', id); if (t.video) { this.dados.viuVideo(t.video); if (this.videos[t.video]) Historico.marcou(this.curso, this.videos[t.video]); } this.conferirDia(t.doDia, false); this.dados.salvar(); return true; },
+  reabrir(id) { const t = this.tarefa(id); if (!t) return; this.dados.desmarcar('tarefas', id); if (t.video && !Object.values(this.tarefas).some(x => x.video === t.video && this.dados.tarefaFeita(x.id))) this.dados.desviuVideo(t.video); if (!t.opcional) this.conferirDia(t.doDia); this.dados.salvar(); },
+  ruim(id, ligar) { if (ligar) this.dados.marcar('ruins', id, `ruim-${id}`); else this.dados.desmarcar('ruins', id, `ruim-${id}`); this.conferirDia(id); this.dados.salvar(); },
 
   /* ---------- aulas e matérias ---------- */
 
   // exercícios: vale a última resposta de cada um. pct junta o treino infinito. pctExercicios é o que decide "rever a aula".
   numerosDaAula(id) {
-    const lista = this.daAula[id] || [], feitos = lista.map(q => DadosCederj.ultima(q.id)).filter(Boolean), certos = feitos.filter(l => l[2]).length;
-    const [tc, tt] = Object.values(DadosCederj.dados().treino[id] || {}).reduce(([c, t], v) => [c + v[0], t + v[1]], [0, 0]);
+    const lista = this.daAula[id] || [], feitos = lista.map(q => this.dados.ultima(q.id)).filter(Boolean), certos = feitos.filter(l => l[2]).length;
+    const [tc, tt] = Object.values(this.dados.dados().treino[id] || {}).reduce(([c, t], v) => [c + v[0], t + v[1]], [0, 0]);
     return { total: lista.length, feitos: feitos.length, certos, treino: tt, treinoCerto: tc, pct: feitos.length + tt ? (certos + tc) / (feitos.length + tt) * 100 : null, pctExercicios: feitos.length ? certos / feitos.length : null };
   },
-  pedeRepetir(id) { const n = this.numerosDaAula(id); return n.feitos >= 3 && n.pctExercicios < CursoCederj.repetirAulaSeAcertoMenorQue; },
+  pedeRepetir(id) { const n = this.numerosDaAula(id); return n.feitos >= 3 && n.pctExercicios < this.curso.repetirAulaSeAcertoMenorQue; },
   // Matérias já praticadas, da pior para a melhor: [{ id, nome, pct, feitos }]
   materias() {
     const m = {};
-    for (const a of this.aulas) { const n = this.numerosDaAula(a.id), x = m[a.materia] ||= { id: a.materia, nome: CursoCederj.materias[a.materia], certos: 0, feitos: 0 }; x.certos += n.certos + n.treinoCerto; x.feitos += n.feitos + n.treino; }
+    for (const a of this.aulas) { const n = this.numerosDaAula(a.id), x = m[a.materia] ||= { id: a.materia, nome: this.curso.materias[a.materia], certos: 0, feitos: 0 }; x.certos += n.certos + n.treinoCerto; x.feitos += n.feitos + n.treino; }
     return Object.values(m).filter(x => x.feitos).map(x => ({ ...x, pct: x.certos / x.feitos * 100 })).sort((a, b) => a.pct - b.pct || a.nome.localeCompare(b.nome));
   },
   // Aulas que o plano já alcançou (até a semana do dia de hoje), mais as que você já praticou. As avançadas, só depois de abertas.
   aulasVistas() { const s = Math.floor(this.situacao().i / 7) + 1; return this.aulas.filter(a => a.semana <= s && !a.opcional || this.comecou(a.id)); },
   // Já leu ou já respondeu algo desta aula?
-  comecou(id) { return this.numerosDaAula(id).feitos > 0 || Object.values(this.tarefas).some(t => t.aula === id && DadosCederj.tarefaFeita(t.id)); },
+  comecou(id) { return this.numerosDaAula(id).feitos > 0 || Object.values(this.tarefas).some(t => t.aula === id && this.dados.tarefaFeita(t.id)); },
   // O extra opcional: até 5 questões da matéria de pior desempenho. Primeiro as erradas e as que ainda não foram feitas.
   extra() {
     const pior = this.materias()[0]?.id, vistas = this.aulasVistas(), aulas = vistas.filter(a => a.materia === pior), base = (aulas.length ? aulas : vistas).flatMap(a => this.daAula[a.id] || []);
-    const ordem = q => { const u = DadosCederj.ultima(q.id); return !u ? 1 : u[2] ? 2 : 0; };
+    const ordem = q => { const u = this.dados.ultima(q.id); return !u ? 1 : u[2] ? 2 : 0; };
     return base.map((q, i) => [ordem(q), i, q]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 5).map(x => x[2]);
   },
   // A única questão do "Dia ruim": uma do caderno, se houver; senão, uma fácil do que já foi visto. Sempre a mesma no dia.
   daRuim(dia) {
-    const errada = Caderno.questoesAbertas().map(i => this.questoes[i.chave.split('|')[2]]).find(Boolean);
+    const errada = Caderno.questoesAbertas(this.curso.id).map(i => this.questoes[i.chave.split('|')[2]]).find(Boolean);
     if (errada) return [errada];
     const faceis = this.aulas.filter(a => a.semana <= dia.semana && !a.opcional).flatMap(a => this.daAula[a.id] || []).filter(q => q.nivel <= 1 && !q.texto);
     return [faceis[semente(dia.id) % faceis.length]];
@@ -451,23 +465,32 @@ const PlanoCederj = {
   questoesDa(t) {
     if (t.ruim) return this.daRuim(this.porDia[t.doDia]);
     if (t.exercicios) return t.exercicios.map(id => this.questoes[id]).filter(Boolean);
-    // "Refazer os que você errou nestas aulas". Sem nenhum erro: as de nível 3 das mesmas aulas.
-    const todas = (t.aulas || []).flatMap(a => this.daAula[a] || []), erradas = todas.filter(q => { const u = DadosCederj.ultima(q.id); return u && !u[2] || Caderno.questaoAberta(q.id); });
-    return erradas.length ? erradas : todas.filter(q => q.nivel === 3);
+    // "Refazer os que você errou nestas aulas". Sem nenhum erro: as mais difíceis das mesmas aulas.
+    const todas = (t.aulas || []).flatMap(a => this.daAula[a] || []), erradas = todas.filter(q => { const u = this.dados.ultima(q.id); return u && !u[2] || Caderno.questaoAberta(q.id, this.curso.id); });
+    const dificil = Math.max(...todas.map(q => q.nivel));
+    const lista = erradas.length ? erradas : todas.filter(q => q.nivel === dificil);
+    if (!t.quantas || lista.length <= t.quantas) return lista;
+    // "quantas" limita a lista, tirando uma de cada aula por vez, para nenhuma ficar de fora.
+    const filas = t.aulas.map(a => lista.filter(q => q.aula === a)), escolhidas = new Set();
+    for (let k = 0; escolhidas.size < t.quantas; k++) for (const f of filas) if (f[k] && escolhidas.size < t.quantas) escolhidas.add(f[k]);
+    return lista.filter(q => escolhidas.has(q));
   },
 };
 
-/* ---------- as regras das conquistas (CursoCederj.conquistas) ---------- */
+/* ---------- as regras das conquistas (o campo "conquistas" da ficha do curso) ---------- */
 
 // "semanas>=12", "aula:m02>=0.8", "objetiva>31": medida, sinal e número. Medida que não existe é erro de quem escreveu.
 // Aula, teste e prova só têm número depois que o conteúdo do curso carrega; até lá, valem 0.
 const RegrasCederj = {
   medidas: {
-    dias: () => DadosCederj.diasFeitos(),
-    semanas: () => Array.from({ length: CursoCederj.semanas }, (_, s) => s * 7).filter(ini => Array.from({ length: 7 }, (_, d) => PlanoCederj.idDoDia(ini + d)).every(id => DadosCederj.diaFeito(id))).length,
-    aula: id => { const n = PlanoCederj.numerosDaAula(id); return n.total ? n.certos / n.total : 0; },   // sobre todos os exercícios da aula: 1 certo de 1 feito não é 100%
-    teste1: () => Math.max(0, ...(DadosCederj.dados().testes.teste1 || []).map(r => r.certas)),
-    redacaoLinhas: () => Math.max(0, ...Object.values(DadosCederj.dados().redacoes).map(x => x.papel?.linhas || 0)),
+    dias: (_, p) => p.dados.diasFeitos(),
+    semanas: (_, p) => Array.from({ length: p.curso.semanas }, (_, s) => s * 7).filter(ini => Array.from({ length: 7 }, (_, d) => p.plano.idDoDia(ini + d)).every(id => p.dados.diaFeito(id))).length,
+    aula: (id, p) => { const n = p.plano.numerosDaAula(id); return n.total ? n.certos / n.total : 0; },   // sobre todos os exercícios da aula: 1 certo de 1 feito não é 100%
+    teste1: (_, p) => Math.max(0, ...(p.dados.dados().testes.teste1 || []).map(r => r.certas)),
+    // Um teste com todas as questões respondidas, e a sequência de aulas lidas: para cursos sem nota mínima.
+    teste: (id, p) => (p.dados.dados().testes[id] || []).length,
+    aulas: (_, p) => p.plano.aulas.filter(a => p.plano.leituras[a.id].some(t => p.dados.tarefaFeita(t))).length,
+    redacaoLinhas: (_, p) => Math.max(0, ...Object.values(p.dados.dados().redacoes).map(x => x.papel?.linhas || 0)),
     simulados: () => Provas.medidas().simulados, objetiva: () => Provas.medidas().objetiva, total: () => Provas.medidas().total,
   },
   ler(regra) {
@@ -475,5 +498,44 @@ const RegrasCederj = {
     if (!Object.hasOwn(this.medidas, medida || '')) throw new Error(`Regra de conquista desconhecida: ${regra}`);
     return { medida, alvo, sinal, numero: Number(numero) };
   },
-  conferir(regra) { const { medida, alvo, sinal, numero } = this.ler(regra), valor = this.medidas[medida](alvo); return { valor, numero, cumpriu: sinal === '>' ? valor > numero : valor >= numero }; },
+  conferir(regra, p = Planos.por.cederj) { const { medida, alvo, sinal, numero } = this.ler(regra), valor = this.medidas[medida](alvo, p); return { valor, numero, cumpriu: sinal === '>' ? valor > numero : valor >= numero }; },
+};
+
+/* ---------- os cursos deste tipo ---------- */
+
+// Cada curso do tipo "plano" com as partes dele. O Cederj é o modelo: os outros herdam as contas e têm gaveta, conteúdo e sessão próprios.
+// As telas (js/telas-cederj.js e js/cederj-cards.js) usam Planos.curso, Planos.dados e Planos.plano: o curso do endereço aberto.
+// Fora de um curso destes (Início, Histórico...), vale o Cederj, ou o que for dito em Planos.com('quimfis', () => ...).
+const Planos = {
+  por: { cederj: { curso: CursoCederj, dados: DadosCederj, plano: PlanoCederj, andamento: AndamentoCederj, gerador: GeradorCederj } },
+  lista() { return Object.values(this.por); },
+  tem(id) { return Object.hasOwn(this.por, id || ''); },
+  usados() { return this.lista().filter(p => p.dados.usado()); },
+  // Um curso novo deste tipo: a ficha, a gaveta { chave, versao } e o gerador do treino.
+  // virar(bruto): opcional. Recebe o progresso de uma versão anterior e devolve no formato de agora, sem mudar o que recebeu.
+  novo(curso, { chave, versao, gerador, virar = null }) {
+    const dados = Object.create(DadosCederj, Object.getOwnPropertyDescriptors({ curso, gaveta: { chave, copia: `${chave}-copia:`, versao }, virar, d: null, sujo: false, ilegivel: false, textoAntigo: null }));
+    const plano = Object.create(PlanoCederj, Object.getOwnPropertyDescriptors({ ...conteudoVazio(), curso }));
+    const andamento = Object.create(AndamentoCederj, Object.getOwnPropertyDescriptors({ chave: `${chave}-andamento` }));
+    return this.por[curso.id] = { curso, dados, plano, andamento, gerador };
+  },
+  fixo: '', lido: null, id_: 'cederj',
+  get id() {
+    if (this.fixo) return this.fixo;
+    if (this.lido !== location.hash) { this.lido = location.hash; const id = location.hash.split('/')[1]; this.id_ = this.tem(id) ? id : 'cederj'; }
+    return this.id_;
+  },
+  get curso() { return this.por[this.id].curso; },
+  get dados() { return this.por[this.id].dados; },
+  get plano() { return this.por[this.id].plano; },
+  get andamento() { return this.por[this.id].andamento; },
+  get gerador() { return this.por[this.id].gerador; },
+  // Faz algo como se o curso "id" estivesse aberto. Só vale para o que é feito na hora (nada de promessas dentro).
+  com(id, fazer) { const antes = this.fixo; this.fixo = id; try { return fazer(); } finally { this.fixo = antes; } },
+  // O que vai no arquivo de backup e na nuvem: { cederj: {...}, quimfis: {...} }, só os que já foram usados.
+  blocos() { return Object.fromEntries(this.usados().map(p => [p.curso.id, p.dados.paraSair()])); },
+  // Uma conta somada em todos: Planos.soma('xpEntre', ini, fim).
+  soma(medida, ...valores) { return this.lista().reduce((t, p) => t + p.dados[medida](...valores), 0); },
+  // ['2 tarefas do Cederj', ...]: o que foi feito em cada curso neste dia, com o ícone de cada um.
+  tarefasDoDia(dia) { return this.lista().map(p => [p.curso.icone, p.dados.tarefasDoDia(dia), p.curso.doCurso]).filter(([, n]) => n).map(([ic, n, doCurso]) => [ic, plural(n, `tarefa ${doCurso}`, `tarefas ${doCurso}`)]); },
 };

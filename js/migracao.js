@@ -227,8 +227,10 @@ const Migracao = {
       // Fora dos dados principais: Inglês, conta na nuvem e perfil deste aparelho.
       const ingles = JSON.parse(localStorage.getItem('constante:ingles') || 'null');
       if (ingles && (cheio(ingles.cartoes) || (ingles.revisoes || []).length || ingles.linhas)) return true;
-      const cederj = JSON.parse(localStorage.getItem('constante:cederj') || 'null');
-      if (cederj && (cheio(cederj.tarefas) || cheio(cederj.ex) || cheio(cederj.cartoes) || cheio(cederj.redacoes) || cederj.config?.em)) return true;
+      for (const gaveta of ['constante:cederj', 'constante:quimfis']) {
+        const x = JSON.parse(localStorage.getItem(gaveta) || 'null');
+        if (x && (cheio(x.tarefas) || cheio(x.ex) || cheio(x.cartoes) || cheio(x.redacoes) || x.config?.em)) return true;
+      }
       if (['constante:sessao', 'constante:nuvem-sync'].some(k => localStorage.getItem(k))) return true;
       const perfil = JSON.parse(localStorage.getItem('constante:perfil') || 'null');
       if (perfil && (perfil.apelido || perfil.foto || perfil.avatar)) return true;

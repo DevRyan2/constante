@@ -36,7 +36,7 @@ const Paleta = {
       .map(([aba, nome, ic], i) => ({ grupo: c.nome, nome: i ? nome : `${c.nome}: ${nome}`, icone: i ? ic : ICONES[c.icone] ? c.icone : ICONE_CURSO_PADRAO, fazer: ir(`#/${c.id}/${aba}`) })));
     // Inglês (curso de cartões): as abas dele e os créditos do deck.
     cursos.push(...[...ABAS_INGLES, ['sei', 'Palavras que já sei', 'certo'], ['teste', 'Teste de nível', 'alvo'], ['conferir', 'Conferir o que já sei', 'certo'], ['colecoes', 'O que estudar (coleções)', 'lista'], ['creditos', 'Créditos do deck', 'nota']].map(([aba, nome, ic], i) => ({ grupo: CursoIngles.nome, nome: i ? nome : `${CursoIngles.nome}: ${nome}`, icone: i ? ic : CursoIngles.icone, fazer: ir(`#/ingles/${aba}`) })));
-    cursos.push(...[...ABAS_CEDERJ, ['provas', 'Provas e simulados', 'nota'], ['redacao', 'Redações', 'lapis'], ['erros', 'Refazer os erros', 'caderno']].map(([aba, nome, ic], i) => ({ grupo: CursoCederj.nome, nome: i ? nome : `${CursoCederj.nome}: ${nome}`, icone: i ? ic : CursoCederj.icone, fazer: ir(`#/cederj/${aba}`) })));
+    for (const { curso: c } of Planos.lista()) cursos.push(...[...ABAS_CEDERJ, ...(c.vestibular ? [['provas', 'Provas e simulados', 'nota'], ['redacao', 'Redações', 'lapis']] : []), ['erros', 'Refazer os erros', 'caderno']].map(([aba, nome, ic], i) => ({ grupo: c.nome, nome: i ? nome : `${c.nome}: ${nome}`, icone: i ? ic : c.icone, fazer: ir(`#/${c.id}/${aba}`) })));
     const modulos = listaDeCursos().filter(c => c.roadmap).flatMap(c => c.modulos.map(m => ({ grupo: `Módulos de ${c.nome}`, nome: m.nome, icone: m.icone, extra: `${porcento(Progresso.percentualModulo(c, m))}`, fazer: () => Acoes.abrirModulo(m.id, null, c) })));
     return [...acoes, ...paginas, ...perfil, ...cursos, ...ajustes, ...modulos];
   },
@@ -50,24 +50,24 @@ const Paleta = {
     }))).concat(listaDeCursos().flatMap(c => Progresso.itensRoadmap(c).map(i => ({
       curso: c, grupo: `Tópicos de ${c.nome}`, nome: i.nome, icone: () => Progresso.itemFeitoEm(c, i) ? 'certo' : 'mapa', extra: `Fase ${Progresso.faseNoMapa(c, i.modulo)}`,
       fazer: () => Acoes.abrirItem(i.id, null, c),
-    }))), this.aulasDoCederj());
+    }))), Planos.lista().flatMap(p => Planos.com(p.curso.id, () => this.aulasDoPlano(p))));
   },
-  // As mini-aulas e os vídeos do Cederj, depois que o conteúdo dele carrega.
-  aulasDoCederj() {
-    if (!PlanoCederj.pronto) return [];
-    const c = CursoCederj, ir = para => () => { location.hash = para; }, visto = id => Boolean(DadosCederj.verVideo(id).visto), aulaDe = {};
-    for (const a of PlanoCederj.aulas) for (const id of a.videos) aulaDe[id] ??= a;
-    const aulas = PlanoCederj.aulas.map(a => ({ curso: c, grupo: `Aulas do ${c.nome}`, nome: a.titulo, busca: `${c.materias[a.materia]} ${(a.partes || []).map(p => p.t).join(' ')}`,
-      icone: () => (PlanoCederj.leituras[a.id] || []).some(id => DadosCederj.tarefaFeita(id)) ? 'certo' : 'livro', extra: `${c.materias[a.materia]}, semana ${a.semana}`, fazer: ir(Cederj.base('aula', a.id)) }));
-    const videos = Object.values(PlanoCederj.videos).map(v => { const a = aulaDe[v.id], daRedacao = !a && PlanoCederj.redacao.videos.includes(v.id);
-      return { curso: c, grupo: `Vídeos do ${c.nome}`, nome: v.titulo, busca: `${v.canal || ''} ${a ? `${a.titulo} ${c.materias[a.materia]}` : daRedacao ? c.materias.redacao : ''}`,
+  // As mini-aulas e os vídeos do Cederj e do Química e Física, depois que o conteúdo do curso carrega.
+  aulasDoPlano({ curso: c, dados, plano }) {
+    if (!plano.pronto) return [];
+    const nosGrupos = c.vestibular ? `do ${c.nome}` : c.doCurso, ir = para => () => { location.hash = para; }, visto = id => Boolean(dados.verVideo(id).visto), aulaDe = {};
+    for (const a of plano.aulas) for (const id of a.videos) aulaDe[id] ??= a;
+    const aulas = plano.aulas.map(a => ({ curso: c, grupo: `Aulas ${nosGrupos}`, nome: a.titulo, busca: `${c.materias[a.materia]} ${(a.partes || []).map(p => p.t).join(' ')}`,
+      icone: () => (plano.leituras[a.id] || []).some(id => dados.tarefaFeita(id)) ? 'certo' : 'livro', extra: `${c.materias[a.materia]}, semana ${a.semana}`, fazer: ir(Cederj.base('aula', a.id)) }));
+    const videos = Object.values(plano.videos).map(v => { const a = aulaDe[v.id], daRedacao = !a && plano.redacao.videos.includes(v.id);
+      return { curso: c, grupo: `Vídeos ${nosGrupos}`, nome: v.titulo, busca: `${v.canal || ''} ${a ? `${a.titulo} ${c.materias[a.materia]}` : daRedacao ? c.materias.redacao : ''}`,
         icone: () => visto(v.id) ? 'certo' : Cederj.tocaNoSite(v) ? 'play' : 'externo', extra: v.canal, fazer: ir(Cederj.base('assistir', v.id, a ? a.id : daRedacao ? 'redacao' : '')) }; });
     return [...aulas, ...videos];
   },
   comFicha: x => ({ ...x, ficha: Busca.ficha(x.nome, `${x.grupo} ${x.busca || ''}`) }),
-  // As aulas preparadas ficam guardadas: só refaz se a lista de cursos mudar ou o Cederj terminar de carregar.
+  // As aulas preparadas ficam guardadas: só refaz se a lista de cursos mudar ou o Cederj (ou o Química e Física) terminar de carregar.
   aulasProntas() {
-    const chave = `${listaDeCursos().map(c => `${c.id}:${c.videos.length}`).join()}|${PlanoCederj.pronto}`;
+    const chave = `${listaDeCursos().map(c => `${c.id}:${c.videos.length}`).join()}|${Planos.lista().map(p => p.plano.pronto)}`;
     if (this.indice?.chave !== chave) this.indice = { chave, itens: this.aulas().map(this.comFicha) };
     return this.indice.itens;
   },
@@ -100,7 +100,7 @@ const Paleta = {
     this.texto = texto;
     const buscando = Boolean(texto.trim());
     if (buscando) {
-      if (!PlanoCederj.pronto && Cederj.trazer()) Cederj.trazendo.then(() => { if ($('#paleta').open && this.texto.trim() && PlanoCederj.pronto) this.filtrar(this.texto); });   // o conteúdo do Cederj chegou: entra na lista
+      for (const { curso, plano } of Planos.lista()) if (!plano.pronto && Planos.com(curso.id, () => Cederj.trazer())) plano.trazendo.then(() => { if ($('#paleta').open && this.texto.trim() && plano.pronto) this.filtrar(this.texto); });   // o conteúdo do curso chegou: entra na lista
       this.fixos ??= { itens: this.itens().map(this.comFicha), recente: cursoDaVez() };
       const { itens, recente } = this.fixos;
       this.achados = Busca.procurar(texto, [...itens, ...this.aulasProntas()], { desempate: x => x.curso === recente ? 1 : 0 }).slice(0, 30);

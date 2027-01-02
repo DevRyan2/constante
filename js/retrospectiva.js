@@ -40,7 +40,7 @@ const Retro = {
     for (const dia of Caderno.dominadosComXP()) if (dentro(dia)) porDia[dia] = (porDia[dia] || 0) + 1;
     t += Object.values(porDia).reduce((s, n) => s + Math.min(n, CADERNO.xpPorDia), 0) * CADERNO.xp;
     t += DadosIngles.dias().filter(dentro).reduce((s, dia) => s + DadosIngles.xpDoDia(dia), 0);   // cartões de Inglês, com o teto do dia
-    t += DadosCederj.xpEntre(ini, fim);   // questões do Cederj, uma vez cada
+    t += Planos.soma('xpEntre', ini, fim);   // questões do Cederj e do Química e Física, uma vez cada
     return t + Object.values(d.missoes.semanas).flatMap(s => s.lista).filter(m => noPeriodo(m.feita, ini, fim)).length * MISSOES.xp;
   },
 
@@ -52,7 +52,7 @@ const Retro = {
     const descansos = diasDoPeriodo(ini, fim).filter(dia => dia > primeiro && !todos.has(dia) && Progresso.descansou(dia));
     const seg = Progresso.segundosPorDia(), vid = Progresso.videosPorDia(), praticas = Pratica.feitos().filter(f => dentro(f.dia));
     // Quanto rendeu cada dia: a mesma troca do calendário de constância (1 item = 10 minutos).
-    const pontos = Object.fromEntries(dias.map(dia => [dia, (seg[dia] || 0) / 60 + (vid[dia] || 0) * 10 + praticas.filter(f => f.dia === dia).length * 10 + Progresso.revisoesDoDia(dia) + DadosIngles.doDia(dia).ms / 60000 + DadosCederj.tarefasDoDia(dia) * 10]));
+    const pontos = Object.fromEntries(dias.map(dia => [dia, (seg[dia] || 0) / 60 + (vid[dia] || 0) * 10 + praticas.filter(f => f.dia === dia).length * 10 + Progresso.revisoesDoDia(dia) + DadosIngles.doDia(dia).ms / 60000 + Planos.soma('tarefasDoDia', dia) * 10]));
     const semana = Array(7).fill(0);
     for (const dia of dias) semana[dataDaChave(dia).getDay()] += pontos[dia];
     // Melhor sequência dentro do mês: descanso e congelador seguram, mas não somam.

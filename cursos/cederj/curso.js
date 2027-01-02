@@ -21,7 +21,7 @@
    ===================================================================== */
 
 const CursoCederj = {
-  id: 'cederj', tipo: 'plano', nome: 'Vestibular Cederj', sigla: 'Cederj', icone: 'capelo', simbolo: 'capelo',
+  id: 'cederj', tipo: 'plano', vestibular: true, nome: 'Vestibular Cederj', sigla: 'Cederj', doCurso: 'do Cederj', icone: 'capelo', simbolo: 'capelo',
   descricao: '24 semanas até a prova',
   modulos: [], videos: [], porId: {}, nomesTopicos: {},   // vazios de propósito: as contas de vídeo não valem aqui (porId recebe os vídeos ao carregar)
   cores: {   // violeta: nenhum outro curso usa

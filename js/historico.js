@@ -1,7 +1,7 @@
 /* =====================================================================
    HISTÓRICO DE VÍDEOS (como o do YouTube)
    ---------------------------------------------------------------------
-   Vale para todos os cursos com vídeo, também o Cederj. Cada vez que você
+   Vale para todos os cursos com vídeo, também o Cederj e o Química e Física. Cada vez que você
    abre um vídeo, assiste no player do site ou marca como assistido, entra
    uma linha em Estado.dados.historico:
      { id, curso, video, quando, origem, seg, pos, ate, tarefa }
@@ -23,12 +23,12 @@ const LIMITE_HISTORICO = 1000;   // as mais antigas saem quando passar disso
 
 const Historico = {
   lista: () => Estado.dados.historico,
-  // O Cederj fica fora do Catálogo. Os vídeos dele vêm do conteúdo do curso, que só carrega quando precisa (Cederj.trazer).
-  curso: id => Catalogo.cursos[id] || (id === CursoCederj.id ? CursoCederj : null),
-  achar(h) { const c = this.curso(h.curso), v = c && (ehCursoPlano(c) ? PlanoCederj.videos : c.porId)[h.video]; return v ? { curso: c, video: v } : null; },
+  // Os cursos do tipo "plano" (Cederj, Química e Física) ficam fora do Catálogo. Os vídeos deles vêm do conteúdo do curso, que só carrega quando precisa (Cederj.trazer).
+  curso: id => Catalogo.cursos[id] || Planos.por[id]?.curso || null,
+  achar(h) { const c = this.curso(h.curso), v = c && (ehCursoPlano(c) ? Planos.por[c.id].plano.videos : c.porId)[h.video]; return v ? { curso: c, video: v } : null; },
   hora: h => Math.max(h.quando || 0, h.ate || 0),
-  // Os cursos que podem ter linha aqui. O Cederj só aparece para quem já usou.
-  cursos() { return [...listaDeCursos(), ...(DadosCederj.usado() || this.lista().some(h => h.curso === CursoCederj.id) ? [CursoCederj] : [])]; },
+  // Os cursos que podem ter linha aqui. Os do tipo "plano" só aparecem para quem já usou.
+  cursos() { return [...listaDeCursos(), ...Planos.lista().filter(({ curso, dados }) => dados.usado() || this.lista().some(h => h.curso === curso.id)).map(p => p.curso)]; },
 
   por(linha) {
     const lista = this.lista();
@@ -95,7 +95,7 @@ const Historico = {
   // Cada curso com a data e a hora da última coisa feita nele, do mais recente para o mais antigo: [{ curso, quando }].
   // Curso de vídeo: vídeo aberto, assistido ou marcado, tópico do mapa e prática. Inglês: cartão respondido.
   // Cederj: também tarefa, questão, cartão e prova. Só abrir a tela de um curso não conta.
-  // No empate, vale o vídeo (a linha mais nova do Histórico); depois Cederj, Inglês e o último curso aberto.
+  // No empate, vale o vídeo (a linha mais nova do Histórico); depois Cederj, Química e Física, Inglês e o último curso aberto.
   atividades() {
     const mapa = new Map(), anotar = (curso, quando) => { if (quando > 0 && quando >= (mapa.get(curso) || 0)) { mapa.delete(curso); mapa.set(curso, quando); } };
     const cursos = listaDeCursos(), atual = ultimoCurso(), maior = l => l.reduce((m, q) => Math.max(m, q || 0), 0);
@@ -104,8 +104,8 @@ const Historico = {
       anotar(c, maior([...c.videos.map(v => Reuso.feitoAqui(v)), ...Progresso.itensRoadmap(c).flatMap(i => i.partes.map(p => temas[p.id])), ...(Estado.dados.praticas[c.id]?.feitos || []).map(f => f.quando)]));
     }
     anotar(CursoIngles, ultimoUsoIngles());
-    anotar(CursoCederj, DadosCederj.ultimaAtividade());
-    for (const h of this.lista()) { const c = this.curso(h.curso); if (c === CursoCederj || cursos.includes(c)) anotar(c, this.hora(h)); }
+    for (const p of Planos.lista().reverse()) anotar(p.curso, p.dados.ultimaAtividade());
+    for (const h of this.lista()) { const c = this.curso(h.curso); if (ehCursoPlano(c) || cursos.includes(c)) anotar(c, this.hora(h)); }
     return [...mapa].map(([curso, quando]) => ({ curso, quando })).reverse().sort((a, b) => b.quando - a.quando);
   },
   // O último vídeo aberto ou tocado deste curso, se você não terminou: { curso, video, pos, tarefa, quando } ou null.
@@ -120,18 +120,18 @@ const Historico = {
 
   /* ---------- dois aparelhos ---------- */
 
-  // As linhas do Cederj juntam por união, como o resto do curso: não decidem o "Qual manter?" e nada se perde (js/sincronia.js).
-  juntarCederj(lista, outra) {
+  // As linhas dos cursos do tipo "plano" juntam por união, como o resto do curso: não decidem o "Qual manter?" e nada se perde (js/sincronia.js).
+  juntarPlanos(lista, outra, quais = Planos.lista().map(p => p.curso.id)) {
     const tem = new Map(lista.map(h => [h.id, h])), novas = [];
     for (const h of Array.isArray(outra) ? outra : []) {
-      if (h?.curso !== CursoCederj.id || typeof h.video !== 'string' || !Number.isFinite(h.quando)) continue;
+      if (!quais.includes(h?.curso) || typeof h.video !== 'string' || !Number.isFinite(h.quando)) continue;
       const ja = tem.get(h.id);
       if (!ja) novas.push({ ...h }); else if (this.hora(h) > this.hora(ja)) Object.assign(ja, h);   // a mesma vez, mais adiante
     }
     return novas.length ? [...lista, ...novas].sort((a, b) => a.quando - b.quando).slice(-LIMITE_HISTORICO) : lista;
   },
   // A nuvem leu a cópia de lá: junta aqui, sem gravar (vai na próxima gravação).
-  juntarDaNuvem(la) { if (Estado.dados?.historico) Estado.dados.historico = this.juntarCederj(Estado.dados.historico, la?.historico); },
+  juntarDaNuvem(la) { if (Estado.dados?.historico) Estado.dados.historico = this.juntarPlanos(Estado.dados.historico, la?.historico); },
 };
 
 /* ---------- a página (como a do YouTube) ---------- */
@@ -182,7 +182,7 @@ const abasDeAulas = (curso, ativa) => `<div class="grupo" role="group" aria-labe
 function telaHistorico() {
   const todos = Historico.cursos(), filtro = UI.cursoHistorico && UI.cursoHistorico !== 'todos' ? Historico.curso(UI.cursoHistorico) : null;
   const busca = (UI.buscaHistorico || '').trim(), cursos = filtro ? [filtro] : todos;
-  const esperando = cursos.includes(CursoCederj) && Historico.lista().some(h => h.curso === CursoCederj.id) && Cederj.trazer();   // os títulos do Cederj ainda estão carregando
+  const esperando = Planos.lista().filter(({ curso }) => cursos.includes(curso) && Historico.lista().some(h => h.curso === curso.id) && Planos.com(curso.id, () => Cederj.trazer())).length > 0;   // os títulos do Cederj (ou do Química e Física) ainda estão carregando
   const todas = [...Historico.lista()].reverse().map(h => [h, Historico.achar(h)]).filter(([, a]) => a && cursos.includes(a.curso));
   const combina = Busca.filtro(busca, todas.map(([, a]) => a.video.titulo)), linhas = todas.filter(([, a]) => combina(a.video.titulo));
   const mostrar = linhas.slice(0, UI.histLinhas || HIST_POR_VEZ), porDia = new Map();

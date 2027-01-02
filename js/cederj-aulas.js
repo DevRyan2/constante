@@ -1,7 +1,7 @@
 /* =====================================================================
    CEDERJ: as partes de uma mini-aula
    ---------------------------------------------------------------------
-   Uma aula pode ter "partes" em cursos/cederj/aulas.json: [{ t: título, b: [blocos] }].
+   Uma aula pode ter "partes" em cursos/CURSO/aulas.json: [{ t: título, b: [blocos] }].
    Cada bloco é um texto (vira um parágrafo) ou um objeto com UMA destas chaves:
      l   ['item', ...]              lista          n  ['passo', ...]      passos numerados
      d   'dica'                                    q  [[cabeça], [linha]] tabela
@@ -130,6 +130,6 @@ const partesDaAula = a => (a.partes || []).map(p => `<section class="cj-parte"><
 
 /* ---------- os textos curtos em inglês ---------- */
 
-const textoDaQuestao = q => q?.texto && PlanoCederj.porAula[q.aula]?.textos?.find(x => x.id === q.texto) || null;
+const textoDaQuestao = q => q?.texto && Planos.plano.porAula[q.aula]?.textos?.find(x => x.id === q.texto) || null;
 const textoCurto = x => !x ? '' : `<section class="cj-texto" lang="en"><h2>${esc(x.titulo)}</h2>${x.texto.split('\n').filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('')}</section>`;
 const palavrasDoTexto = x => !x?.palavras?.length ? '' : `<details class="cj-palavras"><summary>Palavras do texto${icone('abrir', 'giro')}</summary><dl>${x.palavras.map(p => { const [en, pt] = Array.isArray(p) ? p : String(p).split(/ = |: /); return `<div><dt lang="en">${esc(en)}</dt><dd>${esc(pt || '')}</dd></div>`; }).join('')}</dl></details>`;

@@ -102,7 +102,7 @@ Object.assign(Progresso, {
       revisoes && ['trocar', plural(revisoes, 'revisão', 'revisões')],
       Pratica.doDia(dia) && ['ferramenta', plural(Pratica.doDia(dia), 'prática', 'práticas')],
       topicos && ['mapa', plural(topicos, 'tópico', 'tópicos')],
-      DadosCederj.tarefasDoDia(dia) && ['capelo', plural(DadosCederj.tarefasDoDia(dia), 'tarefa do Cederj', 'tarefas do Cederj')],
+      ...Planos.tarefasDoDia(dia),
       resumos && ['ideia', plural(resumos, 'resumo', 'resumos')],
       Object.values(d.listas || {}).some(l => l.checklist) && ['lista', 'Checklist completa'],
       conquistas && ['trofeu', plural(conquistas, 'conquista', 'conquistas')],

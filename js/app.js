@@ -17,8 +17,8 @@ function rota() {
   if (aba === 'trilha') aba = 'roadmap';
   // Curso de cartões (Inglês): telas próprias, fora da lista de cursos de vídeo (js/telas-ingles.js).
   if (primeiro === CursoIngles.id) return { curso: CursoIngles, aba: TELAS_INGLES[aba] ? aba : 'hoje', id: '' };
-  // Vestibular Cederj: um plano por data, também com telas próprias (js/telas-cederj.js). O 5º pedaço é a tarefa do dia que abriu a tela.
-  if (primeiro === CursoCederj.id) { if (aba === 'ajustes') aba = 'configurar'; return { curso: CursoCederj, aba: TELAS_CEDERJ[aba] ? aba : 'hoje', id: TELAS_CEDERJ[aba] ? textoDoEndereco(id) : '', tarefa: textoDoEndereco(tarefa) }; }
+  // Vestibular Cederj e Química e Física: um plano por data, também com telas próprias (js/telas-cederj.js). O 5º pedaço é a tarefa do dia que abriu a tela.
+  if (Planos.tem(primeiro)) { const { curso } = Planos.por[primeiro]; if (aba === 'ajustes') aba = 'configurar'; const tem = temTelaNoPlano(curso, aba); return { curso, aba: tem ? aba : 'hoje', id: tem ? textoDoEndereco(id) : '', tarefa: textoDoEndereco(tarefa) }; }
   // Curso "em breve" (sem vídeos ainda) não abre: volta para a tela inicial.
   const curso = listaDeCursos().find(c => c.id === primeiro) || null;
   // #/u/APELIDO é o perfil público de alguém, e #/ajustes/conta abre os Ajustes já nessa seção.
@@ -91,7 +91,7 @@ function desenhar() {
     }
   }
   Efeitos.depoisDeDesenhar(trocou);
-  if (aba === 'assistir' && $('.assistir', app)) { const v = ehCursoPlano(curso) ? PlanoCederj.videos[id] : video; if (v) { Historico.abriu(curso, v); Estado.salvar(); } }   // abriu a página do vídeo, em qualquer curso
+  if (aba === 'assistir' && $('.assistir', app)) { const v = ehCursoPlano(curso) ? Planos.plano.videos[id] : video; if (v) { Historico.abriu(curso, v); Estado.salvar(); } }   // abriu a página do vídeo, em qualquer curso
   if (video && $('#player-lugar', app)) Assistir.montar(curso, video);
   Provas.montar();   // o relógio e o PDF da prova do Cederj
   RedacaoCederj.montar();   // o relógio da redação
@@ -544,7 +544,7 @@ const Acoes = {
         try { await DadosIngles.restaurar({ formato: 'json', dados: JSON.stringify(so) }); trocarDados(() => {}, 'Progresso de Inglês restaurado.'); } catch (erro) { Interface.aviso(erro.message, 'alerta', { tempo: 8000 }); }
         return;
       }
-      if (await Interface.confirmar('Importar esta cópia de segurança?', 'O progresso atual de todos os cursos neste navegador será substituído pelo do arquivo. O Inglês e o Vestibular Cederj só mudam se estiverem no arquivo, e uma cópia do atual fica guardada.', 'Importar')) trocarDados(() => Estado.importar(texto));
+      if (await Interface.confirmar('Importar esta cópia de segurança?', 'O progresso atual de todos os cursos neste navegador será substituído pelo do arquivo. O Inglês, o Vestibular Cederj e o Química e Física só mudam se estiverem no arquivo, e uma cópia do atual fica guardada.', 'Importar')) trocarDados(() => Estado.importar(texto));
     };
     campo.click();
   },
@@ -722,7 +722,7 @@ const Digitacao = {
   procurar() { clearTimeout(this.buscando); this.buscando = setTimeout(desenhar, Paleta.ESPERA); },
   busca(valor) { UI.busca = valor; this.procurar(); },
   buscaHistorico(valor) { UI.buscaHistorico = valor; this.procurar(); },
-  nota(valor, id) { if (ehCursoPlano(rota().curso)) DadosCederj.anotar(id, valor); else Estado.video(cursoAtual().porId[id]).nota = valor; clearTimeout(this.espera); this.espera = setTimeout(() => Estado.salvar(), 300); if (rota().aba === 'assistir') Assistir.atualizarMomentos(); },
+  nota(valor, id) { if (ehCursoPlano(rota().curso)) Planos.dados.anotar(id, valor); else Estado.video(cursoAtual().porId[id]).nota = valor; clearTimeout(this.espera); this.espera = setTimeout(() => Estado.salvar(), 300); if (rota().aba === 'assistir') Assistir.atualizarMomentos(); },
 };
 
 // Campos com data-config="pomodoro.foco" gravam direto em Estado.dados.config
@@ -990,7 +990,8 @@ function iniciarSite() {
   if (!['hoje', 'inicio'].includes(rota().aba) && avisoVolta()) Interface.aviso('Que bom ver você. Tem um recado na página inicial.', '', { tempo: 9000, acoes: [{ texto: 'Ver', fazer: () => { location.hash = '#/'; } }] });
   // Vídeo parado no meio, no curso da última atividade: um aviso discreto por abertura do site. Nunca trava nada.
   const avisarParado = () => { const parado = videoDaVez(cursoDaVez()); if (parado?.pos && rota().aba !== 'assistir') Interface.aviso(`Você parou ${nomeComArtigo(parado.video)} em ${minuto(parado.pos)}. Continuar?`, '', { tempo: 15000, acoes: [{ texto: 'Continuar', fazer: () => { location.hash = linkAssistir(parado.curso, parado.video, parado.tarefa); } }, { texto: 'Agora não' }] }); };
-  if (ehCursoPlano(cursoDaVez()) && Cederj.trazer()) Cederj.trazendo.then(avisarParado); else avisarParado();
+  const daVez = cursoDaVez();
+  if (ehCursoPlano(daVez) && Planos.com(daVez.id, () => Cederj.trazer())) Planos.por[daVez.id].plano.trazendo.then(avisarParado); else avisarParado();
   Pomodoro.ligarRelogio();
   conferirLembrete();
   // Nuvem (opcional): só faz algo se js/nuvem-config.js estiver preenchido. Nunca trava o site.

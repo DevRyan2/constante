@@ -43,6 +43,7 @@ const ICONES_SELO = {
   floco: '<path d="M8 1v14M2 4.500l12 7M2 11.500l12-7M6.300 2.200L8 3.600l1.700-1.400M6.300 13.800L8 12.400l1.700 1.400"/>',
   coroa: '<path d="M2 12.500h12l1-8-4 3L8 2.500l-3 5-4-3zM2.500 14.500h11"/>',
   capelo: '<path d="M8 2.500L15 6 8 9.500 1 6zM4 7.500V11c2 1.500 6 1.500 8 0V7.500M14 6.500v4"/>',
+  frasco: '<path d="M5.800 2h4.400M6.500 2v4.300L3 12.300A1.200 1.200 0 0 0 4 14h8a1.200 1.200 0 0 0 1-1.700L9.500 6.300V2M5 10.300h6"/>',
   coracao: '<path d="M8 13.500S2 10 2 6a3 3 0 0 1 6-1 3 3 0 0 1 6 1c0 4-6 7.500-6 7.500z"/>',
   // símbolos genéricos dos cursos
   colchetes: '<path d="M5.500 2.500H3v11h2.500M10.500 2.500H13v11h-2.500M6.500 8h3"/>',
@@ -115,9 +116,9 @@ const TAGS = [
 
 /* ---------- itens de cada curso: a tag e as 5 insígnias ---------- */
 // O progresso de verdade de um curso, em % (Inglês: cartões aprendidos pelas regras do curso).
-const pctDoCurso = curso => curso.id === CursoIngles.id ? DadosIngles.percentual() : curso.id === CursoCederj.id ? DadosCederj.percentual() : Progresso.percentual(curso);
-// Os cursos que valem: os que têm conteúdo, o Inglês e o Cederj.
-const cursosDosSelos = () => [...Object.values(Catalogo.cursos).filter(temConteudo), CursoIngles, CursoCederj];
+const pctDoCurso = curso => curso.id === CursoIngles.id ? DadosIngles.percentual() : Planos.tem(curso.id) ? Planos.por[curso.id].dados.percentual() : Progresso.percentual(curso);
+// Os cursos que valem: os que têm conteúdo, o Inglês e os do tipo "plano" (Cederj, Química e Física).
+const cursosDosSelos = () => [...Object.values(Catalogo.cursos).filter(temConteudo), CursoIngles, ...Planos.lista().map(p => p.curso)];
 // Nome curto do curso para a tag: o campo "sigla", ou o nome, se for curto, ou o id em maiúsculas.
 const siglaDoCurso = c => c.sigla || (c.nome.length <= 10 ? c.nome : c.id.toUpperCase());
 // A cor do curso na tag: o "acentoTexto" de cada tema, se for legível em todos os fundos; senão, um tom do catálogo.
@@ -166,7 +167,7 @@ const Selos = {
     for (const curso of cursosDosSelos()) {
       if (this.feitos.has(curso.id)) continue;
       this.feitos.add(curso.id);
-      const medida = `curso-${curso.id}`, ingles = curso.id === CursoIngles.id, foraDoCatalogo = ingles || curso.id === CursoCederj.id;   // estes dois são privados: só vão ao perfil se você destacar
+      const medida = `curso-${curso.id}`, ingles = curso.id === CursoIngles.id, foraDoCatalogo = ingles || Planos.tem(curso.id);   // estes são privados: só vão ao perfil se você destacar
       MEDIDAS[medida] = [() => Math.floor(pctDoCurso(curso)), n => ingles ? `Aprenda ${n}% dos cartões do ${curso.nome}` : `Chegue a ${n}% do curso ${curso.nome}`];
       const doCurso = foraDoCatalogo ? {} : { curso: curso.id };   // some da lista se o curso sair (a não ser que você já tenha)
       VISUAIS.push({ id: `curso-${curso.id}`, tipo: 'tag', nome: siglaDoCurso(curso), icone: simboloDoCurso(curso), tons: tonsDoCurso(curso), nivel: 1, quando: [medida, 10], cursoId: curso.id, ...doCurso });

@@ -32,15 +32,15 @@ const Contexto = {
     const { curso, aba, id, tarefa } = rota();
     if (!curso || FORA_DO_ESTUDO.includes(aba)) return null;
     if (ehCursoCartoes(curso)) return { curso: curso.id, modulo: null, video: '', exata: true };
-    if (ehCursoPlano(curso)) return this.doCederj(aba, id, tarefa);
+    if (ehCursoPlano(curso)) return this.doPlano(curso, aba, id, tarefa);
     const v = aba === 'assistir' && curso.porId[id];
     if (v) return { curso: curso.id, modulo: curso.modulos[v.modulo].id, video: v.id, exata: true };
     const aberto = aba === 'roadmap' && UI.vistaRoadmap === 'mapa' && Progresso.modulo(curso, UI.modulo[curso.id]);
     return { curso: curso.id, modulo: aberto?.id || null, video: '', exata: aba === 'exercicios' };
   },
-  // Cederj: o módulo é a matéria, e a aula reúne a mini-aula, o vídeo e os exercícios dela.
-  doCederj(aba, id, tarefa) {
-    const P = PlanoCederj, base = { curso: CursoCederj.id, modulo: null, video: '', exata: false };
+  // Cederj e Química e Física: o módulo é a matéria, e a aula reúne a mini-aula, o vídeo e os exercícios dela.
+  doPlano(curso, aba, id, tarefa) {
+    const P = Planos.por[curso.id].plano, base = { curso: curso.id, modulo: null, video: '', exata: false };
     if (['hoje', 'dia', 'roadmap', 'aulas', 'cartoes', 'provas'].includes(aba)) return base;
     const t = P.pronto ? P.tarefa(tarefa) : null, da = /^[a-z]\d\d(?=-|$)/.exec(id)?.[0];
     const video = t?.aula || (['aula', 'questoes', 'treino', 'recordar'].includes(aba) && da)
@@ -50,7 +50,7 @@ const Contexto = {
   },
   chaveDaTela() {
     const { curso, aba, id, tarefa } = rota();
-    return [curso?.id, aba, id, tarefa, aba === 'roadmap' && curso ? UI.modulo[curso.id] : '', PlanoCederj.pronto].join('|');
+    return [curso?.id, aba, id, tarefa, aba === 'roadmap' && curso ? UI.modulo[curso.id] : '', Planos.plano.pronto].join('|');
   },
   // O módulo do "Continuar" deste curso: o vídeo que ficou no meio ou, sem ele, o próximo passo.
   moduloDaVez(curso) {
@@ -64,7 +64,7 @@ const Contexto = {
   // O que está guardado, conferido: o curso pode ter saído do site, e o vídeo pode ter mudado de módulo.
   guardado() {
     const { curso: id, modulo, video } = Pomodoro.p, curso = Catalogo.cursos[id];
-    if ([CursoCederj.id, CursoIngles.id].includes(id)) return { curso: id, modulo: modulo || null, video: video || '' };
+    if (id === CursoIngles.id || Planos.tem(id)) return { curso: id, modulo: modulo || null, video: video || '' };
     if (!listaDeCursos().includes(curso)) return ESTUDO_LIVRE;
     return { curso: id, modulo: curso.modulos[curso.porId[video]?.modulo]?.id || Progresso.modulo(curso, modulo)?.id || null, video: video || '' };
   },
@@ -122,14 +122,14 @@ const Contexto = {
   // O nome da aula, do item do mapa ou da prova. curto: "Aula #12", para caber em uma linha.
   aula(cursoId, id, curto = false) {
     if (!id) return '';
-    if (cursoId === CursoCederj.id) return (PlanoCederj.porAula[id] || PlanoCederj.videos[id])?.titulo || (/^\d{4}\.\d$/.test(id) ? `Prova ${id}` : '');
+    if (Planos.tem(cursoId)) return Cederj.itemDe(cursoId, id)?.titulo || (/^\d{4}\.\d$/.test(id) ? `Prova ${id}` : '');
     const curso = Catalogo.cursos[cursoId], v = curso?.porId[id];
     return v ? curto ? rotuloDoVideo(v) : v.titulo : curso && Progresso.itensRoadmap(curso).find(i => i.id === id)?.nome || '';
   },
-  curso: id => (Catalogo.cursos[id] || [CursoCederj, CursoIngles].find(c => c.id === id))?.nome || '',
+  curso: id => (Catalogo.cursos[id] || (id === CursoIngles.id ? CursoIngles : Planos.por[id]?.curso))?.nome || '',
   // "Engenharia de IA · Python · Aula #12", ou "" no foco livre.
   texto({ curso, modulo, video } = this.guardado()) {
-    const c = Catalogo.cursos[curso], nomeModulo = c ? Progresso.modulo(c, modulo)?.nome : curso === CursoCederj.id ? CursoCederj.materias[modulo] : '';
+    const c = Catalogo.cursos[curso], nomeModulo = c ? Progresso.modulo(c, modulo)?.nome : Planos.por[curso]?.curso.materias[modulo] || '';
     return [...new Set([this.curso(curso), nomeModulo, this.aula(curso, video, true)])].filter(Boolean).join(' · ');   // o módulo do Git tem o nome do curso: aparece uma vez
   },
   linha() { return `<p class="suave contexto-foco">Estudando: <span data-contexto="livre">${esc(this.texto() || 'livre')}</span></p>`; },

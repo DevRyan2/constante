@@ -236,7 +236,7 @@ const Progresso = {
       || this.diaPequeno(dia) && this.condicoesMinimas(dia).some(c => c.ok)
       || Pratica.doDia(dia) > 0   // uma prática feita (exercício ou desafio) também fecha o dia
       || DadosIngles.cumpriuMeta(dia)   // a meta de cartões de Inglês do dia (padrão: 10) também
-      || DadosCederj.fechaODia(dia);   // e uma tarefa do plano do Cederj
+      || Planos.lista().some(p => p.dados.fechaODia(dia));   // e uma tarefa do plano do Cederj ou do Química e Física
     // Estudou em um dia congelado ou de descanso? O congelador e o descanso voltam para você.
     if (cumpriu) { const d = Estado.dia(dia); d.fechado = true; delete d.congelado; delete d.descanso; }
     else if (dia === chaveDia()) delete Estado.dia(dia).fechado;
@@ -363,7 +363,7 @@ const Progresso = {
     const tabela = quando => quando < Estado.dados.xpDesde ? XP_ANTIGO : XP;
     for (const v of Reuso.videos()) total += tabela(v.visto).video[nivelParaXp(v.video) || 'minimo'];
     for (const quando of Reuso.temasFeitos()) total += tabela(quando).topico;
-    return total + Object.values(Estado.dados.dias).filter(d => d.fechado).length * XP.dia + this.voltasPremiadas().length * XP.volta + this.xpRevisoes() + Pratica.xp() + Caderno.xp() + Missoes.xp() + DadosIngles.xp() + DadosCederj.xp();
+    return total + Object.values(Estado.dados.dias).filter(d => d.fechado).length * XP.dia + this.voltasPremiadas().length * XP.volta + this.xpRevisoes() + Pratica.xp() + Caderno.xp() + Missoes.xp() + DadosIngles.xp() + Planos.soma('xp');
   },
   // Cada nível pede 100 XP a mais que o anterior: 100, 200, 300...
   nivel(xp = this.xp()) {
@@ -454,14 +454,14 @@ const Progresso = {
       c('ingles-a1', 'Inglês', 'A1 Dominado', 'idioma', t.dominadas.A1 || 0, a1, '', 2, { texto: 'Dominar todos os cartões do nível A1 (lembrados com intervalo de 21 dias ou mais)' }),
     ];
   },
-  // Vestibular Cederj: as 11 da ficha do curso. Só aparecem para quem usa o curso, e também ficam só no seu Constante.
+  // Vestibular Cederj e Química e Física: as da ficha de cada curso. Só aparecem para quem usa o curso, e também ficam só no seu Constante.
   // Depois de ganha, a regra não é mais conferida (a conta das provas é a parte cara).
-  conquistasDoCederj() {
-    if (!DadosCederj.usado()) return [];
-    return CursoCederj.conquistas.map(x => {
-      const id = `${CursoCederj.id}-${x.id}`, { medida, numero } = RegrasCederj.ler(x.regra), pct = medida === 'aula' ? 100 : 1;
-      const { valor, cumpriu } = Estado.dados.conquistas[id] ? { valor: numero, cumpriu: true } : RegrasCederj.conferir(x.regra);
-      return { ...this.conquista(id, CursoCederj.nome, x.nome, 'capelo', valor * pct, numero * pct, pct > 1 ? '% de acerto' : '', x.nivel, { texto: x.texto, desenho: x.desenho }), atingiu: cumpriu };
+  conquistasDoPlano(p) {
+    if (!p.dados.usado()) return [];
+    return p.curso.conquistas.map(x => {
+      const id = `${p.curso.id}-${x.id}`, { medida, numero } = RegrasCederj.ler(x.regra), pct = medida === 'aula' ? 100 : 1;
+      const { valor, cumpriu } = Estado.dados.conquistas[id] ? { valor: numero, cumpriu: true } : RegrasCederj.conferir(x.regra, p);
+      return { ...this.conquista(id, p.curso.nome, x.nome, p.curso.icone, valor * pct, numero * pct, pct > 1 ? '% de acerto' : '', x.nivel, { texto: x.texto, desenho: x.desenho }), atingiu: cumpriu };
     });
   },
   conquistasDeProjetos(c, unica) {
@@ -503,9 +503,9 @@ const Progresso = {
       ...(curso.fonte ? [] : [c(`${curso.id}-notas-10`, curso.nome, 'Caderno cheio', 'nota', notas, 10, 'vídeos com anotação')]),
     ];
   },
-  // Sem curso: a central completa. Com curso: as gerais mais as dele (as do Cederj só na central).
+  // Sem curso: a central completa. Com curso: as gerais mais as dele (as do Cederj e do Química e Física só na central).
   listaConquistas(curso) {
-    return [...this.conquistasGerais(), ...(curso ? [] : this.conquistasDoCederj()), ...(curso ? [curso] : Object.values(Catalogo.cursos)).flatMap(c => this.conquistasDoCurso(c))];
+    return [...this.conquistasGerais(), ...(curso ? [] : Planos.lista().flatMap(p => this.conquistasDoPlano(p))), ...(curso ? [curso] : Object.values(Catalogo.cursos)).flatMap(c => this.conquistasDoCurso(c))];
   },
   // As mais perto de sair. No empate, a mais comum vem antes.
   proximasConquistas(curso, quantas = 3) {

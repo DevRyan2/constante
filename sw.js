@@ -5,19 +5,19 @@
    Todos os caminhos são relativos a este arquivo: funciona na raiz do site
    e numa subpasta do GitHub Pages, como /constante/.
    ===================================================================== */
-const CAIXA = 'constante-v154';   // mude junto com o ?v= do index.html
+const CAIXA = 'constante-v156';   // mude junto com o ?v= do index.html
 // O deck de Inglês (cursos/ingles/deck/a1.json?h=..., e as coleções slang.json e phrasal.json) fica numa caixa só dele, que NÃO é trocada a cada versão do site:
 // o endereço já leva o resumo do conteúdo (?h=), então só muda quando o deck muda. O índice segue o caminho normal.
 const CAIXA_DECK = 'deck-ingles';
 const ehNivelDoDeck = url => /\/cursos\/ingles\/deck\/(a1|a2|b1|b2|slang|phrasal)\.json$/.test(new URL(url).pathname);   // níveis e coleções (cada um com o seu ?h=)
-// O conteúdo do Vestibular Cederj (cursos/cederj/*.json?h=...) segue a mesma regra, em outra caixa.
+// O conteúdo do Vestibular Cederj e do Química e Física (cursos/cederj/*.json?h=... e cursos/quimfis/*.json?h=...) segue a mesma regra, em outra caixa.
 const CAIXA_CEDERJ = 'dados-cederj';
 // Os PDFs das provas (provas/2023.1.pdf?h=...) são pesados: nunca entram na carga inicial. Cada um só é guardado quando a prova dele abre.
 const CAIXA_PROVAS = 'provas-cederj';
 const ehProva = url => /\/provas\/\d{4}\.\d\.pdf$/.test(new URL(url).pathname);
 // O leitor de PDF (vendor/pdfjs/) também: só entra quando a primeira prova abre num celular. O número é o da versão do PDF.js.
 const CAIXA_LEITOR = 'leitor-pdf-6.5.438';
-const caixaPropria = url => new URL(url).pathname.includes('/vendor/pdfjs/') ? CAIXA_LEITOR : ehNivelDoDeck(url) ? CAIXA_DECK : ehProva(url) ? CAIXA_PROVAS : /\/cursos\/cederj\/\w+\.json$/.test(new URL(url).pathname) ? CAIXA_CEDERJ : '';
+const caixaPropria = url => new URL(url).pathname.includes('/vendor/pdfjs/') ? CAIXA_LEITOR : ehNivelDoDeck(url) ? CAIXA_DECK : ehProva(url) ? CAIXA_PROVAS : /\/cursos\/(cederj|quimfis)\/\w+\.json$/.test(new URL(url).pathname) ? CAIXA_CEDERJ : '';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {

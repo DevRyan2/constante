@@ -55,7 +55,7 @@ const linkYoutube = (id, seg = 0) => `https://www.youtube.com/watch?v=${id}${seg
 const tocaAqui = (curso, v) => Boolean(Estado.dados.config.player.dentro && idDoYoutube(curso, v));
 // Para onde vão "Assistir", a miniatura e o "Começar": a página do vídeo aqui, ou o YouTube.
 // O Cederj sempre abre a página dele, até o que toca no YouTube: é lá que se marca. tarefa: a do plano que abriu o vídeo.
-const linkAssistir = (curso, v, tarefa = '') => ehCursoPlano(curso) ? Cederj.base('assistir', v.id, tarefa) : tocaAqui(curso, v) ? `#/${curso.id}/assistir/${v.id}` : Progresso.linkVideo(curso, v);
+const linkAssistir = (curso, v, tarefa = '') => ehCursoPlano(curso) ? Planos.com(curso.id, () => Cederj.base('assistir', v.id, tarefa)) : tocaAqui(curso, v) ? `#/${curso.id}/assistir/${v.id}` : Progresso.linkVideo(curso, v);
 const abreFora = (curso, v) => ehCursoPlano(curso) || tocaAqui(curso, v) ? '' : 'target="_blank" rel="noopener"';
 
 /* ---------- trechos assistidos ---------- */
@@ -346,7 +346,7 @@ const Assistir = {
 // O que muda de um curso para outro na página do vídeo: textos e destinos. O desenho é um só, para todos.
 // pct: o anel. acima: a linha pequena em cima do título. proxima: { href, fora, dica, rotulo } (rotulo: no lugar de "Próxima aula"). No Cederj: js/telas-cederj.js.
 function fichaDaPagina(curso, v) {
-  if (ehCursoPlano(curso)) return Cederj.fichaDaPagina(v);
+  if (ehCursoPlano(curso)) return Planos.com(curso.id, () => Cederj.fichaDaPagina(v));
   const proxima = curso.videos[v.ordem + 1];
   return {
     voltar: `#/${curso.id}/aulas`, rotuloVoltar: 'Voltar às aulas', pct: Progresso.percentual(curso), acima: `${esc(v.item && v.canal || rotuloDoVideo(v))} · ${esc(curso.modulos[v.modulo].nome)}`,
